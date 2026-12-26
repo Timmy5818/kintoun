@@ -153,7 +153,7 @@ void FlutterWindow::SetupQuick() {
   DwmExtendFrameIntoClientArea(hwnd, &m);
   int backdrop = 3;  // DWMSBT_TRANSIENTWINDOW（壓克力）
   if (FAILED(DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop)))) {
-    struct Accent { int state, flags, color, anim; } accent{4 /* ACRYLICBLURBEHIND */, 2, 0x99202020, 0};
+    struct Accent { int state, flags; unsigned int color; int anim; } accent{4 /* ACRYLICBLURBEHIND */, 2, 0x99202020u, 0};
     struct Data { int attr; void* data; size_t size; } data{19 /* WCA_ACCENT_POLICY */, &accent, sizeof(accent)};
     using Fn = BOOL(WINAPI*)(HWND, Data*);
     if (auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"))) fn(hwnd, &data);
