@@ -1,35 +1,23 @@
-// Liquid Glass 共用元件（liquid_glass_easy）。設定視窗和聊天視窗都用這裡的，Windows 和 macOS 一樣。
-// macOS 用 Skia（省記憶體），Skia 上不做折射，改用「輕量玻璃」：霧面、淡色、一圈亮邊，不用多抓一次畫面。
+// Liquid Glass 共用元件（liquid_glass_widgets）。設定視窗和聊天視窗都用這裡的，Windows 和 macOS 一樣。
+// 完整模式：macOS 用 Impeller 的多層折射；Windows 套件自己用簡化版。霧面模式（KINTOUN_GLASS=lite）：只模糊，不折射。
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
-import 'package:liquid_glass_easy/liquid_glass_easy.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 
-/// main() 一開始呼叫
-/// 預設是完整的 Liquid Glass（會折射）；設定裡選「霧面玻璃」時 KINTOUN_GLASS=lite，兩個引擎都改畫輕量玻璃。
-/// 完整模式下如果還是 Skia（例如顯示卡不支援 Impeller），套件會自己退成霧面玻璃。
+/// 設定裡選「霧面玻璃」時 KINTOUN_GLASS=lite
 bool get glassLite => Platform.environment['KINTOUN_GLASS'] == 'lite';
 
-/// 試用：KINTOUN_GLASS_LIB=widgets 時，圓形按鈕和開關改用 liquid_glass_widgets（比較用）
-final bool glassWidgets = Platform.environment['KINTOUN_GLASS_LIB'] == 'widgets';
-
-void initGlass() {
-  LiquidGlassEngine.liteGlassOnSkia = true; // Skia 不能直接折射，一律輕量玻璃
-  LiquidGlassEngine.liteGlassOnImpeller = glassLite;
+/// main() 一開始呼叫（在 WidgetsFlutterBinding.ensureInitialized() 之後）：先把玻璃的特效準備好，第一個畫面就不會閃
+Future<void> initGlass() async {
   if (Platform.environment['KINTOUN_DEBUG_RENDER'] != null) {
     stderr.writeln('render: ${ui.ImageFilter.isShaderFilterSupported ? 'impeller' : 'skia'} glass: ${glassLite ? 'lite' : 'full'}');
   }
+  await lgw.LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
 }
 
-/// 玻璃的樣式：圓角、底色（淺色模式偏白、深色模式偏透明）
-/// `lite`：不折射（大面積的卡片用；折射在大塊白底上會出現一條條深淺不一的色帶）
-LiquidGlassStyle glassStyle({required bool dark, double radius = 999, Color? tint, bool lite = false}) => LiquidGlassStyle(
-      shape: LiquidGlassShape.continuousRoundedRectangle(cornerRadius: radius),
-      color: tint ?? (dark ? const Color(0x2effffff) : const Color(0xccffffff)),
-      blur: 8,
-      liteGlass: lite,
-    );
+/// 畫質：霧面模式或大塊卡片只模糊不折射（折射在大塊白底上會出現一條條色帶）
+lgw.GlassQuality? _quality(bool lite) => lite || glassLite ? lgw.GlassQuality.minimal : null;
 
 /// 一塊玻璃（面板、膠囊、卡片的底）
 class Glass extends StatelessWidget {
@@ -56,22 +44,35 @@ class Glass extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: width,
-        height: height,
-        child: LiquidGlassLens(
-          style: glassStyle(dark: dark, radius: radius, tint: tint, lite: lite),
-          child: outline == null
-              ? Padding(padding: padding, child: child)
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(radius),
-                    border: Border.all(color: outline!),
-                  ),
-                  child: Padding(padding: padding, child: child),
-                ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final inner = outline == null
+        ? Padding(padding: padding, child: child)
+        : DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: outline!)),
+            child: Padding(padding: padding, child: child),
+          );
+    return SizedBox(
+      width: width,
+      height: height,
+      child: LayoutBuilder(builder: (context, c) {
+        // 999 這種「膠囊」圓角，換成真正的一半高度（套件不會自己夾）
+        var r = radius;
+        final short = [c.maxWidth, c.maxHeight].where((v) => v.isFinite).fold<double>(double.infinity, (a, b) => a < b ? a : b);
+        if (short.isFinite && r > short / 2) r = short / 2;
+        if (!short.isFinite && r > 40) r = 20;
+        return lgw.GlassContainer(
+          shape: lgw.LiquidRoundedSuperellipse(borderRadius: r),
+          useOwnLayer: true,
+          quality: _quality(lite),
+          settings: lgw.LiquidGlassSettings(
+            glassColor: tint ?? (dark ? const Color(0x2effffff) : const Color(0xccffffff)),
+            blur: 8,
+          ),
+          child: inner,
+        );
+      }),
+    );
+  }
 }
 
 /// 按得下去的玻璃：滑過去變亮、按下去縮一下（像果凍）
@@ -184,7 +185,7 @@ class GlassIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (glassWidgets) {
+    {
       return Tooltip(
         message: tip,
         child: Builder(
@@ -194,6 +195,7 @@ class GlassIcon extends StatelessWidget {
             iconSize: size * .5,
             tintColor: tint,
             useOwnLayer: true,
+            quality: _quality(false),
             semanticLabel: tip,
             onPressed: () {
               final box = ctx.findRenderObject() as RenderBox?;
@@ -203,20 +205,7 @@ class GlassIcon extends StatelessWidget {
         ),
       );
     }
-    return _easy();
   }
-
-  Widget _easy() => GlassTap(
-        dark: dark,
-        tip: tip,
-        width: size,
-        height: size,
-        tint: tint,
-        onTap: onTap,
-        outline: dark ? const Color(0x40ffffff) : const Color(0x24000000),
-        shadow: true,
-        child: Center(child: Icon(icon, size: size * .5, color: color ?? (dark ? const Color(0xffececee) : const Color(0xff1d1d1f)))),
-      );
 }
 
 /// 玻璃開關（Windows 用；macOS 用系統真正的開關）
@@ -227,27 +216,14 @@ class GlassSwitch extends StatelessWidget {
   const GlassSwitch({super.key, required this.value, required this.onChanged, required this.active});
 
   @override
-  Widget build(BuildContext context) => glassWidgets
-      ? lgw.GlassSwitch(
-          value: value,
-          onChanged: onChanged,
-          activeColor: active,
-          width: 54,
-          height: 24,
-          useOwnLayer: true,
-        )
-      : Opacity(
-        opacity: onChanged == null ? .45 : 1,
-        child: IgnorePointer(
-          ignoring: onChanged == null,
-          child: LiquidGlassSwitch(
-            value: value,
-            onChanged: (v) => onChanged?.call(v),
-            activeColor: active,
-            // 整顆等比例縮小（63×28 → 約 54×24）。只改 width/height 會讓圓鈕塞滿整個開關
-            layout: const LiquidGlassSwitchLayout().scaled(.86),
-          ),
-        ),
+  Widget build(BuildContext context) => lgw.GlassSwitch(
+        value: value,
+        onChanged: onChanged,
+        activeColor: active,
+        width: 54,
+        height: 24,
+        useOwnLayer: true,
+        quality: _quality(false),
       );
 }
 
@@ -260,12 +236,14 @@ class GlassSlider extends StatelessWidget {
   const GlassSlider({super.key, required this.value, required this.min, required this.max, required this.onChanged, this.onEnd, required this.active});
 
   @override
-  Widget build(BuildContext context) => LiquidGlassSlider(
+  Widget build(BuildContext context) => lgw.GlassSlider(
         value: value.clamp(min, max),
-        minimumValue: min,
-        maximumValue: max,
+        min: min,
+        max: max,
         onChanged: onChanged,
         onChangeEnd: onEnd,
         activeColor: active,
+        useOwnLayer: true,
+        quality: _quality(false),
       );
 }
