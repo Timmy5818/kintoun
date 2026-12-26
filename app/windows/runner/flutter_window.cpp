@@ -1,5 +1,8 @@
 #include "flutter_window.h"
 
+#include <cstdlib>
+#include <cwchar>
+
 #include <algorithm>
 #include <optional>
 #include <string>
@@ -143,6 +146,24 @@ void FlutterWindow::Fit(double w, double h, bool center) {
   if (center) {
     x = work.left + ((work.right - work.left) - ww) / 2;
     y = work.top + ((work.bottom - work.top) - wh) / 2;
+    // 已經有一個筋斗雲視窗在同一個位置（例如「在新視窗中打開」）：往右下錯開，不然看起來像沒打開
+    struct Ctx { HWND self; LONG x, y; bool hit; } c{hwnd, x, y, false};
+    for (int i = 0; i < 12; i++) {
+      c.x = x; c.y = y; c.hit = false;
+      EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        auto* c = reinterpret_cast<Ctx*>(p);
+        if (h == c->self || !IsWindowVisible(h)) return TRUE;
+        wchar_t cls[64];
+        GetClassNameW(h, cls, 64);
+        if (wcscmp(cls, L"FLUTTER_RUNNER_WIN32_WINDOW") != 0) return TRUE;
+        RECT r;
+        GetWindowRect(h, &r);
+        if (std::abs(r.left - c->x) < 8 && std::abs(r.top - c->y) < 8) { c->hit = true; return FALSE; }
+        return TRUE;
+      }, reinterpret_cast<LPARAM>(&c));
+      if (!c.hit) break;
+      x += 32; y += 32;
+    }
   }
   SetWindowPos(hwnd, nullptr, x, y, ww, wh, SWP_NOZORDER | SWP_NOACTIVATE);
 }
