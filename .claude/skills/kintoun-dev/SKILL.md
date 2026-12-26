@@ -51,6 +51,8 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 
 ## 踩過的坑
 
+- **模擬滾輪（CGEvent scroll）捲不動 Flutter 的設定頁**，舊版也一樣，不是程式壞了；要測捲動用 `GOKU_SHOT_SEQ=scroll:數字`。畫面上有系統的權限對話框時，點擊和滾輪會被它擋住，截圖前先看一下。
+
 - **const widget 不會重畫**：外層 ListenableBuilder 重建時，`const` 的子 widget 會被跳過。設定頁的 `page()` 不要回傳 const；包在 const 裡的（`_Pane`、`_CornerPet`、`ChatBackdrop`）要自己 `ListenableBuilder(listenable: chat)`。只用「直接餵資料」測會漏掉（資料剛好先到）。
 - **實測流程**（回報完成前必做）：`KINTOUN_CHAT_SHOT=資料夾 /Applications/筋斗雲.app/Contents/MacOS/kintoun` 啟動真的程式（持續拍聊天畫面，只留最近 20 張）；設定視窗用選單列「前往」換頁，先 AXRaise（被蓋住的 Flutter 視窗不重畫、點不到），系統開關用 AX `click UI element`，Flutter 控制項用 CGEvent 照座標點（座標用 `GOKU_SHOT` 截圖量），再讀 settings.json 確認存了。`KINTOUN_DEBUG=1`＋debug 版 kintoun 會印出畫面收到的呼叫。測完改回使用者原本的設定。
 
@@ -129,12 +131,29 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 ### 選單列、翻譯、匯入匯出（2026-12-26）
 
 - **macOS 上方選單列**：Dart 組好整份（已翻譯）交給 Swift 的 `AppMenu`（`MainFlutterWindow.swift`）。聊天視窗在 `chat.dart` 的 `chatMenu()`，設定視窗在 `shell.dart` 的 `settingsMenu()`；共用的在 `menu.dart`。系統動作用 `role`（拷貝、最小化…），其他 id 送回 Dart；Swift 能直接做的（刪除確認、搜尋框、改標題、新增來源）在 `menuAction` 攔下。
-- 管家打開畫面時給 `-AppleLanguages (zh-Hant|ja|en)`（`Config::ui_args`），Info.plist 有 `CFBundleLocalizations`，系統自己加的項目（聽寫、全螢幕、側邊欄）才會跟著語言。`NSWindow.allowsAutomaticWindowTabbing = false`。
-- **翻譯**：Dart 用 `tr()`，Swift 用 `L()`，兩邊讀同一份 `app/assets/i18n.json`（Swift 從 App.framework 的 flutter_assets 讀）。有數字或名稱的用 rules。新增文字要補日文和英文；字典一行一條（別用 indent 重排整份）。
+- 管家打開畫面時給 `-AppleLanguages`（`Lang::apple()`：zh-Hant、zh-Hans、ja、ko、en、es、ar、th）（`Config::ui_args`），Info.plist 有 `CFBundleLocalizations`，系統自己加的項目（聽寫、全螢幕、側邊欄）才會跟著語言。`NSWindow.allowsAutomaticWindowTabbing = false`。
+- **翻譯（八種語言，2026-12-27）**：Dart 用 `tr()`，Swift 用 `L()`，Rust 選單用 `Lang::t()`，三邊讀同一份 `app/assets/i18n.json`。每列是 `中文: [ja, en, ko, cn(簡中), es, ar, th]`（順序在 `i18n.dart` 的 `langs`、Swift 的 `uiLangs`、Rust 的 `ORDER`）。`dict` 給畫面、`menu` 給 Rust 選單（同一句在選單和畫面意思不同時放 menu，例如「結束」= Quit）、`rules` 是 `[正規式, 7 個樣板]`。某語言沒翻的先用英文。字典一行一條（別用 indent 重排整份）。
+  - 跟隨系統：`Lang::from_system` 認 zh-Hant/zh-HK/zh-TW→繁中、zh-Hans/zh-CN/zh-SG→簡中、其他看前兩碼；認不得的用英文。
+  - 阿拉伯文是從右到左：兩個 MaterialApp 的 builder 都包了 `Directionality(rtl)`；新寫的版面用 `EdgeInsetsDirectional`／`AlignmentDirectional`。
+  - **有一條 rule 會把「A；B」拆成兩半各自翻**：句子裡有全形分號時，兩半都要在 dict 裡，不然會顯示中文。
+  - 檢查漏翻：抽出所有含中文的字串跟 dict／rules 比（做法見 git 紀錄 2026-12-27 的 miss.py 思路）；大量翻譯可以交給幫手（每種語言一個），回來後檢查 key 數、$N 佔位、沒有殘留中文。
 - **聊天匯入匯出**：`src/chat/backup.rs`，zip（`.chatbackup`）＝ `chat-backup.json`（chat.json＋聊天相關設定＋勾選時的 API 金鑰明碼）＋`icons/`＋`chats/`。實測：`KINTOUN_DIR=暫存 cargo test --release backup -- --ignored --test-threads=1`（會碰鑰匙圈，測完自己刪）。
 - **背景圖與角落寵物**：設定存在 `chat_bg*`、`chat_pet*`、`chat_mini_w/h`；背景圖複製到設定資料夾 `chat-bg/`（sanitize 只接受這裡的檔案）。聊天畫面的底色和背景都在 `ChatBackdrop`（`_mainView` 是透明的，別再加底色蓋住背景）。角落寵物用 `petClip` 跟管家要該狀態的動畫檔（存到 `chat-pet/`）。
 - 只裝一種元件時：首頁另一張卡片反白，點了顯示「要安裝」；聊天區的桌面寵物設定用 `petOnly()` 包起來。
 - 開發截圖：`KINTOUN_CHAT_SHOT=資料夾` 每 3 秒存聊天畫面（Flutter 畫的部分，不含系統側欄）。
+
+### 快速提問（點桌面寵物，像 Siri；2026-12-27）
+
+- `kintoun --chat quick`：另一個聊天管家（單一視窗用 `quick.port`），畫面 `KINTOUN_UI=quick` → `quick.dart`（`part of 'chat.dart'`，共用排版 mixin `_Render`）。一開始是輸入框＋提示卡，送出後變成回答面板；左上關閉（`exit(0)`）、右上放大（`Cmd::Expand`：連 `chat.port` 送 `kintoun-open <來源/編號>`，沒開就用 `KINTOUN_CHAT_OPEN` 開一個；AI 還在回答就先 `hide`，回答完才結束）。
+- 送去哪：設定 `quick_target`（new／session）、`quick_session`、`quick_source`、`quick_cwd`；設定頁「聊天寵物 → 點人物的快速提問」，清單由管家的 `quick_list` 給。
+- **macOS 半透明視窗的坑**：模糊是系統的 `NSVisualEffectView`（hudWindow、深色外觀），放在視窗內容的後面一層，形狀由 Dart 的 `shape` 給（左上原點，Swift 要換成左下）。**Flutter 一定要放在 `NSSplitViewController` 裡**：直接當 contentViewController 或自己包一層 View 的話，這個透明視窗裡 Flutter 完全收不到點擊（打字可以）；分割視窗的項目要設 `minimumThickness`，不然改大小時被擠成 0、Impeller 會當掉。`isMovableByWindowBackground` 不能開（透明的 Flutter 會讓每次點擊都變成拖視窗），改由 Dart 在空白處 `drag`。視窗要 `isRestorable = false`，不然下次打開的聊天視窗會被套用這個小視窗的位置和大小。
+- **Windows**：`flutter_window.cpp` 的 `SetupQuick()`：WS_POPUP、DWM 壓克力（`DWMWA_SYSTEMBACKDROP_TYPE`=3，舊版用 `SetWindowCompositionAttribute`）、圓角、最上層、不出現在工作列；第一次 `setup` 放到滑鼠旁邊，之後改大小貼著人物那一邊。
+
+### 文字外觀（像 Tabby）與分段按鈕（2026-12-27）
+
+- 聊天文字設定：配色方案（`schemes.dart`，選了就照方案的深淺）、粗細／粗體粗細、連字（`FontFeature.disable('liga'/'calt')`）、備用字體、程式碼大小、內容寬度、段落間距、行高、字距。全都經過 `_s()`／`_m()`／`_w()`，匯出入在 `backup.rs` 用 Option（舊備份沒有就保留現在的值）。
+- 設定頁的預覽用聊天真正的排版（`ChatPreview`，`syncChatLook()` 把設定抄進 `chat`，`chat.previewDark` 讓預覽的深淺跟聊天一樣）。預覽 widget 不能 const。
+- `Seg` 是 StatefulWidget：選到的玻璃膠囊會滑過去、滑過有底色、按住變深；`on` 是 null 的按鈕組按下會閃一下。`Tap` 按住會變淡。設定頁換頁淡入。
 
 ## 常做的事
 
