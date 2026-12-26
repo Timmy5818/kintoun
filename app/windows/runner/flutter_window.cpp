@@ -49,7 +49,8 @@ bool FlutterWindow::OnCreate() {
       // 開發用：KINTOUN_TRACE=檔案 時記下收到的呼叫
       wchar_t tf[512] = {0};
       if (GetEnvironmentVariableW(L"KINTOUN_TRACE", tf, 512) > 0) {
-        if (FILE* fp = _wfopen(tf, L"a")) { fprintf(fp, "native %s quick=%d\n", call.method_name().c_str(), quick_ ? 1 : 0); fclose(fp); }
+        FILE* fp = nullptr;
+        if (_wfopen_s(&fp, tf, L"a") == 0 && fp) { fprintf(fp, "native %s quick=%d\n", call.method_name().c_str(), quick_ ? 1 : 0); fclose(fp); }
       }
     }
     const auto* a = std::get_if<flutter::EncodableMap>(call.arguments());
