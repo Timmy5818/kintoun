@@ -1,3 +1,4 @@
+import 'dart:io';
 // 共用的外觀：顏色、卡片、開關、拉條、按鈕。照原本設定視窗（macOS 26 與 Windows 11 的樣子）做的。
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
@@ -181,7 +182,8 @@ class Sw extends StatefulWidget {
 class _SwState extends State<Sw> {
   @override
   Widget build(BuildContext context) {
-    if (isMac) return _MacSw(widget.value, widget.onChanged);
+    // 測試：KINTOUN_FLUTTER_SIDEBAR 時在 Mac 上也畫 Windows 的開關
+    if (isMac && Platform.environment['KINTOUN_FLUTTER_SIDEBAR'] == null) return _MacSw(widget.value, widget.onChanged);
     return GlassSwitch(value: widget.value, onChanged: widget.onChanged, active: p.blue);
   }
 
