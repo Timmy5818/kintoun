@@ -476,6 +476,15 @@ void _copy(String s, [String note = '已複製']) {
   chat.toast.value = note;
 }
 
+/// 開發用：KINTOUN_TRACE=檔案 時把步驟記下來（Windows 上看不到輸出時用）
+void trace(String m) {
+  final f = Platform.environment['KINTOUN_TRACE'];
+  if (f == null) return;
+  try {
+    File(f).writeAsStringSync('${DateTime.now().toIso8601String()} $m\n', mode: FileMode.append);
+  } catch (_) {}
+}
+
 void startChat() {
   // 開發用截圖：視窗被蓋住時系統會暫停重畫，強迫它畫
   if (Platform.environment['GOKU_WINSHOT'] != null) {
@@ -713,8 +722,8 @@ void startChat() {
   Bridge.on('ev', (e) => _onEv(e as Map));
   Bridge.start();
   Bridge.send({'cmd': 'ready'});
-  if (Platform.isWindows) {
-    // Windows 的視窗由 runner 建立；聊天視窗要大一點
+  // Windows 的視窗由 runner 建立；聊天視窗要大一點（快速提問自己決定大小）
+  if (Platform.isWindows && Platform.environment['KINTOUN_UI'] != 'quick') {
     const MethodChannel('goku/win').invokeMethod('setup', {'title': '筋斗雲', 'w': 1120.0, 'h': 740.0, 'minW': 760.0, 'minH': 480.0, 'zoom': 1.0});
   }
 }

@@ -45,6 +45,13 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), "goku/win",
       &flutter::StandardMethodCodec::GetInstance());
   channel_->SetMethodCallHandler([this](const auto& call, auto result) {
+    {
+      // 開發用：KINTOUN_TRACE=檔案 時記下收到的呼叫
+      wchar_t tf[512] = {0};
+      if (GetEnvironmentVariableW(L"KINTOUN_TRACE", tf, 512) > 0) {
+        if (FILE* fp = _wfopen(tf, L"a")) { fprintf(fp, "native %s quick=%d\n", call.method_name().c_str(), quick_ ? 1 : 0); fclose(fp); }
+      }
+    }
     const auto* a = std::get_if<flutter::EncodableMap>(call.arguments());
     auto num = [a](const char* k) -> double {
       if (!a) return 0;

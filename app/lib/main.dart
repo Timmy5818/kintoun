@@ -33,8 +33,10 @@ Future<void> main() async {
   }
   // 快速提問（點桌面寵物跳出來的半透明小視窗）
   if (Platform.environment['KINTOUN_UI'] == 'quick') {
+    trace('main quick');
     model.init = {'mac': Platform.isMacOS};
     startChat();
+    trace('startChat done');
     chatShots();
     return runApp(const QuickApp());
   }

@@ -64,6 +64,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
   @override
   void initState() {
     super.initState();
+    trace('quick initState');
     chat.heard.addListener(_heard);
     chat.addListener(_changed);
     Bridge.on('hide', (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('hide') : _call('hide'));
@@ -119,7 +120,10 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
     // Windows：視窗藏著時 Flutter 不會畫，等「畫完一格」會永遠等不到；第一次直接叫 setup 讓它顯示
     if (Platform.isWindows && !_shown) {
       _shown = true;
-      const MethodChannel('goku/win').invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
+      trace('setup $w x $h');
+      const MethodChannel('goku/win')
+          .invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')})
+          .then((_) => trace('setup ok'), onError: (e) => trace('setup error $e'));
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
