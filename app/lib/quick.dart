@@ -116,11 +116,15 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
     final key = '$w,$h,$rects';
     if (key == _lastShape) return;
     _lastShape = key;
+    // Windows：視窗藏著時 Flutter 不會畫，等「畫完一格」會永遠等不到；第一次直接叫 setup 讓它顯示
+    if (Platform.isWindows && !_shown) {
+      _shown = true;
+      const MethodChannel('goku/win').invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (Platform.isWindows) {
-        // 第一次用 setup：放到人物旁邊再顯示
-        const MethodChannel('goku/win').invokeMethod(_shown ? 'fit' : 'setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
-        _shown = true;
+        const MethodChannel('goku/win').invokeMethod('fit', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0});
       } else {
         _call('shape', {'w': w, 'h': h, 'rects': rects});
       }

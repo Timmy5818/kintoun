@@ -673,7 +673,9 @@ impl Config {
         let Ok(bytes) = fs::read(Self::path()) else {
             return (Self::default(), false);
         };
-        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        // 用 Windows 的記事本存過的檔案開頭會有 BOM（EF BB BF），JSON 讀不進去；先拿掉
+        let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(bytes) else {
             // 壞掉的檔案留一份，不要默默蓋掉
             let _ = fs::copy(Self::path(), dir().join("settings.broken.json"));
             return (Self::default(), false);

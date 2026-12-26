@@ -127,7 +127,7 @@ impl Prefs {
     pub fn load() -> Self {
         let mut p: Self = fs::read(Self::file())
             .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
+            .and_then(|b| serde_json::from_slice(b.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&b)).ok())
             .unwrap_or_default();
         p.drop_bad();
         p
