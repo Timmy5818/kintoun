@@ -624,12 +624,12 @@ impl App {
         let bubble = self.bubble.as_ref().map(|b| (&b.picture, alpha));
         let ui = self.ui.as_ref().expect("已啟動");
         // 關掉桌面寵物：畫成全透明（點得穿），也不再跑動畫
-        let opacity = if self.config.pet {
+        let opacity = if self.pet_on() {
             self.config.opacity as f32 / 100.0
         } else {
             0.0
         };
-        let bubble = if self.config.pet { bubble } else { None };
+        let bubble = if self.pet_on() { bubble } else { None };
         let sleeping = self.state == "sleeping";
         let r = compose(
             &mut self.canvas,

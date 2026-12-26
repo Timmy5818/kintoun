@@ -96,9 +96,15 @@ pub fn summarize_lines(id: String, time: i64, lines: impl Iterator<Item = String
     })
 }
 
-/// 全部對話，新的在前
+/// 全部對話，新的在前（最多 300 段）。
+/// 先照檔案修改時間排，只讀最新的那些；讀過、沒改過的檔案用上次的結果（對話很多時才不會每次都卡住）
 pub fn list(root: &Path) -> Vec<Item> {
-    let mut v: Vec<Item> = fs::read_dir(root)
+    use std::collections::HashMap;
+    use std::sync::Mutex;
+    use std::time::SystemTime;
+    type Seen = HashMap<PathBuf, (SystemTime, Option<Item>)>;
+    static CACHE: Mutex<Option<Seen>> = Mutex::new(None);
+    let mut files: Vec<(PathBuf, SystemTime)> = fs::read_dir(root)
         .into_iter()
         .flatten()
         .flatten()
@@ -106,10 +112,32 @@ pub fn list(root: &Path) -> Vec<Item> {
         .flat_map(|d| fs::read_dir(d.path()).into_iter().flatten().flatten())
         .map(|f| f.path())
         .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
-        .filter_map(|p| summarize(&p))
+        .filter_map(|p| {
+            let t = fs::metadata(&p).and_then(|m| m.modified()).ok()?;
+            Some((p, t))
+        })
         .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.1));
+    let mut guard = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let cache = guard.get_or_insert_with(HashMap::new);
+    let mut v = vec![];
+    for (p, t) in files {
+        if v.len() >= 300 {
+            break;
+        }
+        let item = match cache.get(&p) {
+            Some((seen, it)) if *seen == t => it.clone(),
+            _ => {
+                let it = summarize(&p);
+                cache.insert(p.clone(), (t, it.clone()));
+                it
+            }
+        };
+        if let Some(i) = item {
+            v.push(i);
+        }
+    }
     v.sort_by_key(|i| std::cmp::Reverse(i.time));
-    v.truncate(300);
     v
 }
 

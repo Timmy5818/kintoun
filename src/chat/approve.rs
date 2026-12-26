@@ -36,12 +36,15 @@ impl Gate {
         thread::spawn(move || {
             for s in l.incoming().flatten() {
                 let mut line = String::new();
+                // 連進來卻不說話的：最多等 3 秒，不然後面的權限詢問全部卡住
+                let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(3)));
                 let Ok(mut r) = s.try_clone().map(BufReader::new) else {
                     continue;
                 };
                 if r.read_line(&mut line).is_err() {
                     continue;
                 }
+                let _ = s.set_read_timeout(None);
                 let Ok(v) = serde_json::from_str::<Value>(&line) else {
                     continue;
                 };

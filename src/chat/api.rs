@@ -35,10 +35,21 @@ pub fn set_key(source: &str, key: &str) -> Result<(), String> {
 /// 只接受 http(s)，而且 http 只限本機（金鑰不能用明碼送到網路上）
 pub fn url_ok(url: &str) -> bool {
     let u = url.trim();
-    u.starts_with("https://")
-        || u.starts_with("http://localhost")
-        || u.starts_with("http://127.0.0.1")
-        || u.starts_with("http://[::1]")
+    if let Some(rest) = u.strip_prefix("https://") {
+        return !rest.is_empty();
+    }
+    // http 只能連這台電腦：主機要剛好是 localhost／127.0.0.1／[::1]，而且不能有「帳號@」
+    let Some(rest) = u.strip_prefix("http://") else { return false };
+    let auth = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if auth.contains('@') {
+        return false;
+    }
+    let host = if auth.starts_with('[') {
+        auth.split(']').next().map(|h| format!("{h}]")).unwrap_or_default()
+    } else {
+        auth.split(':').next().unwrap_or("").to_string()
+    };
+    matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]")
 }
 
 fn endpoint(url: &str) -> String {
@@ -190,7 +201,12 @@ mod tests {
         assert!(
             url_ok("https://api.x")
                 && url_ok("http://localhost:11434/v1")
+                && url_ok("http://127.0.0.1/v1")
+                && url_ok("http://[::1]:8080")
                 && !url_ok("http://1.2.3.4/v1")
+                && !url_ok("http://localhost.evil.com/v1")
+                && !url_ok("http://localhost@evil.com")
+                && !url_ok("http://127.0.0.1.nip.io")
         );
         let h = vec![
             json!({"role": "user", "parts": [{"type": "text", "text": "a"}]}),

@@ -620,6 +620,7 @@ impl Chat {
         // 正在產生的回覆先存起來
         self.flush_live();
         self.cur.run = None; // 關掉程式
+        self.cur.answering = false;
         for (_, p) in std::mem::take(&mut self.asks) {
             if let Pending::Mcp(a) = p {
                 a.answer(false);
@@ -980,6 +981,13 @@ impl Chat {
         let Some(src) = self.source(&self.cur.source) else {
             return;
         };
+        // 上一個回覆還沒完就又送出（自己存紀錄的來源）：先把半段回覆存在新問題前面、停掉舊的，不然兩段回覆會黏在一起
+        if src.stored() && !self.cur.live.is_empty() {
+            self.flush_live();
+            if matches!(self.cur.run, Some(Runner::Api(_))) {
+                self.cur.run = None;
+            }
+        }
         self.cur.answering = true;
         let (text, blocks) = claude::attach(&files, &text);
         let (sid, cwd) = (self.cur.source.clone(), self.cur.cwd.clone());
@@ -1017,6 +1025,7 @@ impl Chat {
         if self.cur.run.is_none()
             && let Err(e) = self.start_run()
         {
+            self.cur.answering = false;
             self.ui.call("ev", &json!({"kind": "done", "error": e}));
             return;
         }
@@ -1030,6 +1039,7 @@ impl Chat {
         };
         if let Err(e) = r {
             self.cur.run = None;
+            self.cur.answering = false;
             self.ui.call("ev", &json!({"kind": "done", "error": e}));
         }
     }
@@ -1416,8 +1426,10 @@ fn single(tx: &mpsc::Sender<Event>, mini: bool, port_file: &str) -> bool {
     if let Some(port) = std::fs::read_to_string(&file)
         .ok()
         .and_then(|p| p.trim().parse::<u16>().ok())
-        && let Ok(mut s) = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+        && let Ok(mut s) = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), std::time::Duration::from_secs(1))
     {
+        // 舊的埠可能被別的程式拿去用了、不會回答：最多等 2 秒就自己開
+        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
         let _ = writeln!(s, "kintoun-focus{}", if mini { " mini" } else { "" });
         let mut r = String::new();
         if BufReader::new(s).read_line(&mut r).is_ok() && r.trim() == "ok" {
@@ -1435,6 +1447,7 @@ fn single(tx: &mpsc::Sender<Event>, mini: bool, port_file: &str) -> bool {
     thread::spawn(move || {
         for s in l.incoming().flatten() {
             let mut line = String::new();
+            let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
             let Ok(c) = s.try_clone() else { continue };
             let l = if BufReader::new(c).read_line(&mut line).is_ok() {
                 line.trim()
@@ -1507,6 +1520,13 @@ pub fn run(mode: &str) {
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
+        // 快速提問按了放大、在等回答完：回答已經結束（或出錯）就結束這個小視窗
+        if chat.leaving && !chat.cur.answering {
+            if let Some(k) = chat.key() {
+                open_in_chat(&k);
+            }
+            break;
+        }
         // 設定視窗改了外觀、送出鍵…就馬上套用
         let u = ui_config();
         if u != ui_seen {
@@ -1542,8 +1562,9 @@ fn open_in_chat(key: &str) {
     use std::net::{Ipv4Addr, TcpStream};
     let file = crate::config::dir().join("chat.port");
     if let Some(port) = std::fs::read_to_string(&file).ok().and_then(|p| p.trim().parse::<u16>().ok())
-        && let Ok(mut s) = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+        && let Ok(mut s) = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), std::time::Duration::from_secs(1))
     {
+        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
         let _ = writeln!(s, "kintoun-open {key}");
         let mut r = String::new();
         if BufReader::new(s).read_line(&mut r).is_ok() && r.trim() == "ok" {

@@ -257,7 +257,9 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
             };
         }
     }
-    let prefs: Prefs = serde_json::from_value(pv).map_err(|_| NOT.to_owned())?;
+    let mut prefs: Prefs = serde_json::from_value(pv).map_err(|_| NOT.to_owned())?;
+    // 備份可能是別人給的：不合規定的自訂來源（例如會被 ssh 當成選項的主機）直接拿掉
+    prefs.drop_bad();
 
     // 金鑰放回鑰匙圈（只放備份裡有的來源）
     let mut keys = 0;

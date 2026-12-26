@@ -117,6 +117,18 @@ impl Ssh {
 
     /// 在終端機視窗裡打開這台主機跑指令（登入要輸入或貼上東西時用）
     pub fn terminal_line(&self, script: &str) -> String {
+        // Windows 的終端機是 cmd：單引號會原封不動傳給 ssh，要用雙引號；主機在新增時已經檢查過沒有空白和特殊符號
+        if cfg!(windows) {
+            let mut v = vec!["ssh".to_owned(), "-t".into()];
+            if let Some(j) = self.jump.as_deref().filter(|j| !j.is_empty()) {
+                v.push("-J".into());
+                v.push(j.to_owned());
+            }
+            v.push(self.host.clone());
+            v.push("--".into());
+            v.push(format!("\"bash -lc {}\"", sq(script)));
+            return v.join(" ");
+        }
         let mut v = vec!["ssh".to_owned(), "-t".into()];
         if let Some(j) = self.jump.as_deref().filter(|j| !j.is_empty()) {
             v.push("-J".into());
@@ -154,7 +166,8 @@ impl Ssh {
         opts.mcp = gate.map(|g| {
             c.args([
                 "-o",
-                "ExitOnForwardFailure=no",
+                // 遠端那個埠被別的程式占走時要直接失敗：不然通行碼會送到別的程式手上
+                "ExitOnForwardFailure=yes",
                 "-R",
                 &format!("{0}:127.0.0.1:{0}", g.port),
             ]);

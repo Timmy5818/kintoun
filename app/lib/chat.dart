@@ -63,7 +63,13 @@ Future<dynamic> _call(String m, [dynamic a]) async {
     case 'focus':
       return const MethodChannel('goku/win').invokeMethod('focus');
     case 'open':
-      return Process.start('rundll32', ['url.dll,FileProtocolHandler', '$a']);
+      // 只打開網址（回覆裡的連結可能是 file:、exe 之類，點了會執行程式）
+      final u = Uri.tryParse('$a');
+      if (u == null || !(u.isScheme('http') || u.isScheme('https'))) return null;
+      return Process.start('rundll32', ['url.dll,FileProtocolHandler', u.toString()]);
+    case 'openFolder':
+      if (!Directory('$a').existsSync()) return null;
+      return Process.start('explorer', ['$a']);
     case 'speak':
       _sayProc?.kill();
       _sayProc = null;
@@ -402,7 +408,7 @@ Future<void> _menuAction(String id) async {
       if (chat.gitOpen) gitDo('status');
       chat.notify();
     case 'reveal':
-      if (chat.cwd.isNotEmpty) _call('open', Uri.file(chat.cwd).toString());
+      if (chat.cwd.isNotEmpty) _call('openFolder', chat.cwd);
     case 'pin':
       if (chat.id != null) Bridge.send({'cmd': 'pin', 'id': chat.id, 'on': !_curPinned});
     case 'copyAll':
@@ -486,7 +492,7 @@ void startChat() {
         if (chat.gitOpen) gitDo('status');
         chat.notify();
       case 'reveal':
-        if (chat.cwd.isNotEmpty) _call('open', Uri.file(chat.cwd).toString());
+        if (chat.cwd.isNotEmpty) _call('openFolder', chat.cwd);
       case 'select':
         if (a != chat.id) Bridge.send({'cmd': 'open', 'id': a});
       case 'new':
@@ -796,6 +802,16 @@ void _expireAsks() {
     for (final x in m.parts) {
       if (x.type == 'ask' && x.answer == null) x.answer = 'expired';
     }
+  }
+}
+
+/// 回覆裡的連結：只開 http／https（看不到真正的目標，file: 或程式路徑點了可能會執行東西）
+void openLink(String url) {
+  final u = Uri.tryParse(url.trim());
+  if (u != null && (u.isScheme('http') || u.isScheme('https'))) {
+    _call('open', u.toString());
+  } else {
+    chat.toast.value = tr('只能打開網址（http／https）');
   }
 }
 
@@ -2370,7 +2386,7 @@ class _BarState extends State<_Bar> {
         if (chat.gitOpen) gitDo('status');
         chat.notify();
       case 1:
-        if (chat.cwd.isNotEmpty) _call('open', chat.cwd);
+        if (chat.cwd.isNotEmpty) _call('openFolder', chat.cwd);
       case 3:
         if (chat.msgs.isNotEmpty) _copy(_markdown(chat.msgs), chat.start > 0 ? '已複製目前載入的對話' : '已複製整段對話');
       case 5:
@@ -3007,7 +3023,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
         spans.add(TextSpan(
           text: m.group(3),
           style: TextStyle(color: _C.blue),
-          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
+          recognizer: TapGestureRecognizer()..onTap = () => openLink(url),
         ));
       } else if (m.group(5) != null) {
         spans.add(TextSpan(text: m.group(5), style: const TextStyle(fontStyle: FontStyle.italic)));
@@ -3018,7 +3034,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
         spans.add(TextSpan(
           text: url,
           style: TextStyle(color: _C.blue),
-          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
+          recognizer: TapGestureRecognizer()..onTap = () => openLink(url),
         ));
       } else {
         spans.add(TextSpan(text: m.group(2), style: _m(base.fontSize! - 1.5, _C.ink).copyWith(backgroundColor: _C.bubble)));

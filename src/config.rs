@@ -591,7 +591,11 @@ impl Config {
         }
         // 背景圖只能是設定資料夾 chat-bg/ 裡的檔案
         let bg_dir = dir().join("chat-bg");
-        if !self.chat_bg.is_empty() && !Path::new(&self.chat_bg).starts_with(&bg_dir) {
+        // 只能是 chat-bg/ 底下的檔案本身：不能有 ..（不然 chat-bg/../../別的檔案 也會通過，換背景時會被刪掉）
+        let p = Path::new(&self.chat_bg);
+        let inside = p.parent() == Some(bg_dir.as_path())
+            && p.components().all(|c| !matches!(c, std::path::Component::ParentDir | std::path::Component::CurDir));
+        if !self.chat_bg.is_empty() && !inside {
             self.chat_bg.clear();
         }
         self.chat_bg_opacity = self.chat_bg_opacity.min(100);

@@ -283,8 +283,14 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       } else if call.method == "speak", let a = call.arguments as? [String: Any] {
         self?.speak(a["text"] as? String ?? "")
       } else if call.method == "open", let u = call.arguments as? String, let url = URL(string: u),
-                ["http", "https", "file"].contains(url.scheme ?? "") {
+                ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
         NSWorkspace.shared.open(url)
+      } else if call.method == "openFolder", let p = call.arguments as? String {
+        // 只開資料夾（在 Finder 裡顯示），不會執行檔案
+        var dir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: p, isDirectory: &dir), dir.boolValue {
+          NSWorkspace.shared.open(URL(fileURLWithPath: p, isDirectory: true))
+        }
       } else if call.method == "prompt", let a = call.arguments as? [String: Any] {
         return self?.side.askValue(a["title"] as? String ?? "", a["value"] as? String ?? "", result) ?? result(nil)
       } else if call.method == "compact" {

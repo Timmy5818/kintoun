@@ -127,7 +127,8 @@ pub fn act(cwd: &Path, action: &str, path: &str, arg: &str) -> Value {
             }
             _ => return Err("不支援的動作".into()),
         }
-        let mut s = parse_status(&run(cwd, &["status", "--porcelain=v1", "-b", "-uall"])?);
+        // 中文等非英文檔名不要被轉成 \347\255\206 這種八進位，後面的加入、差異才找得到檔案
+        let mut s = parse_status(&run(cwd, &["-c", "core.quotePath=false", "status", "--porcelain=v1", "-b", "-uall"])?);
         s["log"] = json!(
             run(cwd, &["log", "-5", "--format=%h %s"])
                 .unwrap_or_default()

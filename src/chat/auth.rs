@@ -310,6 +310,8 @@ pub fn open_terminal(title: &str, line: &str, path: Option<&str>) -> Result<std:
     let done = dir.join(format!("kintoun-{stamp:x}.done"));
     let _ = std::fs::remove_file(&done);
     if cfg!(windows) {
+        // 標題會直接寫進批次檔：拿掉 cmd 的特殊符號，不然 & 之類會變成另一個指令
+        let title: String = title.chars().filter(|c| !"&|<>^%\"\r\n".contains(*c)).collect();
         let f = dir.join(format!("kintoun-{stamp:x}.cmd"));
         let body = format!(
             "@echo off\r\nchcp 65001 >nul\r\ntitle {title}\r\necho {title}\r\necho.\r\ncall {line}\r\n>\"{d}\" echo %errorlevel%\r\necho.\r\necho 跑完了，可以關掉這個視窗。\r\npause >nul\r\ndel \"%~f0\" >nul 2>&1\r\n",

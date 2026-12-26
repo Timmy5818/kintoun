@@ -83,14 +83,7 @@ impl Prefs {
     /// 新增一個來源；檢查不過就回傳原因
     pub fn add_source(&mut self, s: NewSource) -> Result<(), String> {
         let name: String = s.name.trim().chars().take(40).collect();
-        let err = match s.kind.as_str() {
-            "ssh" if s.host.trim().is_empty() || s.host.starts_with('-') || s.jump.starts_with('-') => Some("主機不對"),
-            "api" if !super::api::url_ok(&s.url) => Some("網址要 https://（本機可以用 http://localhost）"),
-            "api" if s.model.trim().is_empty() => Some("要填模型名稱"),
-            "acp" if s.command.trim().is_empty() => Some("要填指令"),
-            "ssh" | "api" | "acp" => None,
-            _ => Some("不支援的種類"),
-        };
+        let err = check(&s.kind, &s.host, &s.jump, &s.url, &s.model, &s.command);
         if let Some(e) = err {
             return Err(e.into());
         }
@@ -132,10 +125,17 @@ impl Prefs {
     }
 
     pub fn load() -> Self {
-        fs::read(Self::file())
+        let mut p: Self = fs::read(Self::file())
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        p.drop_bad();
+        p
+    }
+
+    /// 拿掉不合規定的自訂來源（檔案可能被改過，或是從別人的備份匯入的）
+    pub fn drop_bad(&mut self) {
+        self.added.retain(|a| check(&a.kind, &a.host, &a.jump, &a.url, &a.model, &a.command).is_none());
     }
 
     pub fn save(&self) {
@@ -192,5 +192,19 @@ impl Prefs {
             let _ = fs::remove_file(old);
         }
         Ok(())
+    }
+}
+
+/// 自訂來源的檢查：ssh 的主機不能被當成 ssh 的選項、api 的網址要安全、指令不能是空的
+pub fn check(kind: &str, host: &str, jump: &str, url: &str, model: &str, command: &str) -> Option<&'static str> {
+    // 主機會放進 ssh 的參數和 Windows 的批次檔：不能被當成選項，也不能有空白、引號、shell 和 cmd 的特殊符號
+    let bad_host = |h: &str| h.starts_with('-') || h.chars().any(|c| c.is_whitespace() || c.is_control() || "'\"&|<>^%;$`()\\!*?".contains(c));
+    match kind {
+        "ssh" if host.trim().is_empty() || bad_host(host.trim()) || bad_host(jump.trim()) => Some("主機不對"),
+        "api" if !super::api::url_ok(url) => Some("網址要 https://（本機可以用 http://localhost）"),
+        "api" if model.trim().is_empty() => Some("要填模型名稱"),
+        "acp" if command.trim().is_empty() => Some("要填指令"),
+        "ssh" | "api" | "acp" => None,
+        _ => Some("不支援的種類"),
     }
 }
