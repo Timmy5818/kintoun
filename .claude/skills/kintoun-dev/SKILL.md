@@ -169,6 +169,23 @@ cargo run --release -- --snapshot out.webp happy 17 280 '{悟空|ごくう}！' 
 模擬 AI：`echo '{"session_id":"x"}' | kintoun --state think --from claude`（`think`、`tool`、`ask`、`done`、`end`）。
 
 **實機測試 Windows**：從 SSH 開的程式看不到桌面，要用工作排程（`schtasks /IT`）在登入中的桌面執行測試腳本，才能截圖和模擬滑鼠。測完刪掉排程與暫存檔。
+- 好用的做法：用 `schtasks /IT` 在桌面上跑一個常駐的 PowerShell 小助手，它一直看某個資料夾有沒有 `cmd.ps1`，有就執行並把結果寫回 `out.txt`；Mac 這邊用 ssh/scp 丟指令、拿截圖。就能像 Mac 一樣一步一步點、打字、截圖（`CopyFromScreen`）。
+- PowerShell 函式不要取名 `Move`（是 `Move-Item` 的別名，別名優先，會去搬檔案）。
+- 模擬按鍵要用 `keybd_event` 並帶**掃描碼**（`MapVirtualKey`）：`SendKeys` 的 Ctrl+V、Ctrl+A 送不到 Flutter；方向鍵等要加「延伸鍵」旗標（1），否則會被當成數字鍵盤。
+- 使用者的 Windows 預設是注音輸入法，直接打英文會變成注音，要用剪貼簿＋Ctrl+V 貼上。
+- 縮圖拖不動先看 `locked`（鎖定位置）是不是開著。
+- **聊天視窗裡的 Flutter 動畫（route 的淡入、AnimatedContainer）在 macOS 上有時會卡在第一格**：選單、對話框不要用淡入動畫（`Duration.zero`），否則會整個透明看不到但還擋著滑鼠。
+- 選單和對話框一律用 `glass_menu.dart` 的 `showGlassMenu`／`showGlassDialog`（半透明、跟 macOS 選單一樣），不要用 Material 的 `showMenu`／`AlertDialog`。有自動測試 `app/test/glass_menu_test.dart`。
+- Windows 的聊天工具列（`_Bar`）要跟 macOS 的 NSToolbar 保持一樣：標題置中、對話內搜尋、「⋯」選單。改 macOS 的工具列時，Windows 也要一起改。
+- 大面積的玻璃卡片用 `lite: true`（不折射），折射在大塊白底上會出現深淺不一的色帶。
+- `LiquidGlassSwitch` 要用 `layout: LiquidGlassSwitchLayout().scaled(…)` 等比例縮放；只給 width/height 圓鈕不會跟著縮。
+
+## AI 帳號（設定 → 聊天 → AI 來源）
+
+- `src/chat/auth.rs`：查狀態用各工具自己的指令（`claude auth status --json`、`agy login --status`、`codex login status`；Copilot 沒有查狀態的指令，看環境變數、`~/.copilot/config.json`、鑰匙圈、`gh auth status`）。登入、安裝打開真正的終端機（macOS `.command`、Windows `.cmd`），跑完把結束代碼寫進 `.done` 檔，設定頁自動更新或顯示失敗。登出直接在背景跑。
+- Windows 的 `.cmd` 裡呼叫工具要用 `call`（npm 裝的是 `.cmd`，不加 call 不會回來）；寫結束代碼要寫成 `>"檔案" echo %errorlevel%`（`echo 0> 檔案` 會被當成重新導向）。
+- 舊版 agy 沒有 `login` 指令（會回 unexpected argument），顯示「版本太舊」和「更新…」。
+- Codex 聊天要 `codex-acp`；安裝按鈕會一起裝。npm 裝的工具，沒有 Node.js 時先打開 nodejs.org。
 
 ## 發布
 

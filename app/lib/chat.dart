@@ -1686,7 +1686,8 @@ class _PaneState extends State<_Pane> {
 
   TextSpan _inline(String s, TextStyle base) {
     final spans = <InlineSpan>[];
-    final re = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)');
+    // 粗體、程式碼、連結、斜體（*字*）、刪除線（~~字~~）、直接寫出來的網址
+    final re = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|(?<![*\w])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![*\w])|~~(.+?)~~|(https?://[^\s)）」』>\]。，、！？]+)');
     var at = 0;
     for (final m in re.allMatches(s)) {
       if (m.start > at) spans.add(TextSpan(text: s.substring(at, m.start)));
@@ -1697,6 +1698,17 @@ class _PaneState extends State<_Pane> {
         final url = m.group(4)!;
         spans.add(TextSpan(
           text: m.group(3),
+          style: TextStyle(color: _C.blue),
+          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
+        ));
+      } else if (m.group(5) != null) {
+        spans.add(TextSpan(text: m.group(5), style: const TextStyle(fontStyle: FontStyle.italic)));
+      } else if (m.group(6) != null) {
+        spans.add(TextSpan(text: m.group(6), style: const TextStyle(decoration: TextDecoration.lineThrough)));
+      } else if (m.group(7) != null) {
+        final url = m.group(7)!;
+        spans.add(TextSpan(
+          text: url,
           style: TextStyle(color: _C.blue),
           recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
         ));
