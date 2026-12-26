@@ -743,7 +743,7 @@ class LookPage extends StatelessWidget {
       Card2([
         Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Desk()),
         R([
-          Expanded(child: t('拖曳圖上的人物，桌面上的會同步移動', style: dimS)),
+          Expanded(child: t(C['locked'] == true ? '位置已鎖定，拖不動。要移動請先關掉下面的「鎖定位置」。' : '拖曳圖上的人物，桌面上的會同步移動', style: dimS)),
           Seg(const ['靠左', '置中', '靠右'], null, (i) {
             _free();
             _move(i / 2, 1);

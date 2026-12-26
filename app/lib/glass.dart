@@ -19,10 +19,12 @@ void initGlass() {
 }
 
 /// 玻璃的樣式：圓角、底色（淺色模式偏白、深色模式偏透明）
-LiquidGlassStyle glassStyle({required bool dark, double radius = 999, Color? tint}) => LiquidGlassStyle(
+/// `lite`：不折射（大面積的卡片用；折射在大塊白底上會出現一條條深淺不一的色帶）
+LiquidGlassStyle glassStyle({required bool dark, double radius = 999, Color? tint, bool lite = false}) => LiquidGlassStyle(
       shape: LiquidGlassShape.continuousRoundedRectangle(cornerRadius: radius),
       color: tint ?? (dark ? const Color(0x2effffff) : const Color(0xccffffff)),
       blur: 8,
+      liteGlass: lite,
     );
 
 /// 一塊玻璃（面板、膠囊、卡片的底）
@@ -34,12 +36,14 @@ class Glass extends StatelessWidget {
   final double? width, height;
   /// 外框線（輸入框這種要看得出邊界的）
   final Color? outline;
+  final bool lite;
   final Widget child;
   const Glass({
     super.key,
     required this.dark,
     required this.child,
     this.outline,
+    this.lite = false,
     this.radius = 999,
     this.tint,
     this.padding = EdgeInsets.zero,
@@ -52,7 +56,7 @@ class Glass extends StatelessWidget {
         width: width,
         height: height,
         child: LiquidGlassLens(
-          style: glassStyle(dark: dark, radius: radius, tint: tint),
+          style: glassStyle(dark: dark, radius: radius, tint: tint, lite: lite),
           child: outline == null
               ? Padding(padding: padding, child: child)
               : DecoratedBox(
@@ -78,6 +82,8 @@ class GlassTap extends StatefulWidget {
   /// 外框線和影子：白底上也看得出是一顆圓形玻璃
   final Color? outline;
   final bool shadow;
+  /// 不折射（大卡片用）
+  final bool lite;
   /// 按下時傳回按鈕左下角的位置（給要從按鈕下方打開的選單用）
   final void Function(Offset below)? onTap;
   final Widget child;
@@ -95,6 +101,7 @@ class GlassTap extends StatefulWidget {
     this.enabled = true,
     this.outline,
     this.shadow = false,
+    this.lite = false,
   });
 
   @override
@@ -128,6 +135,7 @@ class _GlassTapState extends State<GlassTap> {
           radius: widget.radius,
           tint: tint,
           outline: widget.outline,
+          lite: widget.lite,
           padding: widget.padding,
           width: widget.width,
           height: widget.height,
@@ -196,7 +204,13 @@ class GlassSwitch extends StatelessWidget {
         opacity: onChanged == null ? .45 : 1,
         child: IgnorePointer(
           ignoring: onChanged == null,
-          child: LiquidGlassSwitch(value: value, onChanged: (v) => onChanged?.call(v), activeColor: active, width: 46, height: 26),
+          child: LiquidGlassSwitch(
+            value: value,
+            onChanged: (v) => onChanged?.call(v),
+            activeColor: active,
+            // 整顆等比例縮小（63×28 → 約 54×24）。只改 width/height 會讓圓鈕塞滿整個開關
+            layout: const LiquidGlassSwitchLayout().scaled(.86),
+          ),
         ),
       );
 }

@@ -119,7 +119,8 @@ fn version(run: &Runner, bin: &str) -> Result<Option<String>, String> {
         return Ok(None);
     }
     let l = first_line(&out);
-    Ok(Some(l.split_whitespace().find(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit())).unwrap_or(&l).to_owned()))
+    let v = l.split_whitespace().find(|w| w.chars().next().is_some_and(|c| c.is_ascii_digit())).unwrap_or(&l);
+    Ok(Some(v.trim_end_matches(['.', ',']).to_owned()))
 }
 
 /// 一個工具在一台電腦上的狀態
@@ -170,6 +171,12 @@ fn check(tool: &str, run: &Runner, local: bool, path: Option<&str>) -> Result<Va
         }
         "agy" => {
             let (code, out) = run(&["agy", "login", "--status"])?;
+            // 舊版 agy 沒有 login 這個指令：查不出來，請使用者先更新
+            if out.contains("unexpected argument") {
+                v["signedIn"] = Value::Null;
+                v["old"] = json!(true);
+                return Ok(v);
+            }
             v["signedIn"] = json!(code == 0);
             let l = first_line(&out);
             // 「Signed in as 帳號 (Google OAuth).」
@@ -272,6 +279,8 @@ pub fn command(tool: &str, action: &str, remote: bool) -> Option<String> {
             ("agy", "login") if remote => "agy login --no-browser",
             ("agy", "login") => "agy login",
             ("agy", "logout") => "agy logout",
+            ("agy", "update") => "agy update",
+            ("claude", "update") => "claude update",
             ("codex", "login") if remote => "codex login --device-auth",
             ("codex", "login") => "codex login",
             ("codex", "logout") => "codex logout",
@@ -303,7 +312,7 @@ pub fn open_terminal(title: &str, line: &str, path: Option<&str>) -> Result<std:
     if cfg!(windows) {
         let f = dir.join(format!("kintoun-{stamp:x}.cmd"));
         let body = format!(
-            "@echo off\r\nchcp 65001 >nul\r\ntitle {title}\r\necho {title}\r\necho.\r\n{line}\r\necho %errorlevel%> \"{d}\"\r\necho.\r\necho 跑完了，可以關掉這個視窗。\r\npause >nul\r\ndel \"%~f0\" >nul 2>&1\r\n",
+            "@echo off\r\nchcp 65001 >nul\r\ntitle {title}\r\necho {title}\r\necho.\r\ncall {line}\r\n>\"{d}\" echo %errorlevel%\r\necho.\r\necho 跑完了，可以關掉這個視窗。\r\npause >nul\r\ndel \"%~f0\" >nul 2>&1\r\n",
             d = done.display()
         );
         std::fs::write(&f, body).map_err(|e| e.to_string())?;

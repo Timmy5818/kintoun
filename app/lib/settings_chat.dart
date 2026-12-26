@@ -72,7 +72,9 @@ class AuthState extends ChangeNotifier {
       st[key] = v;
     }
     final w = waiting[key];
-    if ((w == 'login' && v['signedIn'] == true) || (w == 'install' && v['installed'] == true && v['chat'] != false)) {
+    if ((w == 'login' && v['signedIn'] == true) ||
+        (w == 'install' && v['installed'] == true && v['chat'] != false) ||
+        (w == 'update' && v['installed'] == true && v['old'] != true)) {
       _stop(key);
     }
     notifyListeners();
@@ -142,6 +144,7 @@ class _Accounts extends StatelessWidget {
     if (v['failed'] != null) return tr('${v['failed']}');
     if (v['error'] != null) return '${tr('查不到')}：${v['error']}';
     if (v['installed'] == false) return tr('沒有安裝');
+    if (v['old'] == true) return '${tr('版本太舊，查不到登入狀態，請先更新')} · ${tr('版本')} ${v['version']}';
     final ver = v['version'] != null ? '${tr('版本')} ${v['version']}' : null;
     final parts = <String>[];
     if (v['signedIn'] == true) {
@@ -172,7 +175,7 @@ class _Accounts extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: boldS),
           Text(
-            w != null ? tr(w == 'login' ? '請在打開的終端機視窗裡完成登入，好了會自動更新' : '請在打開的終端機視窗裡看安裝進度，好了會自動更新') : _state(tool, v),
+            w != null ? tr(w == 'login' ? '請在打開的終端機視窗裡完成登入，好了會自動更新' : w == 'update' ? '請在打開的終端機視窗裡看更新進度，好了會自動更新' : '請在打開的終端機視窗裡看安裝進度，好了會自動更新') : _state(tool, v),
             style: dimS.copyWith(color: w == null && v['failed'] != null ? p.bad : (w == null && ok ? p.ok : null)),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -184,7 +187,8 @@ class _Accounts extends StatelessWidget {
       else if (!busy) ...[
         if (v['installed'] == false && !(remote && tool == 'agy')) Btn(tool == 'agy' ? '下載…' : '安裝…', () => authState.act(key, 'install')),
         if (installed && tool == 'codex' && v['chat'] == false) Btn('安裝 codex-acp…', () => authState.act(key, 'install')),
-        if (installed && !signed) Btn('登入…', () => authState.act(key, 'login'), kind: BtnKind.main),
+        if (installed && v['old'] == true) Btn('更新…', () => authState.act(key, 'update'), kind: BtnKind.main),
+        if (installed && !signed && v['old'] != true) Btn('登入…', () => authState.act(key, 'login'), kind: BtnKind.main),
         if (installed && signed) Btn('重新登入…', () => authState.act(key, 'login')),
         if (installed && signed && tool != 'copilot') Btn('登出', () => authState.act(key, 'logout'), kind: BtnKind.bad),
       ],
@@ -231,6 +235,7 @@ class HomePage extends StatelessWidget {
             height: 190,
             outline: p.edge,
             shadow: installed,
+            lite: true,
             onTap: (_) => shell.goArea(area),
             padding: const EdgeInsets.all(22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

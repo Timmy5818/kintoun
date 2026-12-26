@@ -156,6 +156,11 @@ pub fn load_lines(lines: impl Iterator<Item = String>) -> Vec<Value> {
             model = m.into();
         }
         if let Some(t) = user_text(&v) {
+            // Claude Code 把長對話整理成摘要後，摘要是用「使用者訊息」的形式接在後面：不要畫成你說的話
+            if v["isCompactSummary"] == true {
+                out.push(json!({"role": "note", "parts": [{"type": "text", "text": t}]}));
+                continue;
+            }
             asked = ts.or(asked);
             out.push(json!({"role": "user", "parts": [{"type": "text", "text": t}]}));
             continue;
@@ -259,6 +264,20 @@ fn ms(t: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_summary_is_a_note() {
+        let v = load_lines(
+            [
+                r#"{"type":"user","message":{"role":"user","content":"你好"}}"#,
+                r#"{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"This session is being continued..."}}"#,
+            ]
+            .into_iter()
+            .map(String::from),
+        );
+        let roles: Vec<&str> = v.iter().filter_map(|m| m["role"].as_str()).collect();
+        assert!(roles.starts_with(&["user", "note"]), "{roles:?}");
+    }
 
     #[test]
     fn strips_pasted_blocks() {

@@ -113,7 +113,8 @@ Future<int> _flutterMenu(List<String> items, Offset at, int checked) async {
 Future<String?> _promptDialog(String title, String value, {String ok = '好'}) async {
   final ctx = navKey.currentContext;
   if (ctx == null) return null;
-  final c = TextEditingController(text: value);
+  // 一打開就全選，直接打字就能取代
+  final c = TextEditingController(text: value)..selection = TextSelection(baseOffset: 0, extentOffset: value.length);
   final r = await showGlassDialog<String>(
     context: ctx,
     dark: p.dark,
@@ -455,7 +456,7 @@ Msg _msg(Map m) => Msg('${m['role']}', [for (final x in m['parts'] as List) Part
 
 /// 整段對話轉成 Markdown（複製用）
 String _markdown(Iterable<Msg> msgs) => msgs
-    .map((m) => '${m.role == 'user' ? '**你**' : '**AI**'}\n\n${m.parts.where((x) => x.type == 'text').map((x) => x.text).join('\n\n')}')
+    .map((m) => '${m.role == 'user' ? '**你**' : m.role == 'note' ? '**（摘要）**' : '**AI**'}\n\n${m.parts.where((x) => x.type == 'text').map((x) => x.text).join('\n\n')}')
     .join('\n\n---\n\n');
 
 void _copy(String s, [String note = '已複製']) {
@@ -1163,13 +1164,28 @@ class _PaneState extends State<_Pane> {
     final isApi = '${cur['symbol']}' == 'globe';
     final remote = '${cur['id']}'.startsWith('ssh-');
     // 常用的專案位置：最近用過的優先，不夠再補舊對話用過的，最多 5 個
-    final dirs = <String>[...(cur['recent'] as List? ?? []).map((d) => '$d')];
-    for (final x in (cur['sessions'] as List? ?? []).cast<Map>()) {
-      final d = '${x['cwd'] ?? ''}';
-      if (d.isNotEmpty && !dirs.contains(d)) dirs.add(d);
+    // Windows 的路徑不分大小寫、斜線方向也可能不同（C:\tool 和 c:/tool 是同一個）
+    String key(String d) => Platform.isWindows && !remote ? d.replaceAll('/', '\\').replaceAll(RegExp(r'\\+$'), '').toLowerCase() : d;
+    final dirs = <String>[];
+    void add(String d, {bool first = false}) {
+      if (d.isEmpty || dirs.any((x) => key(x) == key(d))) return;
+      first ? dirs.insert(0, d) : dirs.add(d);
     }
-    if (chat.cwd.isNotEmpty && !dirs.contains(chat.cwd)) dirs.insert(0, chat.cwd);
+    for (final d in (cur['recent'] as List? ?? [])) {
+      add('$d');
+    }
+    for (final x in (cur['sessions'] as List? ?? []).cast<Map>()) {
+      add('${x['cwd'] ?? ''}');
+    }
+    add(chat.cwd, first: true);
     if (dirs.length > 5) dirs.removeRange(5, dirs.length);
+    // 名字一樣的資料夾：多顯示上一層，看得出差別
+    String label(String d) {
+      final b = _base(d);
+      if (dirs.where((x) => _base(x) == b).length < 2) return b;
+      final parts = d.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).toList();
+      return parts.length >= 2 ? '${parts[parts.length - 2]}/$b' : d;
+    }
     void pick(String id, String cwd) => Bridge.send({'cmd': 'new', 'source': id, 'cwd': cwd});
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(32, 40 + topPad, 32, 24),
@@ -1209,7 +1225,7 @@ class _PaneState extends State<_Pane> {
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
             for (final d in dirs)
-              _chipBtn(_base(d), d == chat.cwd, () => pick(chat.source, d), tip: d),
+              _chipBtn(label(d), key(d) == key(chat.cwd), () => pick(chat.source, d), tip: d),
             _chipBtn(remote ? '輸入路徑…' : '選擇其他資料夾…', false, () async {
               final r = remote
                   ? await _call('prompt', {'title': tr('遠端的專案路徑'), 'value': chat.cwd})
@@ -1323,7 +1339,7 @@ class _PaneState extends State<_Pane> {
           final last = k == n - 1;
           return _w(Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: m.role == 'user' ? _user(m) : _assistantView(m, last: last && !chat.busy),
+            child: m.role == 'user' ? _user(m) : m.role == 'note' ? _SummaryNote(_text(m)) : _assistantView(m, last: last && !chat.busy),
           ));
         },
       ),
@@ -2212,9 +2228,10 @@ class _GitPanelState extends State<_GitPanel> {
             chat.notify();
           }),
         ]),
-        if (g['error'] != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text('${g['error']}', style: _s(12.5, c: _C.dim))),
+        if (g['error'] != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(tr('${g['error']}'), style: _s(12.5, c: _C.dim))),
         const SizedBox(height: 10),
-        Row(children: [
+        // 不是 Git 專案（或讀不到）時，不要再多一行「沒有變更」
+        if (g['error'] == null) Row(children: [
           Text(tr(files.isEmpty ? '沒有變更' : '變更 ${files.length} 個檔案'), style: _s(12, c: _C.dim)),
           const Spacer(),
           if (files.isNotEmpty) GestureDetector(onTap: () => gitDo('stageAll'), child: Text(tr('全部勾選'), style: _s(12, c: _C.blue))),
@@ -2406,7 +2423,7 @@ class _SideState extends State<_Side> {
 
   Future<void> _rowMenu(Map r, Offset at) async {
     final pinned = r['pinned'] == '1';
-    final items = [pinned ? '取消釘選' : '釘選', '重新命名…', '-', '刪除…'];
+    final items = [pinned ? '取消釘選' : '釘選', '重新命名…', '在新視窗中打開', '-', '刪除…'];
     final i = await _flutterMenu(items, at, -1);
     final key = '${r['key']}';
     switch (i) {
@@ -2418,7 +2435,9 @@ class _SideState extends State<_Side> {
           Bridge.send({'cmd': 'retitle', 'id': key, 'title': t});
           if (key == chat.id) chat.title = t;
         }
-      case 3:
+      case 2:
+        Bridge.send({'cmd': 'window', 'id': key});
+      case 4:
         if (await _confirm('刪除「${r['title']}」？', '對話紀錄會移到資源回收筒，需要時可以救回來。', '刪除')) Bridge.send({'cmd': 'delete', 'id': key});
     }
   }
@@ -2714,6 +2733,46 @@ class _BarState extends State<_Bar> {
 }
 
 
+
+/// 「之前的對話已整理成摘要」：一行小字，點了展開看摘要內容
+class _SummaryNote extends StatefulWidget {
+  final String text;
+  const _SummaryNote(this.text);
+  @override
+  State<_SummaryNote> createState() => _SummaryNoteState();
+}
+
+class _SummaryNoteState extends State<_SummaryNote> {
+  bool open = false;
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        GestureDetector(
+          onTap: () => setState(() => open = !open),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Row(children: [
+              Expanded(child: Divider(color: _C.line)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(open ? Icons.expand_less : Icons.expand_more, size: 15, color: _C.dim),
+                  const SizedBox(width: 4),
+                  Text(tr('之前的對話已整理成摘要'), style: _s(12, c: _C.dim)),
+                ]),
+              ),
+              Expanded(child: Divider(color: _C.line)),
+            ]),
+          ),
+        ),
+        if (open)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: _C.bubble, borderRadius: BorderRadius.circular(12)),
+            child: SelectableText(widget.text, style: _s(12.5, c: _C.dim, h: 1.5)),
+          ),
+      ]);
+}
 
 bool _isImage(String f) => RegExp(r'\.(png|jpe?g|gif|webp|heic|bmp|tiff?)$', caseSensitive: false).hasMatch(f);
 

@@ -865,6 +865,7 @@ fn auth_action(key: &str, action: &str) -> Result<Option<PathBuf>, String> {
     let what = match action {
         "login" => "登入",
         "install" => "安裝",
+        "update" => "更新",
         _ => action,
     };
     let (title, line) = match &ssh {
