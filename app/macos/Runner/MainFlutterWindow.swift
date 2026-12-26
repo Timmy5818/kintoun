@@ -21,6 +21,7 @@ class MainFlutterWindow: NSWindow {
     // 聊天視窗：側欄、工具列用系統元件
     let ui = ProcessInfo.processInfo.environment["KINTOUN_UI"]
     if ui == "chat" || ui == "quick" {
+      isRestorable = false // 每次都照程式決定的大小和位置打開（不要被系統套用上次另一個視窗的位置）
       chat = ChatWindowParts(window: self)
       startWinshot()
       super.awakeFromNib()
@@ -361,7 +362,22 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   private func setupQuick(_ vc: FlutterViewController) {
     guard let w = window else { return }
     vc.backgroundColor = .clear
-    w.styleMask = [.borderless, .fullSizeContentView]
+    w.setFrameAutosaveName("")
+    w.isRestorable = false // 不要讓系統記住這個小視窗；不然下次打開的聊天視窗會被放到這裡、縮成最小
+    // Flutter 放在分割視窗裡（跟聊天視窗一樣）；直接當視窗內容的話這個視窗裡 Flutter 收不到點擊
+    let split = NSSplitViewController()
+    let item = NSSplitViewItem(viewController: vc)
+    item.canCollapse = false
+    item.minimumThickness = 300 // 改大小時不要被擠成 0（畫圖引擎遇到 0 大小會當掉）
+    split.addSplitViewItem(item)
+    w.contentViewController = split
+    quickBox = w.contentView?.superview
+    // 有標題列的視窗、但標題列透明又藏起按鈕
+    w.styleMask.insert(.fullSizeContentView)
+    w.styleMask.remove(.resizable)
+    w.titlebarAppearsTransparent = true
+    w.titleVisibility = .hidden
+    for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }
     w.isOpaque = false
     w.backgroundColor = .clear
     w.hasShadow = true
@@ -370,54 +386,28 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     w.isMovableByWindowBackground = false
     w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     w.appearance = NSAppearance(named: .darkAqua) // 跟 Siri 一樣是深色玻璃，淺色模式字才看得清楚
-    let box = FlippedView(frame: NSRect(x: 0, y: 0, width: 620, height: 250))
-    box.wantsLayer = true
-    let holder = NSViewController()
-    holder.view = box
-    holder.addChild(vc)
-    vc.view.frame = box.bounds
-    vc.view.autoresizingMask = [.width, .height]
-    box.addSubview(vc.view)
-    quickBox = box
-    w.contentViewController = holder
     // 放在人物旁邊：滑鼠在螢幕下半部就放上面、往上長；在上半部就放下面、往下長
     let m = NSEvent.mouseLocation
     let vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
     quickAbove = m.y < vis.midY
-    let size = NSSize(width: 620, height: 250)
+    let size = NSSize(width: 620, height: 236)
     var o = NSPoint(x: m.x - size.width / 2, y: quickAbove ? m.y + 40 : m.y - 40 - size.height)
     o.x = min(max(o.x, vis.minX + 8), vis.maxX - size.width - 8)
     o.y = min(max(o.y, vis.minY + 8), vis.maxY - size.height - 8)
     w.setFrame(NSRect(origin: o, size: size), display: false)
-    if ProcessInfo.processInfo.environment["GOKU_DARK"] != nil { NSApp.appearance = NSAppearance(named: .darkAqua) }
     NSApp.activate(ignoringOtherApps: true)
     w.makeKeyAndOrderFront(nil)
   }
 
   /// Dart 送來：{w, h, rects: [[x, y, w, h, 圓角]]}。視窗改大小（貼著人物那一邊不動），重新擺玻璃
   private func quickShape(_ a: [String: Any]) {
-    guard let w = window, let box = quickBox else { return }
+    guard let w = window, let box = quickBox, let content = w.contentView else { return }
     let nw = (a["w"] as? NSNumber)?.doubleValue ?? 620, nh = (a["h"] as? NSNumber)?.doubleValue ?? 250
     let rects = (a["rects"] as? [[NSNumber]] ?? []).map { $0.map { CGFloat($0.doubleValue) } }
-    while blurs.count < rects.count {
-      let v = NSVisualEffectView()
-      v.material = .hudWindow
-      v.blendingMode = .behindWindow
-      v.state = .active
-      box.addSubview(v, positioned: .below, relativeTo: box.subviews.first)
-      blurs.append(v)
-    }
-    for (i, v) in blurs.enumerated() {
-      guard i < rects.count, rects[i].count >= 5 else { v.isHidden = true; continue }
-      let r = rects[i]
-      v.isHidden = false
-      v.frame = NSRect(x: r[0], y: r[1], width: r[2], height: r[3])
-      v.maskImage = Self.roundMask(r[4])
-    }
+    // 先改視窗大小：在人物上面就底邊不動往上長；在下面就頂邊不動往下長
     var f = w.frame
     let size = NSSize(width: nw, height: nh)
     if size != f.size {
-      // 在人物上面：底邊不動往上長；在下面：頂邊不動往下長
       if !quickAbove { f.origin.y += f.height - nh }
       f.origin.x += (f.width - nw) / 2
       f.size = size
@@ -425,7 +415,24 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
         f.origin.x = min(max(f.origin.x, vis.minX + 8), vis.maxX - nw - 8)
         f.origin.y = min(max(f.origin.y, vis.minY + 8), vis.maxY - nh - 8)
       }
-      w.setFrame(f, display: true, animate: true)
+      w.setFrame(f, display: true, animate: false)
+    }
+    while blurs.count < rects.count {
+      let v = NSVisualEffectView()
+      v.material = .hudWindow
+      v.blendingMode = .behindWindow
+      v.state = .active
+      box.addSubview(v, positioned: .below, relativeTo: content)
+      blurs.append(v)
+    }
+    let H = box.bounds.height
+    for (i, v) in blurs.enumerated() {
+      guard i < rects.count, rects[i].count >= 5 else { v.isHidden = true; continue }
+      let r = rects[i]
+      v.isHidden = false
+      // Dart 給的是左上角原點；這一層是左下角原點
+      v.frame = NSRect(x: r[0], y: H - r[1] - r[3], width: r[2], height: r[3])
+      v.maskImage = Self.roundMask(r[4])
     }
     w.invalidateShadow()
   }
@@ -1552,7 +1559,3 @@ final class AppMenu: NSObject, NSMenuItemValidation {
   }
 }
 
-/// 左上角是原點的 View（跟 Flutter 一樣），擺玻璃比較好算
-final class FlippedView: NSView {
-  override var isFlipped: Bool { true }
-}
