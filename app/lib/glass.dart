@@ -4,11 +4,15 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_easy/liquid_glass_easy.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 
 /// main() 一開始呼叫
 /// 預設是完整的 Liquid Glass（會折射）；設定裡選「霧面玻璃」時 KINTOUN_GLASS=lite，兩個引擎都改畫輕量玻璃。
 /// 完整模式下如果還是 Skia（例如顯示卡不支援 Impeller），套件會自己退成霧面玻璃。
 bool get glassLite => Platform.environment['KINTOUN_GLASS'] == 'lite';
+
+/// 試用：KINTOUN_GLASS_LIB=widgets 時，圓形按鈕和開關改用 liquid_glass_widgets（比較用）
+final bool glassWidgets = Platform.environment['KINTOUN_GLASS_LIB'] == 'widgets';
 
 void initGlass() {
   LiquidGlassEngine.liteGlassOnSkia = true; // Skia 不能直接折射，一律輕量玻璃
@@ -179,7 +183,30 @@ class GlassIcon extends StatelessWidget {
   const GlassIcon({super.key, required this.dark, required this.icon, required this.tip, required this.onTap, this.size = 38, this.tint, this.color});
 
   @override
-  Widget build(BuildContext context) => GlassTap(
+  Widget build(BuildContext context) {
+    if (glassWidgets) {
+      return Tooltip(
+        message: tip,
+        child: Builder(
+          builder: (ctx) => lgw.GlassIconButton(
+            icon: Icon(icon, size: size * .5, color: color ?? (dark ? const Color(0xffececee) : const Color(0xff1d1d1f))),
+            size: size,
+            iconSize: size * .5,
+            tintColor: tint,
+            useOwnLayer: true,
+            semanticLabel: tip,
+            onPressed: () {
+              final box = ctx.findRenderObject() as RenderBox?;
+              onTap(box == null ? Offset.zero : box.localToGlobal(Offset(0, box.size.height + 4)));
+            },
+          ),
+        ),
+      );
+    }
+    return _easy();
+  }
+
+  Widget _easy() => GlassTap(
         dark: dark,
         tip: tip,
         width: size,
@@ -200,7 +227,16 @@ class GlassSwitch extends StatelessWidget {
   const GlassSwitch({super.key, required this.value, required this.onChanged, required this.active});
 
   @override
-  Widget build(BuildContext context) => Opacity(
+  Widget build(BuildContext context) => glassWidgets
+      ? lgw.GlassSwitch(
+          value: value,
+          onChanged: onChanged,
+          activeColor: active,
+          width: 54,
+          height: 24,
+          useOwnLayer: true,
+        )
+      : Opacity(
         opacity: onChanged == null ? .45 : 1,
         child: IgnorePointer(
           ignoring: onChanged == null,
