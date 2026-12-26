@@ -239,7 +239,7 @@ class _WhenWinState extends State<WhenWin> {
             if (o != null && !no)
               Text('${tr('已經套用在')} ${model.nm(o['key'])}', style: dimS.copyWith(color: grey))
             else
-              Text(eg.map(tr).join(lang == 'en' ? '; ' : '；'), style: dimS.copyWith(color: grey)),
+              Text(eg.map(tr).join(semi), style: dimS.copyWith(color: grey)),
           ]),
         ),
         if (o != null && !no)

@@ -38,6 +38,8 @@ enum Cmd {
     },
     /// 選單「結束筋斗雲」：連桌面寵物一起結束
     QuitAll,
+    /// 快速提問的「放大」：在完整的聊天視窗打開這段對話
+    Expand,
     /// 選單「放大／縮小文字」
     Font {
         size: u32,
@@ -156,6 +158,8 @@ enum Event {
     Git(Value),
     /// 又有人要打開聊天：把視窗叫到最前面（true = 小視窗，從點人物來的）
     Focus(bool),
+    /// 快速提問按了放大：打開這段對話（來源/編號）
+    OpenKey(String),
 }
 
 struct Ui {
@@ -164,11 +168,12 @@ struct Ui {
 }
 
 impl Ui {
-    fn open(tx: mpsc::Sender<Event>) -> std::io::Result<Self> {
+    /// `kind`："chat"＝聊天視窗、"quick"＝快速提問
+    fn open(tx: mpsc::Sender<Event>, kind: &str) -> std::io::Result<Self> {
         let exe = crate::settings_window::ui_exe()
             .ok_or_else(|| std::io::Error::other("找不到畫面程式"))?;
         let mut child = Command::new(exe)
-            .env("KINTOUN_UI", "chat")
+            .env("KINTOUN_UI", kind)
             .envs(crate::config::Config::load().0.glass_env())
             .args(crate::config::Config::load().0.ui_args())
             .stdin(Stdio::piped())
@@ -266,6 +271,8 @@ struct Cur {
     round: u64,
     /// 正在產生的回覆（自己存紀錄的來源，結束時存進 msgs）
     live: Vec<Value>,
+    /// 送出後、AI 還沒回答完
+    answering: bool,
 }
 
 impl Cur {
@@ -279,6 +286,7 @@ impl Cur {
             run: None,
             round: 0,
             live: vec![],
+            answering: false,
         }
     }
 }
@@ -298,6 +306,10 @@ struct Chat {
     lists: HashMap<String, Result<Vec<history::Item>, String>>,
     cur: Cur,
     round: u64,
+    /// 這是快速提問（點桌面寵物開的小視窗）
+    quick: bool,
+    /// 快速提問按了放大、但 AI 還在回答：視窗先藏起來，回答完再請聊天視窗重新讀，然後結束
+    leaving: bool,
 }
 
 fn home() -> String {
@@ -364,6 +376,13 @@ fn ui_config() -> Value {
         "fontWeight": c.chat_font_weight,
         "lineHeight": c.chat_line_height,
         "letterSpacing": c.chat_letter_spacing,
+        "scheme": c.chat_scheme,
+        "boldWeight": c.chat_bold_weight,
+        "ligatures": c.chat_ligatures,
+        "fallbackFont": c.chat_fallback_font,
+        "codeScale": c.chat_code_scale,
+        "width": c.chat_width,
+        "para": c.chat_para,
         "bgFit": c.chat_bg_fit,
         "bgZoom": c.chat_bg_zoom,
         "bgX": c.chat_bg_x,
@@ -372,11 +391,7 @@ fn ui_config() -> Value {
         "pet": crate::config::components().0 && c.chat_pet,
         "petCorner": c.chat_pet_corner,
         "petSize": c.chat_pet_size,
-        "lang": match crate::i18n::Lang::pick(&c.lang) {
-            crate::i18n::Lang::Zh => "zh",
-            crate::i18n::Lang::Ja => "ja",
-            crate::i18n::Lang::En => "en",
-        },
+        "lang": crate::i18n::Lang::pick(&c.lang).code(),
     })
 }
 
@@ -396,6 +411,29 @@ fn pet_clip(state: &str) -> Option<String> {
         std::fs::write(&f, &bytes).ok()?;
     }
     Some(f.to_string_lossy().into_owned())
+}
+
+/// 設定視窗的「快速提問」用：最近的對話（本機的來源）和每個來源用過的資料夾
+pub fn quick_list() -> Value {
+    let p = prefs::Prefs::load();
+    let path = claude::login_path();
+    let mut items: Vec<(i64, Value)> = vec![];
+    for s in all_sources(&p, path.as_deref()) {
+        let list = match &s.backend {
+            Backend::Claude(None) => history::root().map(|r| history::list(&r)).unwrap_or_default(),
+            Backend::Claude(Some(_)) => continue, // 遠端的清單要連線才讀得到，這裡不等
+            _ => store::list(&s.id),
+        };
+        let src_name = p.sources.get(&s.id).and_then(|c| c.name.clone()).unwrap_or(s.name.clone());
+        for it in list.into_iter().take(40) {
+            let key = format!("{}/{}", s.id, it.id);
+            let title = p.titles.get(&key).cloned().unwrap_or(it.title);
+            items.push((it.time, json!({"id": key, "title": title, "cwd": it.cwd, "source": src_name, "time": it.time})));
+        }
+    }
+    items.sort_by_key(|x| std::cmp::Reverse(x.0));
+    let sessions: Vec<Value> = items.into_iter().take(40).map(|x| x.1).collect();
+    json!({"sessions": sessions, "recent": p.recent})
 }
 
 /// 設定視窗用：所有來源的資料（名稱、圖示、種類…）和預設模型等
@@ -790,6 +828,15 @@ impl Chat {
                     }
                     _ => {}
                 }
+                if matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
+                    self.cur.answering = false;
+                }
+                if self.leaving && matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
+                    if let Some(k) = self.key() {
+                        open_in_chat(&k);
+                    }
+                    return false;
+                }
                 self.ui.call("ev", &ev.to_json());
             }
             Event::Ai(..) => {}
@@ -802,6 +849,10 @@ impl Chat {
                 self.sessions();
             }
             Event::Git(v) => self.ui.call("git", &v),
+            Event::OpenKey(k) => {
+                self.ui.call("focus", &json!(null));
+                self.open(&k);
+            }
             Event::Focus(mini) => {
                 self.ui.call("focus", &json!(null));
                 if mini {
@@ -907,10 +958,29 @@ impl Chat {
         Ok(())
     }
 
+    /// 目前對話的編號（來源/編號）；還沒開始的新對話是 None
+    fn key(&self) -> Option<String> {
+        self.cur.id.as_ref().map(|i| format!("{}/{i}", self.cur.source))
+    }
+
+    /// 快速提問一打開：照設定接著某段對話，或在某個 AI＋資料夾開新的
+    fn quick_target(&mut self) {
+        let c = crate::config::Config::load().0;
+        if c.quick_target == "session" && !c.quick_session.is_empty() {
+            self.open(&c.quick_session);
+            if self.key().as_deref() == Some(c.quick_session.as_str()) {
+                return;
+            }
+        }
+        let some = |v: String| if v.is_empty() { None } else { Some(v) };
+        self.cmd(Cmd::New { source: some(c.quick_source), cwd: some(c.quick_cwd) });
+    }
+
     fn send(&mut self, text: String, files: Vec<String>) {
         let Some(src) = self.source(&self.cur.source) else {
             return;
         };
+        self.cur.answering = true;
         let (text, blocks) = claude::attach(&files, &text);
         let (sid, cwd) = (self.cur.source.clone(), self.cur.cwd.clone());
         self.prefs.used(&sid, &cwd);
@@ -1027,6 +1097,10 @@ impl Chat {
                 );
                 self.sessions();
                 self.refresh();
+                if self.quick {
+                    self.quick_target();
+                    return;
+                }
                 // 開發用：KINTOUN_CHAT_CWD=資料夾 在那裡開新對話（不送訊息）
                 if let Ok(d) = std::env::var("KINTOUN_CHAT_CWD") {
                     self.cur = Cur::new("local-claude", d.clone());
@@ -1053,6 +1127,22 @@ impl Chat {
                 }
             }
             Cmd::Open { id } => self.open(&id),
+            Cmd::Expand => match self.key() {
+                // 還沒開始的新對話：直接打開聊天視窗
+                None => {
+                    open_chat_window(None);
+                    let _ = self.tx.send(Event::Ui(None));
+                }
+                Some(k) if self.cur.answering => {
+                    open_in_chat(&k);
+                    self.ui.call("hide", &json!(null));
+                    self.leaving = true;
+                }
+                Some(k) => {
+                    open_in_chat(&k);
+                    let _ = self.tx.send(Event::Ui(None));
+                }
+            },
             Cmd::Older { before } => {
                 let end = before.min(self.cur.msgs.len());
                 let start = end.saturating_sub(PAGE);
@@ -1319,10 +1409,10 @@ impl Chat {
 }
 
 /// 只開一個聊天視窗：已經有的話叫它到最前面，然後這次就結束
-fn single(tx: &mpsc::Sender<Event>, mini: bool) -> bool {
+fn single(tx: &mpsc::Sender<Event>, mini: bool, port_file: &str) -> bool {
     use std::io::{BufRead, BufReader};
     use std::net::{Ipv4Addr, TcpListener, TcpStream};
-    let file = crate::config::dir().join("chat.port");
+    let file = crate::config::dir().join(port_file);
     if let Some(port) = std::fs::read_to_string(&file)
         .ok()
         .and_then(|p| p.trim().parse::<u16>().ok())
@@ -1354,23 +1444,27 @@ fn single(tx: &mpsc::Sender<Event>, mini: bool) -> bool {
             if l == "kintoun-focus" || l == "kintoun-focus mini" {
                 let _ = writeln!(&s, "ok");
                 let _ = tx.send(Event::Focus(l.ends_with("mini")));
+            } else if let Some(k) = l.strip_prefix("kintoun-open ") {
+                let _ = writeln!(&s, "ok");
+                let _ = tx.send(Event::OpenKey(k.to_string()));
             }
         }
     });
     true
 }
 
-/// `mode`：空＝一般、"mini"＝點人物開的小視窗、"window"＝另開的視窗（不搶單一視窗）
+/// `mode`：空＝一般、"mini"＝點人物開的小視窗、"quick"＝快速提問、"window"＝另開的視窗（不搶單一視窗）
 pub fn run(mode: &str) {
     let mini = mode == "mini";
+    let quick = mode == "quick";
     let (tx, rx) = mpsc::channel();
-    if mode != "window" && !single(&tx, mini) {
+    if mode != "window" && !single(&tx, mini, if quick { "quick.port" } else { "chat.port" }) {
         return;
     }
     if mini {
         let _ = tx.send(Event::Focus(true)); // 畫面準備好後縮成小視窗
     }
-    let ui = match Ui::open(tx.clone()) {
+    let ui = match Ui::open(tx.clone(), if quick { "quick" } else { "chat" }) {
         Ok(u) => u,
         Err(e) => {
             eprintln!("聊天視窗打不開：{e}");
@@ -1397,6 +1491,8 @@ pub fn run(mode: &str) {
         lists: HashMap::new(),
         cur: Cur::new("local-claude", home()),
         round: 0,
+        quick,
+        leaving: false,
     };
     // 設定視窗改了 chat.json（來源、預設模型…）就重新讀；每秒看一次
     let mut seen = std::fs::read(prefs::Prefs::file()).unwrap_or_default();
@@ -1438,4 +1534,35 @@ pub fn run(mode: &str) {
         }
     }
     chat.stop();
+}
+
+/// 請聊天視窗打開這段對話：開著就叫它換過去，沒開就打開一個
+fn open_in_chat(key: &str) {
+    use std::io::{BufRead, BufReader};
+    use std::net::{Ipv4Addr, TcpStream};
+    let file = crate::config::dir().join("chat.port");
+    if let Some(port) = std::fs::read_to_string(&file).ok().and_then(|p| p.trim().parse::<u16>().ok())
+        && let Ok(mut s) = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+    {
+        let _ = writeln!(s, "kintoun-open {key}");
+        let mut r = String::new();
+        if BufReader::new(s).read_line(&mut r).is_ok() && r.trim() == "ok" {
+            return;
+        }
+    }
+    open_chat_window(Some(key));
+}
+
+fn open_chat_window(key: Option<&str>) {
+    let Ok(me) = std::env::current_exe() else { return };
+    let mut c = Command::new(me);
+    c.arg("--chat").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    if let Some(k) = key {
+        c.env("KINTOUN_CHAT_OPEN", k);
+    }
+    if let Ok(mut child) = c.spawn() {
+        thread::spawn(move || {
+            let _ = child.wait();
+        });
+    }
 }

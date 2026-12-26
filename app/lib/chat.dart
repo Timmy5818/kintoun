@@ -14,11 +14,14 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'bridge.dart';
 import 'glass.dart';
+import 'schemes.dart';
 import 'glass_menu.dart';
 import 'i18n.dart' show tr;
 import 'i18n.dart' as i18n;
 import 'menu.dart';
 import 'ui.dart';
+
+part 'quick.dart';
 
 const _native = MethodChannel('goku/chat');
 
@@ -209,9 +212,12 @@ class ChatModel extends ChangeNotifier {
   bool claude = true;
   bool busy = false;
   /// 背景圖與角落的桌面寵物（設定視窗改的）
-  String fontFamily = '', codeFont = '';
-  int fontWeight = 400;
-  double lineHeight = 1, letterSpacing = 0;
+  String fontFamily = '', codeFont = '', fallbackFont = '', scheme = '';
+  int fontWeight = 400, boldWeight = 600;
+  double lineHeight = 1, letterSpacing = 0, codeScale = 1, width = 760, para = 1;
+  bool ligatures = true;
+  /// 設定視窗的預覽用：聊天的深淺色可能跟設定視窗不一樣
+  bool? previewDark;
   String? bg;
   double bgOpacity = .35, bgZoom = 1, bgX = 0, bgY = 0, bgBlur = 0;
   String bgFit = 'cover';
@@ -290,7 +296,7 @@ String _when(int ms) {
   if (days <= 0) return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   if (days == 1) return tr('昨天');
   if (days < 7) return tr('星期${'一二三四五六日'[d.weekday - 1]}');
-  return i18n.lang == 'en' ? '${d.month}/${d.day}' : '${d.month}月${d.day}日';
+  return i18n.monthDay(d.month, d.day);
 }
 
 // ───────────────────────── 上方選單列（macOS） ─────────────────────────
@@ -654,13 +660,22 @@ void startChat() {
       if (nativeUi) _call('lang', l); // 系統畫的側欄、工具列、選單也跟著換
     }
     if (nativeUi) chatMenu();
-    if (nativeUi) _call('appearance', chat.theme); // 系統的側欄和工具列也跟著換深淺
     if (nativeUi) _call('font', chat.font); // 系統的側欄和標題也跟著放大縮小
     chat.fontFamily = '${a['fontFamily'] ?? ''}';
     chat.codeFont = '${a['codeFont'] ?? ''}';
     chat.fontWeight = (a['fontWeight'] as num? ?? 400).toInt();
     chat.lineHeight = (a['lineHeight'] as num? ?? 100) / 100;
     chat.letterSpacing = (a['letterSpacing'] as num? ?? 0) / 10;
+    chat.scheme = '${a['scheme'] ?? ''}';
+    chat.boldWeight = (a['boldWeight'] as num? ?? 600).toInt();
+    chat.ligatures = a['ligatures'] != false;
+    chat.fallbackFont = '${a['fallbackFont'] ?? ''}';
+    chat.codeScale = (a['codeScale'] as num? ?? 100) / 100;
+    chat.width = (a['width'] as num? ?? 760).toDouble();
+    chat.para = (a['para'] as num? ?? 100) / 100;
+    // 系統的側欄和工具列也跟著換深淺（選了配色方案就照方案）
+    final sc = schemes[chat.scheme];
+    if (nativeUi) _call('appearance', sc == null ? chat.theme : (sc.dark ? 'dark' : 'light'));
     chat.bg = a['bg'] as String?;
     chat.bgOpacity = (a['bgOpacity'] as num? ?? 35) / 100;
     chat.bgFit = '${a['bgFit'] ?? 'cover'}';
@@ -878,6 +893,19 @@ String _dur(int? ms) {
 }
 
 /// claude-opus-5-5[1m] → Opus 5.5 (1M)
+/// 各系列目前最新的版本；真的跑過的模型（realModel）會蓋過這裡
+const _latest = {'opus': '5.5', 'sonnet': '5.5', 'haiku': '5.5', 'fable': '5.2'};
+final _seen = <String, String>{};
+
+/// 選單裡顯示的模型名字：Opus 5.5
+String _modelName(String id) {
+  final m = RegExp(r'claude-([a-z]+)-(\d+)-(\d+)').firstMatch(chat.realModel);
+  if (m != null) _seen[m.group(1)!] = '${m.group(2)}.${m.group(3)}';
+  final v = _seen[id] ?? _latest[id];
+  final name = '${id[0].toUpperCase()}${id.substring(1)}';
+  return v == null ? name : '$name $v';
+}
+
 String _pretty(String id) {
   final m = RegExp(r'claude-([a-z]+)-(\d+)-(\d+)').firstMatch(id);
   if (m == null) return id;
@@ -940,11 +968,13 @@ class ChatApp extends StatelessWidget {
   }
 
   Widget _app(BuildContext context) {
-    final dark = switch (chat.theme) {
-      'light' => false,
-      'dark' => true,
-      _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-    };
+    // 選了配色方案就照方案的深淺
+    final dark = schemes[chat.scheme]?.dark ??
+        switch (chat.theme) {
+          'light' => false,
+          'dark' => true,
+          _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+        };
     p = Pal(dark);
     return MaterialApp(
       // 設定裡的文字大小：14 是原本的大小
@@ -952,7 +982,7 @@ class ChatApp extends StatelessWidget {
         key: chatShotKey,
         child: MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(chat.font / 14)),
-          child: child!,
+          child: Directionality(textDirection: i18n.rtl ? TextDirection.rtl : TextDirection.ltr, child: child!),
         ),
       ),
       debugShowCheckedModeBanner: false,
@@ -983,40 +1013,49 @@ class ChatApp extends StatelessWidget {
 
 /// 顏色：照 macOS 26 的系統顏色
 class _C {
-  static bool get d => p.dark;
-  static Color get bg => d ? const Color(0xff1e1e1e) : const Color(0xffffffff);
-  static Color get bubble => d ? const Color(0xff2f2f31) : const Color(0xffefeff1);
-  static Color get line => d ? const Color(0x24ffffff) : const Color(0x1a000000);
-  static Color get ink => d ? const Color(0xffececee) : const Color(0xff1d1d1f);
-  static Color get dim => d ? const Color(0x99ebebf5) : const Color(0x993c3c43);
-  static Color get faint => d ? const Color(0x4debebf5) : const Color(0x4d3c3c43);
-  static Color get blue => d ? const Color(0xff0a84ff) : const Color(0xff007aff);
+  static bool get d => chat.previewDark ?? p.dark;
+  /// 設定裡選的配色方案（沒選是 null，用系統的顏色）
+  static Scheme? get sc => schemes[chat.scheme];
+  static Color get bg => sc?.bg ?? (d ? const Color(0xff1e1e1e) : const Color(0xffffffff));
+  static Color get bubble => sc?.bubble ?? (d ? const Color(0xff2f2f31) : const Color(0xffefeff1));
+  static Color get line => sc?.line ?? (d ? const Color(0x24ffffff) : const Color(0x1a000000));
+  static Color get ink => sc?.ink ?? (d ? const Color(0xffececee) : const Color(0xff1d1d1f));
+  static Color get dim => sc?.dim ?? (d ? const Color(0x99ebebf5) : const Color(0x993c3c43));
+  static Color get faint => sc?.faint ?? (d ? const Color(0x4debebf5) : const Color(0x4d3c3c43));
+  static Color get blue => sc?.accent ?? (d ? const Color(0xff0a84ff) : const Color(0xff007aff));
   static Color get green => d ? const Color(0xff30d158) : const Color(0xff28a745);
   static Color get red => d ? const Color(0xffff453a) : const Color(0xffff3b30);
-  static Color get code => d ? const Color(0xff161618) : const Color(0xfff5f5f7);
+  static Color get code => sc?.code ?? (d ? const Color(0xff161618) : const Color(0xfff5f5f7));
   static Color get field => d ? const Color(0xff2a2a2c) : const Color(0xffffffff);
 }
 
 // 設定裡的字體、粗細、行高、字距（像 Tabby 那樣可以調）
+FontWeight _fw(int v) => FontWeight.values[(v ~/ 100 - 1).clamp(0, 8)];
+List<FontFeature>? get _liga => chat.ligatures ? null : const [FontFeature.disable('liga'), FontFeature.disable('calt')];
+List<String> _fallback(List<String> base) => chat.fallbackFont.isEmpty ? base : [chat.fallbackFont, ...base];
+
 TextStyle _s(double size, {Color? c, FontWeight w = FontWeight.w400, double h = 1.5}) => TextStyle(
       fontSize: size,
       color: c ?? _C.ink,
-      fontWeight: w == FontWeight.w400 ? FontWeight.values[(chat.fontWeight ~/ 100 - 1).clamp(0, 8)] : w,
+      // 一般字用「粗細」，粗體字用「粗體粗細」
+      fontWeight: w == FontWeight.w400 ? _fw(chat.fontWeight) : (w.value >= 600 ? _fw(chat.boldWeight) : w),
       height: h >= 1.4 ? h * chat.lineHeight : h, // 內文才套行高，按鈕和小字不動
       letterSpacing: chat.letterSpacing,
       fontFamily: chat.fontFamily.isEmpty ? null : chat.fontFamily,
-      fontFamilyFallback: fonts,
+      fontFamilyFallback: _fallback(fonts),
+      fontFeatures: _liga,
     );
 TextStyle _m(double size, Color c) => TextStyle(
-      fontSize: size,
+      fontSize: size * chat.codeScale,
       color: c,
       height: 1.5 * chat.lineHeight,
       letterSpacing: chat.letterSpacing,
       fontFamily: chat.codeFont.isEmpty ? (Platform.isWindows ? 'Consolas' : 'Menlo') : chat.codeFont,
-      fontFamilyFallback: mono,
+      fontFamilyFallback: _fallback(mono),
+      fontFeatures: _liga,
     );
 
-Widget _w(Widget c) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: SizedBox(width: double.infinity, child: c)));
+Widget _w(Widget c) => Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: chat.width), child: SizedBox(width: double.infinity, child: c)));
 
 class _Pane extends StatefulWidget {
   const _Pane();
@@ -1024,7 +1063,7 @@ class _Pane extends StatefulWidget {
   State<_Pane> createState() => _PaneState();
 }
 
-class _PaneState extends State<_Pane> {
+class _PaneState extends State<_Pane> with _Render<_Pane> {
   final scroll = ScrollController();
   final input = TextEditingController();
   final focus = FocusNode();
@@ -1346,17 +1385,6 @@ class _PaneState extends State<_Pane> {
     );
   }
 
-  Widget _act(IconData ic, String tip, VoidCallback onTap) => Tooltip(
-        message: tr(tip),
-        child: GestureDetector(
-          onTap: onTap,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Padding(padding: const EdgeInsets.all(4), child: Icon(ic, size: 15, color: _C.dim)),
-          ),
-        ),
-      );
-
   Widget _pillBtn(IconData ic, String tip, VoidCallback onTap) => Tooltip(
         message: tr(tip),
         child: GestureDetector(
@@ -1440,347 +1468,6 @@ class _PaneState extends State<_Pane> {
         ]),
       );
 
-  // ── 工具執行過程 ──
-
-  static const _verbs = {
-    'Bash': ('執行', Icons.terminal, 'command'),
-    'Read': ('讀取', Icons.description_outlined, 'file_path'),
-    'Write': ('寫入', Icons.note_add_outlined, 'file_path'),
-    'Edit': ('修改', Icons.edit_note, 'file_path'),
-    'MultiEdit': ('修改', Icons.edit_note, 'file_path'),
-    'NotebookEdit': ('修改', Icons.edit_note, 'notebook_path'),
-    'Grep': ('搜尋', Icons.search, 'pattern'),
-    'Glob': ('找檔案', Icons.folder_open_outlined, 'pattern'),
-    'WebFetch': ('讀網頁', Icons.public, 'url'),
-    'WebSearch': ('搜尋網路', Icons.travel_explore, 'query'),
-    'Task': ('交給助手', Icons.group_outlined, 'description'),
-    'Agent': ('交給助手', Icons.group_outlined, 'description'),
-    'TodoWrite': ('更新待辦', Icons.checklist, ''),
-  };
-
-  Widget _tool(Part x) {
-    final v = _verbs[x.name];
-    final inp = x.input is Map ? x.input as Map : const {};
-    var target = v == null || v.$3.isEmpty ? '' : '${inp[v.$3] ?? ''}';
-    if (v == null) target = inp.values.whereType<String>().firstOrNull ?? '';
-    if (target == x.name) target = '';
-    if (x.name == 'Read' || x.name == 'Write' || x.name.contains('Edit')) {
-      if (chat.cwd.isNotEmpty && target.startsWith('${chat.cwd}/')) target = target.substring(chat.cwd.length + 1);
-    }
-    target = target.split('\n').first;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      GestureDetector(
-        onTap: () => setState(() => x.open = !x.open),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Row(children: [
-            Icon(v?.$2 ?? Icons.extension_outlined, size: 15, color: _C.dim),
-            const SizedBox(width: 8),
-            Text(tr(v?.$1 ?? x.name), style: _s(13, c: _C.dim)),
-            const SizedBox(width: 6),
-            Flexible(child: Text(target, style: _m(12.5, _C.ink), maxLines: 1, overflow: TextOverflow.ellipsis)),
-            const SizedBox(width: 6),
-            if (x.ok == true) Icon(Icons.check, size: 14, color: _C.green),
-            if (x.ok == false) Icon(Icons.close, size: 14, color: _C.red),
-            if (x.ok == null) SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.4, color: _C.dim)),
-            const SizedBox(width: 4),
-            Icon(x.open ? Icons.keyboard_arrow_down : Icons.chevron_right, size: 16, color: _C.faint),
-          ]),
-        ),
-      ),
-      if (x.open)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(23, 6, 0, 4),
-          child: _box([
-            if (x.name == 'Bash') '\$ ${inp['command'] ?? ''}',
-            if (x.name.contains('Edit') && inp['old_string'] != null) '− ${inp['old_string']}\n+ ${inp['new_string']}',
-            if (x.output != null && x.output!.isNotEmpty) _clip(x.output!),
-          ].join('\n\n')),
-        ),
-    ]);
-  }
-
-  String _clip(String s) => s.length > 6000 ? '${s.substring(0, 6000)}\n…（${tr('後面還有')} ${s.length - 6000}）' : s;
-
-  Widget _box(String s, {String? lang, bool copy = false}) => Container(
-        width: double.infinity,
-        decoration: BoxDecoration(color: _C.code, borderRadius: BorderRadius.circular(10), border: Border.all(color: _C.line)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (copy || (lang != null && lang.isNotEmpty))
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _C.line))),
-              child: Row(children: [
-                Text(lang ?? '', style: _s(11.5, c: _C.dim, h: 1.2)),
-                const Spacer(),
-                if (copy) _act(Icons.copy_outlined, '複製程式碼', () => _copy(s)),
-              ]),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Text.rich(copy ? _hl(s, lang ?? '') : TextSpan(text: s), style: _m(12, _C.ink))),
-          ),
-        ]),
-      );
-
-  /// 簡單的程式碼上色：註解、字串、數字、常見關鍵字（不求完美，但比單色好讀）
-  static const _kw = {
-    'fn', 'let', 'mut', 'pub', 'use', 'mod', 'impl', 'struct', 'enum', 'match', 'if', 'else', 'for', 'while', 'loop', 'return', 'break',
-    'continue', 'in', 'as', 'const', 'static', 'trait', 'where', 'self', 'Self', 'true', 'false', 'null', 'None', 'Some', 'Ok', 'Err',
-    'class', 'def', 'import', 'from', 'with', 'try', 'except', 'finally', 'raise', 'lambda', 'yield', 'async', 'await', 'new', 'final',
-    'var', 'function', 'export', 'default', 'extends', 'interface', 'type', 'void', 'int', 'double', 'bool', 'String', 'public', 'private',
-    'protected', 'package', 'func', 'go', 'defer', 'case', 'switch', 'then', 'fi', 'do', 'done', 'echo', 'local', 'elif', 'and', 'or', 'not',
-  };
-
-  TextSpan _hl(String code, String lang) {
-    final hash = {'sh', 'bash', 'zsh', 'shell', 'python', 'py', 'ruby', 'rb', 'yaml', 'yml', 'toml', 'dockerfile', 'make'}.contains(lang.toLowerCase());
-    final kw = _C.d ? const Color(0xffff7ab2) : const Color(0xffad3da4);
-    final str = _C.d ? const Color(0xfffc6a5d) : const Color(0xffc41a16);
-    final num = _C.d ? const Color(0xffd9c97c) : const Color(0xff1c00cf);
-    final com = _C.d ? const Color(0xff7f8c98) : const Color(0xff5d6c79);
-    final re = RegExp(hash
-        ? r'''(#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)'''
-        : r'''(//[^\n]*|/\*[\s\S]*?\*/)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)''');
-    final spans = <TextSpan>[];
-    var at = 0;
-    for (final m in re.allMatches(code)) {
-      if (m.start > at) spans.add(TextSpan(text: code.substring(at, m.start)));
-      final t = m.group(0)!;
-      final c = m.group(1) != null
-          ? com
-          : m.group(2) != null
-              ? str
-              : m.group(3) != null
-                  ? num
-                  : (_kw.contains(t) ? kw : null);
-      spans.add(TextSpan(text: t, style: c == null ? null : TextStyle(color: c)));
-      at = m.end;
-    }
-    if (at < code.length) spans.add(TextSpan(text: code.substring(at)));
-    return TextSpan(children: spans);
-  }
-
-  // ── Markdown（基本：標題、清單、粗體、行內程式碼、程式碼區塊）──
-
-  Widget _md(String src) {
-    final out = <Widget>[];
-    final lines = src.split('\n');
-    var i = 0;
-    final para = <String>[];
-    void flush() {
-      if (para.isEmpty) return;
-      out.add(Padding(padding: const EdgeInsets.only(bottom: 6), child: Text.rich(_inline(para.join('\n'), _s(14, h: 1.65)))));
-      para.clear();
-    }
-
-    while (i < lines.length) {
-      final l = lines[i];
-      final fence = RegExp(r'^\s*```(\S*)').firstMatch(l);
-      if (fence != null) {
-        flush();
-        final code = <String>[];
-        i++;
-        while (i < lines.length && !lines[i].trimLeft().startsWith('```')) {
-          code.add(lines[i++]);
-        }
-        i++;
-        out.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: _box(code.join('\n'), lang: fence.group(1), copy: true)));
-        continue;
-      }
-      // 表格：| a | b | 下一行是 |---|---|
-      if (l.trimLeft().startsWith('|') && i + 1 < lines.length && RegExp(r'^\s*\|?\s*:?-{2,}').hasMatch(lines[i + 1])) {
-        flush();
-        List<String> cells(String r) {
-          var t = r.trim();
-          if (t.startsWith('|')) t = t.substring(1);
-          if (t.endsWith('|')) t = t.substring(0, t.length - 1);
-          return t.split('|').map((c) => c.trim()).toList();
-        }
-        final head = cells(l);
-        final rows = <List<String>>[];
-        i += 2;
-        while (i < lines.length && lines[i].trimLeft().startsWith('|')) {
-          rows.add(cells(lines[i++]));
-        }
-        out.add(Padding(padding: const EdgeInsets.only(top: 4, bottom: 10), child: _table(head, rows)));
-        continue;
-      }
-      // 分隔線、引言
-      if (RegExp(r'^\s*(-{3,}|\*{3,}|_{3,})\s*$').hasMatch(l)) {
-        flush();
-        out.add(Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Container(height: 1, color: _C.line)));
-        i++;
-        continue;
-      }
-      if (l.trimLeft().startsWith('>')) {
-        flush();
-        final q = <String>[];
-        while (i < lines.length && lines[i].trimLeft().startsWith('>')) {
-          q.add(lines[i++].trimLeft().substring(1).trimLeft());
-        }
-        out.add(Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.only(left: 12),
-          decoration: BoxDecoration(border: Border(left: BorderSide(color: _C.line, width: 3))),
-          child: Text.rich(_inline(q.join('\n'), _s(14, c: _C.dim, h: 1.65))),
-        ));
-        continue;
-      }
-      final h = RegExp(r'^(#{1,4})\s+(.*)').firstMatch(l);
-      final li = RegExp(r'^(\s*)([-*]|\d+\.)\s+(.*)').firstMatch(l);
-      if (h != null) {
-        flush();
-        out.add(Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 4),
-          child: Text.rich(_inline(h.group(2)!, _s(h.group(1)!.length <= 2 ? 16 : 14.5, w: FontWeight.w600))),
-        ));
-      } else if (li != null) {
-        flush();
-        final mark = li.group(2)!.endsWith('.') ? li.group(2)! : '•';
-        out.add(Padding(
-          padding: EdgeInsets.only(left: 4.0 + li.group(1)!.length * 6, bottom: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 18, child: Text(mark, style: _s(14, c: _C.dim, h: 1.65))),
-            Expanded(child: Text.rich(_inline(li.group(3)!, _s(14, h: 1.65)))),
-          ]),
-        ));
-      } else if (l.trim().isEmpty) {
-        flush();
-      } else {
-        para.add(l);
-      }
-      i++;
-    }
-    flush();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
-  }
-
-  /// 表格（仿 Siri）：表頭小字灰色，資料列一列有淡灰底、一列沒有
-  Widget _table(List<String> head, List<List<String>> rows) {
-    final n = head.length;
-    Widget cell(String t, {bool header = false, bool first = false}) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Text.rich(_inline(t, header
-              ? _s(11.5, c: _C.dim, w: FontWeight.w600)
-              : _s(14, h: 1.45, w: first ? FontWeight.w600 : FontWeight.w400))),
-        );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 300, maxWidth: 900),
-        child: Table(
-          defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
-          defaultVerticalAlignment: TableCellVerticalAlignment.top,
-          children: [
-            TableRow(children: [for (var c = 0; c < n; c++) cell(head[c].toUpperCase(), header: true)]),
-            for (var r = 0; r < rows.length; r++)
-              TableRow(
-                decoration: r.isEven ? BoxDecoration(color: _C.bubble.withValues(alpha: .6), borderRadius: BorderRadius.circular(8)) : null,
-                children: [for (var c = 0; c < n; c++) cell(c < rows[r].length ? rows[r][c] : '', first: c == 0)],
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  TextSpan _inline(String s, TextStyle base) {
-    final spans = <InlineSpan>[];
-    // 粗體、程式碼、連結、斜體（*字*）、刪除線（~~字~~）、直接寫出來的網址
-    final re = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|(?<![*\w])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![*\w])|~~(.+?)~~|(https?://[^\s)）」』>\]。，、！？]+)');
-    var at = 0;
-    for (final m in re.allMatches(s)) {
-      if (m.start > at) spans.add(TextSpan(text: s.substring(at, m.start)));
-      if (m.group(1) != null) {
-        spans.add(TextSpan(text: m.group(1), style: const TextStyle(fontWeight: FontWeight.w600)));
-      } else if (m.group(3) != null) {
-        // 連結：只顯示文字，點了用系統開啟
-        final url = m.group(4)!;
-        spans.add(TextSpan(
-          text: m.group(3),
-          style: TextStyle(color: _C.blue),
-          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
-        ));
-      } else if (m.group(5) != null) {
-        spans.add(TextSpan(text: m.group(5), style: const TextStyle(fontStyle: FontStyle.italic)));
-      } else if (m.group(6) != null) {
-        spans.add(TextSpan(text: m.group(6), style: const TextStyle(decoration: TextDecoration.lineThrough)));
-      } else if (m.group(7) != null) {
-        final url = m.group(7)!;
-        spans.add(TextSpan(
-          text: url,
-          style: TextStyle(color: _C.blue),
-          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
-        ));
-      } else {
-        spans.add(TextSpan(text: m.group(2), style: _m(base.fontSize! - 1.5, _C.ink).copyWith(backgroundColor: _C.bubble)));
-      }
-      at = m.end;
-    }
-    if (at < s.length) spans.add(TextSpan(text: s.substring(at)));
-    return TextSpan(style: base, children: spans);
-  }
-
-  // ── 權限詢問 ──
-
-  Widget _ask(Part x) {
-    final v = _verbs[x.name];
-    final inp = x.input is Map ? x.input as Map : const {};
-    final detail = switch (x.name) {
-      'Bash' => '${inp['command'] ?? ''}',
-      'Write' || 'Read' || 'Edit' || 'MultiEdit' => '${inp['file_path'] ?? ''}',
-      'WebFetch' => '${inp['url'] ?? ''}',
-      _ => inp.entries.map((e) => '${e.key}: ${e.value}').join('\n'),
-    };
-    final verb = v?.$1 ?? x.name; // 翻譯時連動作一起換（AI 想要執行 → AI wants to run）
-    final done = x.answer != null;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      decoration: BoxDecoration(
-        color: _C.d ? const Color(0xff262628) : const Color(0xfff6f6f7),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: done ? _C.line : _C.blue.withValues(alpha: .5)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(v?.$2 ?? Icons.shield_outlined, size: 16, color: done ? _C.dim : _C.blue),
-          const SizedBox(width: 8),
-          Expanded(child: Text(tr('AI 想要$verb'), style: _s(13, w: FontWeight.w600))),
-          if (done)
-            Text(tr(switch (x.answer) { 'deny' => '已拒絕', 'expired' => '已取消', 'always' => '這次對話都允許', _ => '已允許' }),
-                style: _s(12, c: _C.dim)),
-        ]),
-        if (detail.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: _C.code, borderRadius: BorderRadius.circular(8)),
-            child: Text(detail.length > 2000 ? '${detail.substring(0, 2000)}…' : detail, style: _m(12.5, _C.ink)),
-          ),
-        ],
-        if (!done) ...[
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            _pill('拒絕', () => answer(x, 'deny')),
-            const SizedBox(width: 8),
-            _pill('這次對話都允許', () => answer(x, 'always')),
-            const SizedBox(width: 8),
-            _pill('允許', () => answer(x, 'allow'), primary: true),
-          ]),
-        ],
-      ]),
-    );
-  }
-
-  Widget _pill(String s, VoidCallback onTap, {bool primary = false}) => GlassTap(
-        dark: _C.d,
-        tint: primary ? _C.blue.withValues(alpha: .92) : null,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
-        onTap: (_) => onTap(),
-        child: Text(tr(s), style: _s(13, c: primary ? Colors.white : _C.ink, w: FontWeight.w500, h: 1.3)),
-      );
-
   // ── 輸入區：＋附件、文字、麥克風、送出；下面一排模型／思考強度／權限模式 ──
 
   void _submit() {
@@ -1802,7 +1489,13 @@ class _PaneState extends State<_Pane> {
     }
   }
 
-  static const _models = [('預設模型', null), ('Opus', 'opus'), ('Sonnet', 'sonnet'), ('Haiku', 'haiku'), ('Fable', 'fable')];
+  static const _modelIds = ['opus', 'sonnet', 'haiku', 'fable'];
+
+  /// 模型選單：名字後面帶版本（Opus 5.5）；預設的那一項也寫出實際是哪個模型
+  List<(String, String?)> get _models => [
+        (chat.realModel.isNotEmpty && chat.model == null ? '${tr('預設模型')}（${_pretty(chat.realModel)}）' : '預設模型', null),
+        for (final id in _modelIds) (_modelName(id), id),
+      ];
   static const _efforts = [('預設', null), ('低', 'low'), ('中', 'medium'), ('高', 'high'), ('很高', 'xhigh'), ('最高', 'max')];
   static const _modes = [
     ('照 Claude Code 設定', null),
@@ -2026,7 +1719,7 @@ class _PaneState extends State<_Pane> {
             const SizedBox(width: 48),
             Expanded(child: Text(tr('AI 可能會出錯，重要的內容請自己再確認。'), style: _s(11, c: _C.faint), overflow: TextOverflow.ellipsis)),
             if (_isClaude) ...[
-            _opt(chat.model == null && chat.realModel.isNotEmpty ? _pretty(chat.realModel) : tr(_label(_models, chat.model, '預設模型')), _models,
+            _opt(chat.model == null ? (chat.realModel.isNotEmpty ? _pretty(chat.realModel) : tr('預設模型')) : _modelName(chat.model!), _models,
                 chat.model, (v) => setOpts(model: v, clearModel: v == null)),
             _opt('${tr('思考')}${i18n.colon}${tr(_label(_efforts, chat.effort, '預設'))}', _efforts, chat.effort, (v) => setOpts(effort: v ?? '')),
             _opt(tr(_label(_modes, chat.mode, '照 Claude Code 設定')), _modes, chat.mode, (v) => setOpts(mode: v ?? '')),
@@ -2980,4 +2673,413 @@ class _CornerPet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 訊息的排版（Markdown、表格、程式碼）。聊天視窗和設定裡的預覽共用，預覽才會跟實際一樣
+mixin _Render<T extends StatefulWidget> on State<T> {
+  // ── 工具執行過程 ──
+
+  static const _verbs = {
+    'Bash': ('執行', Icons.terminal, 'command'),
+    'Read': ('讀取', Icons.description_outlined, 'file_path'),
+    'Write': ('寫入', Icons.note_add_outlined, 'file_path'),
+    'Edit': ('修改', Icons.edit_note, 'file_path'),
+    'MultiEdit': ('修改', Icons.edit_note, 'file_path'),
+    'NotebookEdit': ('修改', Icons.edit_note, 'notebook_path'),
+    'Grep': ('搜尋', Icons.search, 'pattern'),
+    'Glob': ('找檔案', Icons.folder_open_outlined, 'pattern'),
+    'WebFetch': ('讀網頁', Icons.public, 'url'),
+    'WebSearch': ('搜尋網路', Icons.travel_explore, 'query'),
+    'Task': ('交給助手', Icons.group_outlined, 'description'),
+    'Agent': ('交給助手', Icons.group_outlined, 'description'),
+    'TodoWrite': ('更新待辦', Icons.checklist, ''),
+  };
+
+  Widget _tool(Part x) {
+    final v = _verbs[x.name];
+    final inp = x.input is Map ? x.input as Map : const {};
+    var target = v == null || v.$3.isEmpty ? '' : '${inp[v.$3] ?? ''}';
+    if (v == null) target = inp.values.whereType<String>().firstOrNull ?? '';
+    if (target == x.name) target = '';
+    if (x.name == 'Read' || x.name == 'Write' || x.name.contains('Edit')) {
+      if (chat.cwd.isNotEmpty && target.startsWith('${chat.cwd}/')) target = target.substring(chat.cwd.length + 1);
+    }
+    target = target.split('\n').first;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      GestureDetector(
+        onTap: () => setState(() => x.open = !x.open),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Row(children: [
+            Icon(v?.$2 ?? Icons.extension_outlined, size: 15, color: _C.dim),
+            const SizedBox(width: 8),
+            Text(tr(v?.$1 ?? x.name), style: _s(13, c: _C.dim)),
+            const SizedBox(width: 6),
+            Flexible(child: Text(target, style: _m(12.5, _C.ink), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 6),
+            if (x.ok == true) Icon(Icons.check, size: 14, color: _C.green),
+            if (x.ok == false) Icon(Icons.close, size: 14, color: _C.red),
+            if (x.ok == null) SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.4, color: _C.dim)),
+            const SizedBox(width: 4),
+            Icon(x.open ? Icons.keyboard_arrow_down : Icons.chevron_right, size: 16, color: _C.faint),
+          ]),
+        ),
+      ),
+      if (x.open)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(23, 6, 0, 4),
+          child: _box([
+            if (x.name == 'Bash') '\$ ${inp['command'] ?? ''}',
+            if (x.name.contains('Edit') && inp['old_string'] != null) '− ${inp['old_string']}\n+ ${inp['new_string']}',
+            if (x.output != null && x.output!.isNotEmpty) _clip(x.output!),
+          ].join('\n\n')),
+        ),
+    ]);
+  }
+
+  String _clip(String s) => s.length > 6000 ? '${s.substring(0, 6000)}\n…（${tr('後面還有')} ${s.length - 6000}）' : s;
+
+  // ── 權限詢問 ──
+
+  Widget _ask(Part x) {
+    final v = _verbs[x.name];
+    final inp = x.input is Map ? x.input as Map : const {};
+    final detail = switch (x.name) {
+      'Bash' => '${inp['command'] ?? ''}',
+      'Write' || 'Read' || 'Edit' || 'MultiEdit' => '${inp['file_path'] ?? ''}',
+      'WebFetch' => '${inp['url'] ?? ''}',
+      _ => inp.entries.map((e) => '${e.key}: ${e.value}').join('\n'),
+    };
+    final verb = v?.$1 ?? x.name; // 翻譯時連動作一起換（AI 想要執行 → AI wants to run）
+    final done = x.answer != null;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        color: _C.d ? const Color(0xff262628) : const Color(0xfff6f6f7),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: done ? _C.line : _C.blue.withValues(alpha: .5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(v?.$2 ?? Icons.shield_outlined, size: 16, color: done ? _C.dim : _C.blue),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr('AI 想要$verb'), style: _s(13, w: FontWeight.w600))),
+          if (done)
+            Text(tr(switch (x.answer) { 'deny' => '已拒絕', 'expired' => '已取消', 'always' => '這次對話都允許', _ => '已允許' }),
+                style: _s(12, c: _C.dim)),
+        ]),
+        if (detail.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: _C.code, borderRadius: BorderRadius.circular(8)),
+            child: Text(detail.length > 2000 ? '${detail.substring(0, 2000)}…' : detail, style: _m(12.5, _C.ink)),
+          ),
+        ],
+        if (!done) ...[
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            _pill('拒絕', () => answer(x, 'deny')),
+            const SizedBox(width: 8),
+            _pill('這次對話都允許', () => answer(x, 'always')),
+            const SizedBox(width: 8),
+            _pill('允許', () => answer(x, 'allow'), primary: true),
+          ]),
+        ],
+      ]),
+    );
+  }
+
+  Widget _pill(String s, VoidCallback onTap, {bool primary = false}) => GlassTap(
+        dark: _C.d,
+        tint: primary ? _C.blue.withValues(alpha: .92) : null,
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
+        onTap: (_) => onTap(),
+        child: Text(tr(s), style: _s(13, c: primary ? Colors.white : _C.ink, w: FontWeight.w500, h: 1.3)),
+      );
+
+  Widget _act(IconData ic, String tip, VoidCallback onTap) => Tooltip(
+        message: tr(tip),
+        child: GestureDetector(
+          onTap: onTap,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Padding(padding: const EdgeInsets.all(4), child: Icon(ic, size: 15, color: _C.dim)),
+          ),
+        ),
+      );
+
+  Widget _box(String s, {String? lang, bool copy = false}) => Container(
+        width: double.infinity,
+        decoration: BoxDecoration(color: _C.code, borderRadius: BorderRadius.circular(10), border: Border.all(color: _C.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (copy || (lang != null && lang.isNotEmpty))
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _C.line))),
+              child: Row(children: [
+                Text(lang ?? '', style: _s(11.5, c: _C.dim, h: 1.2)),
+                const Spacer(),
+                if (copy) _act(Icons.copy_outlined, '複製程式碼', () => _copy(s)),
+              ]),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Text.rich(copy ? _hl(s, lang ?? '') : TextSpan(text: s), style: _m(12, _C.ink))),
+          ),
+        ]),
+      );
+
+  /// 簡單的程式碼上色：註解、字串、數字、常見關鍵字（不求完美，但比單色好讀）
+  static const _kw = {
+    'fn', 'let', 'mut', 'pub', 'use', 'mod', 'impl', 'struct', 'enum', 'match', 'if', 'else', 'for', 'while', 'loop', 'return', 'break',
+    'continue', 'in', 'as', 'const', 'static', 'trait', 'where', 'self', 'Self', 'true', 'false', 'null', 'None', 'Some', 'Ok', 'Err',
+    'class', 'def', 'import', 'from', 'with', 'try', 'except', 'finally', 'raise', 'lambda', 'yield', 'async', 'await', 'new', 'final',
+    'var', 'function', 'export', 'default', 'extends', 'interface', 'type', 'void', 'int', 'double', 'bool', 'String', 'public', 'private',
+    'protected', 'package', 'func', 'go', 'defer', 'case', 'switch', 'then', 'fi', 'do', 'done', 'echo', 'local', 'elif', 'and', 'or', 'not',
+  };
+
+  TextSpan _hl(String code, String lang) {
+    final hash = {'sh', 'bash', 'zsh', 'shell', 'python', 'py', 'ruby', 'rb', 'yaml', 'yml', 'toml', 'dockerfile', 'make'}.contains(lang.toLowerCase());
+    final kw = _C.sc?.kw ?? (_C.d ? const Color(0xffff7ab2) : const Color(0xffad3da4));
+    final str = _C.sc?.str ?? (_C.d ? const Color(0xfffc6a5d) : const Color(0xffc41a16));
+    final num = _C.sc?.num ?? (_C.d ? const Color(0xffd9c97c) : const Color(0xff1c00cf));
+    final com = _C.sc?.com ?? (_C.d ? const Color(0xff7f8c98) : const Color(0xff5d6c79));
+    final re = RegExp(hash
+        ? r'''(#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)'''
+        : r'''(//[^\n]*|/\*[\s\S]*?\*/)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`]*`)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)''');
+    final spans = <TextSpan>[];
+    var at = 0;
+    for (final m in re.allMatches(code)) {
+      if (m.start > at) spans.add(TextSpan(text: code.substring(at, m.start)));
+      final t = m.group(0)!;
+      final c = m.group(1) != null
+          ? com
+          : m.group(2) != null
+              ? str
+              : m.group(3) != null
+                  ? num
+                  : (_kw.contains(t) ? kw : null);
+      spans.add(TextSpan(text: t, style: c == null ? null : TextStyle(color: c)));
+      at = m.end;
+    }
+    if (at < code.length) spans.add(TextSpan(text: code.substring(at)));
+    return TextSpan(children: spans);
+  }
+
+  // ── Markdown（基本：標題、清單、粗體、行內程式碼、程式碼區塊）──
+
+  Widget _md(String src) {
+    final out = <Widget>[];
+    final lines = src.split('\n');
+    var i = 0;
+    final para = <String>[];
+    void flush() {
+      if (para.isEmpty) return;
+      out.add(Padding(padding: EdgeInsets.only(bottom: 6 * chat.para), child: Text.rich(_inline(para.join('\n'), _s(14, h: 1.65)))));
+      para.clear();
+    }
+
+    while (i < lines.length) {
+      final l = lines[i];
+      final fence = RegExp(r'^\s*```(\S*)').firstMatch(l);
+      if (fence != null) {
+        flush();
+        final code = <String>[];
+        i++;
+        while (i < lines.length && !lines[i].trimLeft().startsWith('```')) {
+          code.add(lines[i++]);
+        }
+        i++;
+        out.add(Padding(padding: EdgeInsets.only(bottom: 8 * chat.para), child: _box(code.join('\n'), lang: fence.group(1), copy: true)));
+        continue;
+      }
+      // 表格：| a | b | 下一行是 |---|---|
+      if (l.trimLeft().startsWith('|') && i + 1 < lines.length && RegExp(r'^\s*\|?\s*:?-{2,}').hasMatch(lines[i + 1])) {
+        flush();
+        List<String> cells(String r) {
+          var t = r.trim();
+          if (t.startsWith('|')) t = t.substring(1);
+          if (t.endsWith('|')) t = t.substring(0, t.length - 1);
+          return t.split('|').map((c) => c.trim()).toList();
+        }
+        final head = cells(l);
+        final rows = <List<String>>[];
+        i += 2;
+        while (i < lines.length && lines[i].trimLeft().startsWith('|')) {
+          rows.add(cells(lines[i++]));
+        }
+        out.add(Padding(padding: const EdgeInsets.only(top: 4, bottom: 10), child: _table(head, rows)));
+        continue;
+      }
+      // 分隔線、引言
+      if (RegExp(r'^\s*(-{3,}|\*{3,}|_{3,})\s*$').hasMatch(l)) {
+        flush();
+        out.add(Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Container(height: 1, color: _C.line)));
+        i++;
+        continue;
+      }
+      if (l.trimLeft().startsWith('>')) {
+        flush();
+        final q = <String>[];
+        while (i < lines.length && lines[i].trimLeft().startsWith('>')) {
+          q.add(lines[i++].trimLeft().substring(1).trimLeft());
+        }
+        out.add(Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(border: Border(left: BorderSide(color: _C.line, width: 3))),
+          child: Text.rich(_inline(q.join('\n'), _s(14, c: _C.dim, h: 1.65))),
+        ));
+        continue;
+      }
+      final h = RegExp(r'^(#{1,4})\s+(.*)').firstMatch(l);
+      final li = RegExp(r'^(\s*)([-*]|\d+\.)\s+(.*)').firstMatch(l);
+      if (h != null) {
+        flush();
+        out.add(Padding(
+          padding: EdgeInsets.only(top: 6 * chat.para, bottom: 4 * chat.para),
+          child: Text.rich(_inline(h.group(2)!, _s(h.group(1)!.length <= 2 ? 16 : 14.5, w: FontWeight.w600))),
+        ));
+      } else if (li != null) {
+        flush();
+        final mark = li.group(2)!.endsWith('.') ? li.group(2)! : '•';
+        out.add(Padding(
+          padding: EdgeInsetsDirectional.only(start: 4.0 + li.group(1)!.length * 6, bottom: 3 * chat.para),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 18, child: Text(mark, style: _s(14, c: _C.dim, h: 1.65))),
+            Expanded(child: Text.rich(_inline(li.group(3)!, _s(14, h: 1.65)))),
+          ]),
+        ));
+      } else if (l.trim().isEmpty) {
+        flush();
+      } else {
+        para.add(l);
+      }
+      i++;
+    }
+    flush();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
+  }
+
+  /// 表格（仿 Siri）：表頭小字灰色，資料列一列有淡灰底、一列沒有
+  Widget _table(List<String> head, List<List<String>> rows) {
+    final n = head.length;
+    Widget cell(String t, {bool header = false, bool first = false}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Text.rich(_inline(t, header
+              ? _s(11.5, c: _C.dim, w: FontWeight.w600)
+              : _s(14, h: 1.45, w: first ? FontWeight.w600 : FontWeight.w400))),
+        );
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 300, maxWidth: 900),
+        child: Table(
+          defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+          defaultVerticalAlignment: TableCellVerticalAlignment.top,
+          children: [
+            TableRow(children: [for (var c = 0; c < n; c++) cell(head[c].toUpperCase(), header: true)]),
+            for (var r = 0; r < rows.length; r++)
+              TableRow(
+                decoration: r.isEven ? BoxDecoration(color: _C.bubble.withValues(alpha: .6), borderRadius: BorderRadius.circular(8)) : null,
+                children: [for (var c = 0; c < n; c++) cell(c < rows[r].length ? rows[r][c] : '', first: c == 0)],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  TextSpan _inline(String s, TextStyle base) {
+    final spans = <InlineSpan>[];
+    // 粗體、程式碼、連結、斜體（*字*）、刪除線（~~字~~）、直接寫出來的網址
+    final re = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|(?<![*\w])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![*\w])|~~(.+?)~~|(https?://[^\s)）」』>\]。，、！？]+)');
+    var at = 0;
+    for (final m in re.allMatches(s)) {
+      if (m.start > at) spans.add(TextSpan(text: s.substring(at, m.start)));
+      if (m.group(1) != null) {
+        spans.add(TextSpan(text: m.group(1), style: const TextStyle(fontWeight: FontWeight.w600)));
+      } else if (m.group(3) != null) {
+        // 連結：只顯示文字，點了用系統開啟
+        final url = m.group(4)!;
+        spans.add(TextSpan(
+          text: m.group(3),
+          style: TextStyle(color: _C.blue),
+          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
+        ));
+      } else if (m.group(5) != null) {
+        spans.add(TextSpan(text: m.group(5), style: const TextStyle(fontStyle: FontStyle.italic)));
+      } else if (m.group(6) != null) {
+        spans.add(TextSpan(text: m.group(6), style: const TextStyle(decoration: TextDecoration.lineThrough)));
+      } else if (m.group(7) != null) {
+        final url = m.group(7)!;
+        spans.add(TextSpan(
+          text: url,
+          style: TextStyle(color: _C.blue),
+          recognizer: TapGestureRecognizer()..onTap = () => _call('open', url),
+        ));
+      } else {
+        spans.add(TextSpan(text: m.group(2), style: _m(base.fontSize! - 1.5, _C.ink).copyWith(backgroundColor: _C.bubble)));
+      }
+      at = m.end;
+    }
+    if (at < s.length) spans.add(TextSpan(text: s.substring(at)));
+    return TextSpan(style: base, children: spans);
+  }
+
+}
+
+/// 設定頁的文字預覽：用聊天視窗真正的排版畫一段範例
+class ChatPreview extends StatefulWidget {
+  final String user, reply;
+  const ChatPreview({super.key, required this.user, required this.reply});
+  @override
+  State<ChatPreview> createState() => _ChatPreviewState();
+}
+
+class _ChatPreviewState extends State<ChatPreview> with _Render<ChatPreview> {
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+        decoration: BoxDecoration(color: _C.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: _C.line)),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(chat.font / 14)),
+          child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: chat.width), child: _body())),
+        ),
+      );
+
+  Widget _body() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 14, left: 60),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(color: _C.bubble, borderRadius: BorderRadius.circular(18)),
+            child: Text(widget.user, style: _s(14, h: 1.45)),
+          ),
+        ),
+        _md(widget.reply),
+      ]);
+}
+
+/// 設定視窗的預覽：把設定值抄進聊天的狀態，預覽才會用一樣的字和顏色
+void syncChatLook(Map c, bool systemDark) {
+  int n(String k, int d) => (c[k] as num? ?? d).toInt();
+  chat.font = n('chat_font', 14).toDouble();
+  chat.fontFamily = '${c['chat_font_family'] ?? ''}';
+  chat.codeFont = '${c['chat_code_font'] ?? ''}';
+  chat.fallbackFont = '${c['chat_fallback_font'] ?? ''}';
+  chat.fontWeight = n('chat_font_weight', 400);
+  chat.boldWeight = n('chat_bold_weight', 600);
+  chat.lineHeight = n('chat_line_height', 100) / 100;
+  chat.letterSpacing = n('chat_letter_spacing', 0) / 10;
+  chat.ligatures = c['chat_ligatures'] != false;
+  chat.codeScale = n('chat_code_scale', 100) / 100;
+  chat.width = n('chat_width', 760).toDouble();
+  chat.para = n('chat_para', 100) / 100;
+  chat.scheme = '${c['chat_scheme'] ?? ''}';
+  chat.previewDark = schemes[chat.scheme]?.dark ??
+      switch ('${c['chat_theme'] ?? 'system'}') { 'dark' => true, 'light' => false, _ => systemDark };
 }

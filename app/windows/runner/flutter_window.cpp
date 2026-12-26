@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 
+#include <dwmapi.h>
 #include <flutter/encodable_value.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -33,6 +34,11 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  {
+    wchar_t ui[16] = {0};
+    GetEnvironmentVariableW(L"KINTOUN_UI", ui, 16);
+    if (wcscmp(ui, L"quick") == 0) SetupQuick();
+  }
 
   // 拿到資料、決定好大小才顯示（setup），避免閃一下空白
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
@@ -75,6 +81,11 @@ bool FlutterWindow::OnCreate() {
     } else if (m == "focus") {
       Front();
     } else if (m == "drag") {
+      // 按住空白處拖動視窗（快速提問沒有標題列）
+      ReleaseCapture();
+      SendMessage(GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, 0);
+    } else if (m == "hide") {
+      ShowWindow(GetHandle(), SW_HIDE);
     } else {
       return result->NotImplemented();
     }
@@ -128,12 +139,60 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 }
 
 // 內容大小（邏輯像素）換成視窗大小；不超過螢幕的 90%×85%
+// 系統的壓克力（Windows 11 22H2 以後）；舊版用 Windows 10 的模糊（SetWindowCompositionAttribute）
+void FlutterWindow::SetupQuick() {
+  quick_ = true;
+  HWND hwnd = GetHandle();
+  SetWindowLongPtr(hwnd, GWL_STYLE, WS_POPUP | WS_CLIPCHILDREN);
+  SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+  BOOL dark = TRUE;
+  DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+  int corner = 2;  // DWMWCP_ROUND
+  DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+  MARGINS m{-1, -1, -1, -1};
+  DwmExtendFrameIntoClientArea(hwnd, &m);
+  int backdrop = 3;  // DWMSBT_TRANSIENTWINDOW（壓克力）
+  if (FAILED(DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop)))) {
+    struct Accent { int state, flags, color, anim; } accent{4 /* ACRYLICBLURBEHIND */, 2, 0x99202020, 0};
+    struct Data { int attr; void* data; size_t size; } data{19 /* WCA_ACCENT_POLICY */, &accent, sizeof(accent)};
+    using Fn = BOOL(WINAPI*)(HWND, Data*);
+    if (auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"))) fn(hwnd, &data);
+  }
+  SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
+}
+
 void FlutterWindow::Fit(double w, double h, bool center) {
   HWND hwnd = GetHandle();
   const double k = GetDpiForWindow(hwnd) / 96.0;
   MONITORINFO mi{sizeof(mi)};
   GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
   const RECT& work = mi.rcWork;
+  if (quick_) {
+    // 快速提問：第一次放在滑鼠（人物）旁邊；之後改大小時貼著人物那一邊不動
+    LONG ww = static_cast<LONG>(w * k), wh = static_cast<LONG>(h * k);
+    RECT now;
+    GetWindowRect(hwnd, &now);
+    LONG x, y;
+    if (center) {
+      POINT c;
+      GetCursorPos(&c);
+      MONITORINFO cm{sizeof(cm)};
+      GetMonitorInfo(MonitorFromPoint(c, MONITOR_DEFAULTTOPRIMARY), &cm);
+      const RECT& wk = cm.rcWork;
+      quick_above_ = c.y > (wk.top + wk.bottom) / 2;
+      x = c.x - ww / 2;
+      y = quick_above_ ? c.y - static_cast<LONG>(40 * k) - wh : c.y + static_cast<LONG>(40 * k);
+      x = std::clamp(x, wk.left + 8, std::max(wk.left + 8, wk.right - ww - 8));
+      y = std::clamp(y, wk.top + 8, std::max(wk.top + 8, wk.bottom - wh - 8));
+    } else {
+      x = now.left + ((now.right - now.left) - ww) / 2;
+      y = quick_above_ ? now.bottom - wh : now.top;
+      x = std::clamp(x, work.left + 8, std::max(work.left + 8, work.right - ww - 8));
+      y = std::clamp(y, work.top + 8, std::max(work.top + 8, work.bottom - wh - 8));
+    }
+    SetWindowPos(hwnd, HWND_TOPMOST, x, y, ww, wh, SWP_NOACTIVATE);
+    return;
+  }
   RECT r{0, 0, static_cast<LONG>(w * k), static_cast<LONG>(h * k)};
   AdjustWindowRectExForDpi(&r, GetWindowLong(hwnd, GWL_STYLE), FALSE,
                            GetWindowLong(hwnd, GWL_EXSTYLE), GetDpiForWindow(hwnd));

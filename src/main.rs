@@ -362,14 +362,14 @@ impl App {
         self.open_chat_at(false);
     }
 
-    /// `mini`：點人物打開的小視窗（像泡泡一樣出現在滑鼠旁邊）
+    /// `mini`：點人物打開的快速提問（像 Siri 一樣的半透明小視窗，出現在人物旁邊）
     fn open_chat_at(&mut self, mini: bool) {
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
         if let Ok(mut c) = std::process::Command::new(exe)
             .arg("--chat")
-            .arg(if mini { "mini" } else { "" })
+            .arg(if mini { "quick" } else { "" })
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())

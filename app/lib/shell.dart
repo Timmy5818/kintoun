@@ -155,7 +155,20 @@ class Shell extends StatelessWidget {
                 child: Scroll(
                   controller: s.body,
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 34),
-                  child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 860), child: page())),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 860),
+                      // 換頁時淡入、稍微往上滑
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey('${shell.area}/${shell.tab}'),
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                        builder: (context, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 8), child: child)),
+                        child: page(),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               Positioned(left: 8, top: 8, bottom: 8, width: 216, child: Side()),
@@ -230,7 +243,7 @@ class Side extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 ico('globe', 15, p.blue),
                 const SizedBox(width: 6),
-                Text(const {'zh': '繁體中文', 'ja': '日本語', 'en': 'English'}[lang]!, style: body),
+                Text(langNames.firstWhere((e) => e.$1 == lang, orElse: () => langNames.first).$2, style: body),
               ]),
             ),
           ]),
@@ -238,41 +251,57 @@ class Side extends StatelessWidget {
       );
 }
 
-class NavItem extends StatelessWidget {
+class NavItem extends StatefulWidget {
   final String k, n;
   final String? icon;
   const NavItem(this.k, this.n, {super.key, this.icon});
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        // 沒裝桌面寵物時「聊天寵物」反白（點進去會看到要安裝的提示）
-        child: Opacity(opacity: k == 'c_pet' && !hasPet ? .4 : 1, child: Tap(
-          onTap: () => shell.go(k),
-          child: shell.tab == k
-              ? Glass(
-                  dark: p.dark,
-                  height: 36,
-                  radius: 10,
-                  // 跟 BetterDisplay 一樣：選到的是明顯的灰底
-                  tint: p.dark ? const Color(0x47ffffff) : const Color(0x29000000),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(children: [
-                    ico(icon ?? k, 20, p.blue),
-                    const SizedBox(width: 13),
-                    t(n, style: body.copyWith(fontSize: 14)),
-                  ]),
-                )
-              : Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(children: [
-                    ico(icon ?? k, 20, p.blue),
-                    const SizedBox(width: 13),
-                    t(n, style: body.copyWith(fontSize: 14)),
-                  ]),
-                ),
-        )),
-      );
+  State<NavItem> createState() => _NavItemState();
+}
+
+class _NavItemState extends State<NavItem> {
+  bool hover = false;
+  @override
+  Widget build(BuildContext context) {
+    final k = widget.k;
+    final on = shell.tab == k;
+    final row = Row(children: [
+      ico(widget.icon ?? k, 20, p.blue),
+      const SizedBox(width: 13),
+      Expanded(child: t(widget.n, style: body.copyWith(fontSize: 14), lines: 1)),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      // 沒裝桌面寵物時「聊天寵物」反白（點進去會看到要安裝的提示）
+      child: Opacity(
+        opacity: k == 'c_pet' && !hasPet ? .4 : 1,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => hover = true),
+          onExit: (_) => setState(() => hover = false),
+          child: Tap(
+            onTap: () => shell.go(k),
+            child: on
+                ? Glass(
+                    dark: p.dark,
+                    height: 36,
+                    radius: 10,
+                    // 跟 BetterDisplay 一樣：選到的是明顯的灰底
+                    tint: p.dark ? const Color(0x47ffffff) : const Color(0x29000000),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: row,
+                  )
+                : AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(color: hover ? p.ink.withValues(alpha: .06) : null, borderRadius: BorderRadius.circular(10)),
+                    child: row,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 滑鼠移上去有底色的小按鈕

@@ -50,10 +50,19 @@ bool get isMac => model.mac;
 /// 字型：照語言挑系統字型，漢字才不會用錯字形
 List<String> get fonts => switch (lang) {
       'ja' => ['Hiragino Sans', 'Yu Gothic UI', 'Meiryo UI'],
-      'en' => ['Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI'],
-      _ => ['PingFang TC', 'Microsoft JhengHei UI'],
+      'cn' => ['PingFang SC', 'Microsoft YaHei UI'],
+      'ko' => ['Apple SD Gothic Neo', 'Malgun Gothic', 'PingFang TC'],
+      'th' => ['Thonburi', 'Leelawadee UI', 'PingFang TC'],
+      'ar' => ['SF Arabic', 'Geeza Pro', 'Segoe UI', 'PingFang TC'],
+      'zh' => ['PingFang TC', 'Microsoft JhengHei UI'],
+      _ => ['Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI'],
     };
-String? get baseFont => isMac ? null : (lang == 'ja' ? 'Yu Gothic UI' : 'Segoe UI Variable Text');
+String? get baseFont => isMac
+    ? null
+    : switch (lang) {
+        'ja' => 'Yu Gothic UI',
+        _ => 'Segoe UI Variable Text', // 其他文字照 fonts 的順序補
+      };
 
 TextStyle get body => TextStyle(fontSize: 13, height: 1.45, color: p.ink, fontFamily: baseFont, fontFamilyFallback: fonts);
 TextStyle get dimS => body.copyWith(fontSize: 12, color: p.dim);
@@ -161,13 +170,30 @@ Widget dimRow(String s) => Padding(padding: const EdgeInsets.symmetric(horizonta
 
 // ── 控制項 ──
 
-/// 點了會有反應的區塊（滑鼠移上去不變成手指，跟原生一樣）
-class Tap extends StatelessWidget {
+/// 點了會有反應的區塊（滑鼠移上去不變成手指，跟原生一樣）。按住時變淡一點，看得出有按到
+class Tap extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   const Tap({super.key, required this.child, this.onTap});
   @override
-  Widget build(BuildContext context) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: child);
+  State<Tap> createState() => _TapState();
+}
+
+class _TapState extends State<Tap> {
+  bool down = false;
+  void _down(bool v) {
+    if (widget.onTap != null && v != down) setState(() => down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: (_) => _down(true),
+        onTapUp: (_) => _down(false),
+        onTapCancel: () => _down(false),
+        child: AnimatedOpacity(opacity: down ? .6 : 1, duration: Duration(milliseconds: down ? 40 : 160), child: widget.child),
+      );
 }
 
 /// 開關。macOS 用系統真正的開關（_MacSw）；Windows 照系統原生的樣子畫
@@ -388,38 +414,109 @@ class _BtnState extends State<Btn> {
   }
 }
 
-/// 分段按鈕
-class Seg extends StatelessWidget {
+/// 分段按鈕：選到的那段是一顆玻璃膠囊，換選項時會滑過去；
+/// 滑鼠移上去有淡淡的底色，按住會變深。on 是 null 時是「按一下就做事」的按鈕組，按下去會閃一下
+class Seg extends StatefulWidget {
   final List<String> labels;
   final int? on;
   final ValueChanged<int> pick;
   const Seg(this.labels, this.on, this.pick, {super.key});
   @override
-  Widget build(BuildContext context) => Glass(
-        dark: p.dark,
-        tint: p.dark ? const Color(0x1affffff) : const Color(0x0f000000),
-        padding: const EdgeInsets.all(2),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < labels.length; i++)
-            Tap(
-              onTap: () => pick(i),
-              child: i == on
-                  ? Glass(
-                      dark: p.dark,
-                      height: 24,
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
-                      tint: p.dark ? const Color(0x47ffffff) : const Color(0xf2ffffff),
-                      child: Center(widthFactor: 1, child: t(labels[i], style: body.copyWith(fontWeight: FontWeight.w600))),
-                    )
-                  : Container(
-                      height: 24,
-                      padding: const EdgeInsets.symmetric(horizontal: 13),
-                      alignment: Alignment.center,
-                      child: t(labels[i], style: body),
-                    ),
-            ),
-        ]),
+  State<Seg> createState() => _SegState();
+}
+
+class _SegState extends State<Seg> {
+  int? hover, down;
+
+  List<double> _widths(TextStyle st) => [
+        for (final l in widget.labels)
+          (TextPainter(text: TextSpan(text: tr(l), style: st), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context))..layout()).width + 26,
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final bold = body.copyWith(fontWeight: FontWeight.w600);
+    final ws = _widths(bold);
+    final rtlNow = Directionality.of(context) == TextDirection.rtl;
+    double xOf(int i) {
+      var x = 0.0;
+      for (var k = 0; k < i; k++) {
+        x += ws[k];
+      }
+      return x;
+    }
+
+    final total = ws.fold(0.0, (a, b) => a + b);
+    final sel = widget.on ?? down; // 按鈕組：按住時膠囊出現在按的那段
+    Widget pill(int i) {
+      final x = rtlNow ? total - xOf(i) - ws[i] : xOf(i);
+      return AnimatedPositioned(
+        key: const ValueKey('pill'),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        left: x,
+        top: 0,
+        width: ws[i],
+        height: 24,
+        child: AnimatedScale(
+          scale: down == i ? .95 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: Glass(
+            dark: p.dark,
+            height: 24,
+            tint: p.dark ? const Color(0x47ffffff) : const Color(0xf2ffffff),
+            child: const SizedBox.expand(),
+          ),
+        ),
       );
+    }
+
+    return Glass(
+      dark: p.dark,
+      tint: p.dark ? const Color(0x1affffff) : const Color(0x0f000000),
+      padding: const EdgeInsets.all(2),
+      child: SizedBox(
+        width: total,
+        height: 24,
+        child: Stack(clipBehavior: Clip.none, children: [
+          if (sel != null && sel >= 0 && sel < ws.length) pill(sel),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < widget.labels.length; i++)
+              MouseRegion(
+                onEnter: (_) => setState(() => hover = i),
+                onExit: (_) => setState(() => hover = null),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (_) => setState(() => down = i),
+                  onTapCancel: () => setState(() => down = null),
+                  onTapUp: (_) {
+                    setState(() => down = null);
+                    widget.pick(i);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    width: ws[i],
+                    height: 24,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: i == sel
+                          ? null
+                          : down == i
+                              ? p.ink.withValues(alpha: .14)
+                              : hover == i
+                                  ? p.ink.withValues(alpha: .06)
+                                  : null,
+                    ),
+                    child: t(widget.labels[i], style: i == sel ? bold : body),
+                  ),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 /// 下拉選單（跟原生一樣跳出選單）

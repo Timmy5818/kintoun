@@ -97,7 +97,7 @@ class MiscPage extends StatelessWidget {
       ]),
       h2('介面語言'),
       Card2([
-        for (final (k, n) in [('sys', '跟隨系統'), ('zh', '繁體中文'), ('ja', '日本語'), ('en', 'English')])
+        for (final (k, n) in [('sys', '跟隨系統'), ...langNames])
           Tap(
             onTap: () => _set('lang', k),
             child: R([
@@ -220,7 +220,7 @@ class AiPage extends StatelessWidget {
           child: Btn('新增自訂連動…', () {
             (C['custom'] as List).add({
               'id': C['next_id'],
-              'name': lang == 'zh' ? '新的連動' : lang == 'ja' ? '新しい連携' : 'New connection',
+              'name': tr('新的連動'),
               'on': true,
               'relay': true,
               'url': '',
@@ -449,7 +449,7 @@ class Overview extends StatelessWidget {
       Card2([
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Text('${tr('依這個順序決定：')}${lang == 'en' ? ' ' : ''}${order.map(tr).join(' → ')}', style: dimS.copyWith(height: 1.8)),
+          child: Text('${tr('依這個順序決定：')}${spaced ? ' ' : ''}${order.map(tr).join(' → ')}', style: dimS.copyWith(height: 1.8)),
         ),
       ]),
     ]);

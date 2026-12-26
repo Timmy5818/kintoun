@@ -31,6 +31,13 @@ Future<void> main() async {
     chatShots();
     return runApp(const ChatApp());
   }
+  // 快速提問（點桌面寵物跳出來的半透明小視窗）
+  if (Platform.environment['KINTOUN_UI'] == 'quick') {
+    model.init = {'mac': Platform.isMacOS};
+    startChat();
+    chatShots();
+    return runApp(const QuickApp());
+  }
   Bridge.on('init', (a) {
     model.init = Map<String, dynamic>.from(a)..['mac'] = Platform.isMacOS;
     model.data(a, force: true);
@@ -61,6 +68,7 @@ Future<void> main() async {
   Bridge.on('focus', (_) => Win.focus());
   Bridge.on('area', (a) => shell.goArea('$a', first: true));
   Bridge.on('chatPrefs', (a) => chatPrefs.take(a));
+  Bridge.on('quickList', (a) => quickList.value = Map.from(a as Map));
   Bridge.on('authStatus', (a) => authState.take(a));
   Bridge.start();
   Bridge.send({'cmd': 'ready'});
@@ -93,7 +101,10 @@ class Root extends StatelessWidget {
               ...WidgetsApp.defaultShortcuts,
               const SingleActivator(LogicalKeyboardKey.escape): const DoNothingAndStopPropagationIntent(),
             },
-            builder: (context, child) => RepaintBoundary(key: shotKey, child: Zoom(z, child!)),
+            builder: (context, child) => RepaintBoundary(
+              key: shotKey,
+              child: Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: Zoom(z, child!)),
+            ),
             home: const Shell(),
           );
         },

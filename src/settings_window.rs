@@ -124,6 +124,8 @@ enum Cmd {
     CheckUpdate,
     /// 聊天的設定（存在 chat.json）：讀、加來源、移除、改名、換圖示、預設模型
     ChatGet,
+    /// 快速提問的設定：最近的對話和每個來源用過的資料夾
+    QuickList,
     ChatAdd {
         source: crate::chat::prefs::NewSource,
     },
@@ -306,7 +308,7 @@ impl Settings {
         json!({
             "config": self.config,
             "characters": library::list(),
-            "lang": match self.lang() { Lang::Zh => "zh", Lang::Ja => "ja", Lang::En => "en" },
+            "lang": self.lang().code(),
             "canUndo": undo_file().exists(),
         })
     }
@@ -527,6 +529,10 @@ impl Settings {
                 let _ = open::that_detached(format!("{}{path}", update::REPO));
             }
             Cmd::ChatGet => self.chat_reply(None),
+            Cmd::QuickList => {
+                let v = crate::chat::quick_list();
+                self.call("quickList", &v);
+            }
             Cmd::ChatAdd { source } => {
                 let mut p = crate::chat::prefs::Prefs::load();
                 let e = p.add_source(source).err();

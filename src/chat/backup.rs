@@ -35,6 +35,14 @@ struct Settings {
     chat_font_weight: u32,
     chat_line_height: u32,
     chat_letter_spacing: i32,
+    /// 2.1 之後加的文字設定；舊的備份沒有，就保留現在的值
+    chat_scheme: Option<String>,
+    chat_bold_weight: Option<u32>,
+    chat_ligatures: Option<bool>,
+    chat_fallback_font: Option<String>,
+    chat_code_scale: Option<u32>,
+    chat_width: Option<u32>,
+    chat_para: Option<u32>,
     /// 背景圖在 zip 裡的名字（`bg/檔名`）
     chat_bg: String,
     chat_bg_opacity: u32,
@@ -151,6 +159,13 @@ pub fn export(out: &Path, cfg: &Config, with_keys: bool) -> Result<String, Strin
             chat_font_weight: cfg.chat_font_weight,
             chat_line_height: cfg.chat_line_height,
             chat_letter_spacing: cfg.chat_letter_spacing,
+            chat_scheme: Some(cfg.chat_scheme.clone()),
+            chat_bold_weight: Some(cfg.chat_bold_weight),
+            chat_ligatures: Some(cfg.chat_ligatures),
+            chat_fallback_font: Some(cfg.chat_fallback_font.clone()),
+            chat_code_scale: Some(cfg.chat_code_scale),
+            chat_width: Some(cfg.chat_width),
+            chat_para: Some(cfg.chat_para),
             chat_bg: bg,
             chat_bg_opacity: cfg.chat_bg_opacity,
             chat_bg_fit: cfg.chat_bg_fit.clone(),
@@ -282,6 +297,27 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
         cfg.chat_font_weight = s.chat_font_weight;
         cfg.chat_line_height = s.chat_line_height;
         cfg.chat_letter_spacing = s.chat_letter_spacing;
+        if let Some(v) = s.chat_scheme {
+            cfg.chat_scheme = v;
+        }
+        if let Some(v) = s.chat_bold_weight {
+            cfg.chat_bold_weight = v;
+        }
+        if let Some(v) = s.chat_ligatures {
+            cfg.chat_ligatures = v;
+        }
+        if let Some(v) = s.chat_fallback_font {
+            cfg.chat_fallback_font = v;
+        }
+        if let Some(v) = s.chat_code_scale {
+            cfg.chat_code_scale = v;
+        }
+        if let Some(v) = s.chat_width {
+            cfg.chat_width = v;
+        }
+        if let Some(v) = s.chat_para {
+            cfg.chat_para = v;
+        }
         cfg.chat_bg_opacity = s.chat_bg_opacity;
         cfg.chat_bg_fit = s.chat_bg_fit;
         cfg.chat_bg_zoom = s.chat_bg_zoom;

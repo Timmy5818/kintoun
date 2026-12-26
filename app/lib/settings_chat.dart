@@ -7,7 +7,8 @@ import 'dart:math' as math;
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'bridge.dart';
-import 'chat.dart' show ChatBg;
+import 'chat.dart' show ChatBg, ChatPreview, syncChatLook;
+import 'schemes.dart';
 import 'glass.dart';
 import 'i18n.dart';
 import 'model.dart';
@@ -47,6 +48,9 @@ class ChatPrefs extends ChangeNotifier {
 }
 
 final chatPrefs = ChatPrefs();
+
+/// 快速提問設定要的清單：最近的對話、每個來源用過的資料夾（管家讀好送來）
+final quickList = ValueNotifier<Map?>(null);
 
 /// AI 工具的帳號狀態（`local:claude`、`<SSH 來源>:claude` → 狀態），管家查好就送來
 class AuthState extends ChangeNotifier {
@@ -308,7 +312,7 @@ class ChatGeneralPage extends StatelessWidget {
         ]),
         h2('介面語言'),
         Card2([
-          for (final (k, n) in [('sys', '跟隨系統'), ('zh', '繁體中文'), ('ja', '日本語'), ('en', 'English')])
+          for (final (k, n) in [('sys', '跟隨系統'), ...langNames])
             Tap(
               onTap: () => _set('lang', k),
               child: R([
@@ -582,10 +586,19 @@ class ChatLookPage extends StatelessWidget {
       h2('聊天視窗'),
       Card2([
         R([
-          gt('深淺色'),
+          gt('深淺色', C['chat_scheme'] != null && '${C['chat_scheme']}'.isNotEmpty ? '選了配色方案時，深淺照方案。' : null),
           Seg(const ['跟系統', '淺色', '深色'], ['system', 'light', 'dark'].indexOf('${C['chat_theme'] ?? 'system'}').clamp(0, 2),
               (i) => _set('chat_theme', ['system', 'light', 'dark'][i])),
         ]),
+        R([
+          gt('配色方案', '文字、泡泡、程式碼和強調色一起換。'),
+          Pick([('', tr('系統預設'), true), for (final e in schemes.entries) (e.key, e.value.name, true)], '${C['chat_scheme'] ?? ''}',
+              (v) => _set('chat_scheme', v), width: 200),
+        ]),
+        slideRow('內容寬度', 'chat_width', 560, 1400, 760, step: 20, unit: ' pt'),
+      ]),
+      h2('文字'),
+      Card2([
         R([
           SizedBox(width: 90, child: t('文字大小', style: boldS)),
           Expanded(
@@ -594,36 +607,46 @@ class ChatLookPage extends StatelessWidget {
               model.changed();
             }, onEnd: (v) => _set('chat_font', v.round())),
           ),
-          SizedBox(width: 40, child: Text('${font.round()}', textAlign: TextAlign.right, style: body)),
+          SizedBox(width: 54, child: Text('${font.round()}', textAlign: TextAlign.right, style: body)),
           Btn('還原', font == 14 ? null : () => _set('chat_font', 14)),
         ]),
         FutureBuilder(
           future: Win.fonts(),
           builder: (context, snap) {
             final list = snap.data ?? const <String>[];
+            Widget pick(String name, String key, String def, [String? desc]) => R([
+                  gt(name, desc),
+                  Pick([('', tr(def), true), for (final f in list) (f, f, true)], '${C[key] ?? ''}', (v) => _set(key, v), width: 240),
+                ]);
             return Column(children: [
-              R([
-                gt('字體'),
-                Pick([('', tr('系統字體'), true), for (final f in list) (f, f, true)], '${C['chat_font_family'] ?? ''}',
-                    (v) => _set('chat_font_family', v), width: 240),
-              ]),
-              R([
-                gt('程式碼字體'),
-                Pick([('', tr('預設（Menlo／Consolas）'), true), for (final f in list) (f, f, true)], '${C['chat_code_font'] ?? ''}',
-                    (v) => _set('chat_code_font', v), width: 240),
-              ]),
+              pick('字體', 'chat_font_family', '系統字體'),
+              pick('備用字體', 'chat_fallback_font', '不用', '字體裡沒有的字（例如中文、表情符號）改用這個。'),
+              pick('程式碼字體', 'chat_code_font', '預設（Menlo／Consolas）'),
             ]);
           },
         ),
+        slideRow('程式碼大小', 'chat_code_scale', 70, 150, 100, step: 5, unit: '%'),
         R([
           gt('粗細'),
           Seg(const ['細', '標準', '中等', '半粗', '粗'], [300, 400, 500, 600, 700].indexOf((C['chat_font_weight'] as num? ?? 400).toInt()).clamp(0, 4),
               (i) => _set('chat_font_weight', [300, 400, 500, 600, 700][i])),
         ]),
+        R([
+          gt('粗體的粗細', '標題、表格第一欄和 **粗體** 用的粗細。'),
+          Seg(const ['中等', '半粗', '粗', '特粗', '最粗'], [500, 600, 700, 800, 900].indexOf((C['chat_bold_weight'] as num? ?? 600).toInt()).clamp(0, 4),
+              (i) => _set('chat_bold_weight', [500, 600, 700, 800, 900][i])),
+        ]),
+        R([
+          gt('連字', '字體有支援時，把 => != 這類符號合成一個字。'),
+          Sw(C['chat_ligatures'] != false, (v) => _set('chat_ligatures', v)),
+        ]),
         slideRow('行高', 'chat_line_height', 80, 200, 100, step: 5, unit: '%'),
         slideRow('字距', 'chat_letter_spacing', -10, 30, 0),
+        slideRow('段落間距', 'chat_para', 50, 250, 100, step: 10, unit: '%'),
       ]),
-      ChatMock(),
+      h2('預覽'),
+      // 不能 const：設定一改就要重畫
+      _TextPreview(),
       h2('背景圖'),
       _BgCard(),
     ]);
@@ -650,12 +673,8 @@ class ChatPetPage extends StatelessWidget {
           slideRow('大小', 'chat_pet_size', 48, 160, 96, step: 4, unit: ' pt'),
           dimRow('最多佔聊天視窗短邊的四分之一。人物會留在自己的位置，不會擋到對話和輸入框；新對話和剛打開的畫面不顯示。'),
         ]),
-        h2('點人物打開的小聊天視窗'),
-        Card2([
-          slideRow('寬', 'chat_mini_w', 360, 900, 460, step: 10, unit: ' pt'),
-          slideRow('高', 'chat_mini_h', 400, 1000, 620, step: 10, unit: ' pt'),
-          dimRow('在「桌面寵物 → 一般」打開「點人物打開聊天」後，點人物出現的視窗大小。下次打開時套用。'),
-        ]),
+        h2('點人物的快速提問'),
+        const _QuickCard(),
       ];
 
   // 沒裝桌面寵物：上面放提示，下面整塊反白、點不到
@@ -667,6 +686,113 @@ class ChatPetPage extends StatelessWidget {
           child: Opacity(opacity: hasPet ? 1 : .4, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows())),
         ),
       ]);
+}
+
+/// 文字預覽：用聊天視窗真正的排版畫範例，分「對話／Markdown／程式碼／表格」四種
+class _TextPreview extends StatefulWidget {
+  // ignore: prefer_const_constructors_in_immutables
+  _TextPreview();
+  @override
+  State<_TextPreview> createState() => _TextPreviewState();
+}
+
+class _TextPreviewState extends State<_TextPreview> {
+  int tab = 0;
+  static const _samples = [
+    ('幫我整理今天的待辦', '好的！今天有三件事：\n\n1. 回覆客戶的信\n2. 修好**登入**的錯誤\n3. 準備明天的會議\n\n> 記得先處理最急的那一件。'),
+    ('介紹一下 Markdown', '## 標題\n這是一段**粗體**、*斜體*和`行內程式碼`的文字，網址會變成連結：https://example.com\n\n- 清單項目一\n- 清單項目二\n\n---\n> 引言文字會用灰色顯示。'),
+    ('寫一個 Rust 函式', '這是一個簡單的例子：\n\n```rust\nfn greet(name: &str) -> String {\n    // 打招呼\n    let n = 42;\n    if n != 0 { format!("Hello, {name}! {n}") } else { String::new() }\n}\n```\n連字字體會把 `->`、`!=` 合成一個符號。'),
+    ('比較兩種玻璃', '| 效果 | 記憶體 | 折射 |\n|---|---|---|\n| 完整 Liquid Glass | 較多 | 有 |\n| 霧面玻璃 | 較少 | 沒有 |'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    syncChatLook(C, p.dark);
+    final (user, reply) = _samples[tab];
+    return Card2([
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        child: Center(child: Seg(const ['對話', 'Markdown', '程式碼', '表格'], tab, (i) => setState(() => tab = i))),
+      ),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: ChatPreview(user: tr(user), reply: tr(reply)),
+      ),
+    ]);
+  }
+}
+
+/// 點人物跳出來的快速提問：問題要送去哪（接著某段對話，或開新的對話：哪個 AI、哪個資料夾）
+class _QuickCard extends StatelessWidget {
+  const _QuickCard();
+  static bool _asked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    // 每次打開這頁重新讀一次（清單可能變了）
+    if (!_asked) {
+      _asked = true;
+      Bridge.send({'cmd': 'quick_list'});
+      if (!chatPrefs.loaded) Bridge.send({'cmd': 'chat_get'});
+      Future.delayed(const Duration(seconds: 5), () => _asked = false);
+    }
+    return ListenableBuilder(
+      listenable: Listenable.merge([quickList, chatPrefs, model]),
+      builder: (context, _) {
+        final q = quickList.value ?? const {};
+        final session = C['quick_target'] == 'session';
+        final sessions = List<Map>.from(q['sessions'] as List? ?? const []);
+        final src = '${C['quick_source'] ?? ''}';
+        final recent = ((q['recent'] as Map?)?[src.isEmpty ? 'local-claude' : src] as List?)?.cast<String>() ?? const <String>[];
+        final cwd = '${C['quick_cwd'] ?? ''}';
+        String short(String d) => d.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? d;
+        return Card2([
+          R([
+            gt('問題送去哪裡', '點桌面寵物會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。'),
+          ]),
+          R([
+            gt('方式'),
+            Seg(const ['開新的對話', '接著指定的對話'], session ? 1 : 0, (i) => _set('quick_target', i == 1 ? 'session' : 'new')),
+          ]),
+          if (session)
+            R([
+              gt('哪段對話', sessions.isEmpty ? '還沒有對話紀錄。' : null),
+              Pick([
+                for (final x in sessions) ('${x['id']}', '${x['title']}'.isEmpty ? tr('（沒有標題）') : '${x['title']}', true),
+              ], '${C['quick_session'] ?? ''}', (v) => _set('quick_session', v), hint: tr('選一段對話'), width: 300),
+            ])
+          else ...[
+            R([
+              gt('用哪個 AI'),
+              Pick([
+                ('', tr('上次用的'), true),
+                for (final x in chatPrefs.sources) ('${x['id']}', tr('${x['name']}'), true),
+              ], src, (v) {
+                C['quick_cwd'] = '';
+                _set('quick_source', v);
+              }, width: 260),
+            ]),
+            R([
+              gt('專案位置'),
+              Pick([
+                ('', tr('上次用的'), true),
+                for (final d in {...recent, if (cwd.isNotEmpty) cwd}) (d, short(d), true),
+                ('\u0000pick', tr('選擇其他資料夾…'), true),
+              ], cwd, (v) async {
+                if (v == '\u0000pick') {
+                  final d = await getDirectoryPath();
+                  if (d != null) _set('quick_cwd', d);
+                } else {
+                  _set('quick_cwd', v);
+                }
+              }, width: 260),
+            ]),
+          ],
+          dimRow('要能點人物打開，請在「桌面寵物 → 一般」打開「點人物打開聊天」。'),
+        ]);
+      },
+    );
+  }
 }
 
 /// 背景圖：預覽（拖動調位置）、選圖、透明度、怎麼放、放大、模糊

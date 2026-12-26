@@ -9,13 +9,18 @@ import Speech
 class MainFlutterWindow: NSWindow {
   private var zoom: CGFloat = 1
 
+  // 快速提問的視窗沒有邊框，預設不能打字；要自己說可以
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { true }
+
   private var chat: ChatWindowParts?
 
   override func awakeFromNib() {
     ImpellerSwitch.apply()
     NSWindow.allowsAutomaticWindowTabbing = false // 不要系統自己加的「顯示標籤頁列」
     // 聊天視窗：側欄、工具列用系統元件
-    if ProcessInfo.processInfo.environment["KINTOUN_UI"] == "chat" {
+    let ui = ProcessInfo.processInfo.environment["KINTOUN_UI"]
+    if ui == "chat" || ui == "quick" {
       chat = ChatWindowParts(window: self)
       startWinshot()
       super.awakeFromNib()
@@ -295,8 +300,20 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       } else if call.method == "dictate" {
         self?.dictation.lang = call.arguments as? String ?? ""
         self?.dictation.toggle()
+      } else if call.method == "shape", let a = call.arguments as? [String: Any] {
+        self?.quickShape(a)
+      } else if call.method == "close" {
+        NSApp.terminate(nil)
+      } else if call.method == "hide" {
+        self?.window?.orderOut(nil)
+      } else if call.method == "drag" {
+        if let e = NSApp.currentEvent { self?.window?.performDrag(with: e) }
       }
       result(nil)
+    }
+    if ProcessInfo.processInfo.environment["KINTOUN_UI"] == "quick" {
+      setupQuick(vc)
+      return
     }
 
     let split = NSSplitViewController()
@@ -334,6 +351,97 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   }
 
   @objc private func noop() {}
+
+  // ── 快速提問（點人物跳出來的半透明小視窗，像 Siri）──
+  private var blurs: [NSVisualEffectView] = []
+  private var quickBox: NSView?
+  private var quickAbove = true
+
+  /// 視窗本身透明、沒有邊框；後面放系統的模糊玻璃（NSVisualEffectView），形狀由 Dart 告訴我們
+  private func setupQuick(_ vc: FlutterViewController) {
+    guard let w = window else { return }
+    vc.backgroundColor = .clear
+    w.styleMask = [.borderless, .fullSizeContentView]
+    w.isOpaque = false
+    w.backgroundColor = .clear
+    w.hasShadow = true
+    w.level = .floating
+    // 不能用「拖背景移動」：Flutter 的畫面是透明的，會把每次點擊都當成拖視窗。改由 Dart 在空白處按住時叫 drag
+    w.isMovableByWindowBackground = false
+    w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+    w.appearance = NSAppearance(named: .darkAqua) // 跟 Siri 一樣是深色玻璃，淺色模式字才看得清楚
+    let box = FlippedView(frame: NSRect(x: 0, y: 0, width: 620, height: 250))
+    box.wantsLayer = true
+    let holder = NSViewController()
+    holder.view = box
+    holder.addChild(vc)
+    vc.view.frame = box.bounds
+    vc.view.autoresizingMask = [.width, .height]
+    box.addSubview(vc.view)
+    quickBox = box
+    w.contentViewController = holder
+    // 放在人物旁邊：滑鼠在螢幕下半部就放上面、往上長；在上半部就放下面、往下長
+    let m = NSEvent.mouseLocation
+    let vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
+    quickAbove = m.y < vis.midY
+    let size = NSSize(width: 620, height: 250)
+    var o = NSPoint(x: m.x - size.width / 2, y: quickAbove ? m.y + 40 : m.y - 40 - size.height)
+    o.x = min(max(o.x, vis.minX + 8), vis.maxX - size.width - 8)
+    o.y = min(max(o.y, vis.minY + 8), vis.maxY - size.height - 8)
+    w.setFrame(NSRect(origin: o, size: size), display: false)
+    if ProcessInfo.processInfo.environment["GOKU_DARK"] != nil { NSApp.appearance = NSAppearance(named: .darkAqua) }
+    NSApp.activate(ignoringOtherApps: true)
+    w.makeKeyAndOrderFront(nil)
+  }
+
+  /// Dart 送來：{w, h, rects: [[x, y, w, h, 圓角]]}。視窗改大小（貼著人物那一邊不動），重新擺玻璃
+  private func quickShape(_ a: [String: Any]) {
+    guard let w = window, let box = quickBox else { return }
+    let nw = (a["w"] as? NSNumber)?.doubleValue ?? 620, nh = (a["h"] as? NSNumber)?.doubleValue ?? 250
+    let rects = (a["rects"] as? [[NSNumber]] ?? []).map { $0.map { CGFloat($0.doubleValue) } }
+    while blurs.count < rects.count {
+      let v = NSVisualEffectView()
+      v.material = .hudWindow
+      v.blendingMode = .behindWindow
+      v.state = .active
+      box.addSubview(v, positioned: .below, relativeTo: box.subviews.first)
+      blurs.append(v)
+    }
+    for (i, v) in blurs.enumerated() {
+      guard i < rects.count, rects[i].count >= 5 else { v.isHidden = true; continue }
+      let r = rects[i]
+      v.isHidden = false
+      v.frame = NSRect(x: r[0], y: r[1], width: r[2], height: r[3])
+      v.maskImage = Self.roundMask(r[4])
+    }
+    var f = w.frame
+    let size = NSSize(width: nw, height: nh)
+    if size != f.size {
+      // 在人物上面：底邊不動往上長；在下面：頂邊不動往下長
+      if !quickAbove { f.origin.y += f.height - nh }
+      f.origin.x += (f.width - nw) / 2
+      f.size = size
+      if let vis = w.screen?.visibleFrame {
+        f.origin.x = min(max(f.origin.x, vis.minX + 8), vis.maxX - nw - 8)
+        f.origin.y = min(max(f.origin.y, vis.minY + 8), vis.maxY - nh - 8)
+      }
+      w.setFrame(f, display: true, animate: true)
+    }
+    w.invalidateShadow()
+  }
+
+  /// 圓角遮罩（可以拉伸，四個角不變形）
+  private static func roundMask(_ r: CGFloat) -> NSImage {
+    let d = r * 2 + 1
+    let img = NSImage(size: NSSize(width: d, height: d), flipped: false) { rect in
+      NSColor.black.setFill()
+      NSBezierPath(roundedRect: rect, xRadius: r, yRadius: r).fill()
+      return true
+    }
+    img.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r)
+    img.resizingMode = .stretch
+    return img
+  }
 
   /// 小視窗：收起側欄、縮小，放在滑鼠旁邊（點人物打開時，像泡泡一樣）
   private func compact(_ on: Bool, size: NSSize = NSSize(width: 460, height: 620)) {
@@ -662,31 +770,41 @@ final class SideNode: NSObject {
 /// 來源可以按右鍵換圖示、改名字。
 /// 介面語言（zh／ja／en）：一開始看 -AppleLanguages（管家打開時給的），之後 Dart 會再送來
 var uiLang: String = {
-  let l = UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first ?? "zh"
-  return l.hasPrefix("ja") ? "ja" : l.hasPrefix("en") ? "en" : "zh"
+  let l = (UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first ?? "zh").lowercased()
+  if l.hasPrefix("zh") { return l.contains("hans") || l.hasSuffix("-cn") ? "cn" : "zh" }
+  let main = String(l.prefix(2))
+  return uiLangs.contains(main) ? main : "en"
 }()
 
+/// 除了繁體中文以外的語言，順序跟 i18n.json 每一列的譯文一樣
+let uiLangs = ["ja", "en", "ko", "cn", "es", "ar", "th"]
+
 /// 翻譯：跟 Flutter 用同一份字典（App.framework 裡的 assets/i18n.json）
-private let i18n: (dict: [String: [String]], rules: [(NSRegularExpression, String, String)]) = {
+private let i18n: (dict: [String: [String]], rules: [(NSRegularExpression, [String])]) = {
   guard let fw = Bundle.main.privateFrameworksURL?.appendingPathComponent("App.framework/Resources/flutter_assets/assets/i18n.json"),
         let data = try? Data(contentsOf: fw),
         let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return ([:], []) }
   let dict = j["dict"] as? [String: [String]] ?? [:]
-  let rules = (j["rules"] as? [[String]] ?? []).compactMap { r -> (NSRegularExpression, String, String)? in
-    guard r.count == 3, let re = try? NSRegularExpression(pattern: r[0]) else { return nil }
-    return (re, r[1], r[2])
+  let rules = (j["rules"] as? [[String]] ?? []).compactMap { r -> (NSRegularExpression, [String])? in
+    guard r.count >= 3, let re = try? NSRegularExpression(pattern: r[0]) else { return nil }
+    return (re, Array(r.dropFirst()))
   }
   return (dict, rules)
 }()
 
 func L(_ s: String) -> String {
   if uiLang == "zh" { return s }
-  let i = uiLang == "ja" ? 0 : 1
-  if let v = i18n.dict[s], v.count > i { return v[i] }
+  let i = uiLangs.firstIndex(of: uiLang) ?? 1
+  // 還沒翻的先用英文
+  func pick(_ row: [String]) -> String? {
+    if row.count > i, !row[i].isEmpty { return row[i] }
+    return row.count > 1 && !row[1].isEmpty ? row[1] : nil
+  }
+  if let row = i18n.dict[s], let v = pick(row) { return v }
   let ns = s as NSString
-  for (re, ja, en) in i18n.rules {
+  for (re, row) in i18n.rules {
     guard let m = re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)) else { continue }
-    var out = i == 0 ? ja : en
+    guard var out = pick(row) else { break }
     for g in stride(from: m.numberOfRanges - 1, through: 1, by: -1) {
       let r = m.range(at: g)
       out = out.replacingOccurrences(of: "$\(g)", with: r.location == NSNotFound ? "" : L(ns.substring(with: r)))
@@ -1432,4 +1550,9 @@ final class AppMenu: NSObject, NSMenuItemValidation {
     guard it.action == #selector(picked(_:)), let id = it.representedObject as? String else { return true }
     return !disabled.contains(id)
   }
+}
+
+/// 左上角是原點的 View（跟 Flutter 一樣），擺玻璃比較好算
+final class FlippedView: NSView {
+  override var isFlipped: Bool { true }
 }

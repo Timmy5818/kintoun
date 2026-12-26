@@ -1,19 +1,43 @@
-// 翻譯：畫面上的原文是中文，依選擇的語言換成日文或英文。
-// 字典在 assets/i18n.json：左邊中文原文，右邊［日文, 英文］。有數字或名稱的放 rules。
-// 新增文字時兩種語言都要補；漏掉的會顯示中文，並記在 missing。
+// 翻譯：畫面上的原文是繁體中文，依選擇的語言換掉。
+// 字典在 assets/i18n.json：左邊中文原文，右邊依 [langs] 的順序排的譯文。有數字或名稱的放 rules。
+// 新增文字時每種語言都要補；漏掉的會先用英文，英文也沒有才顯示中文，並記在 missing。
 import 'dart:convert';
 import 'package:flutter/services.dart';
+
+/// 除了繁體中文以外的語言，順序跟 i18n.json 裡每一列的譯文一樣
+const langs = ['ja', 'en', 'ko', 'cn', 'es', 'ar', 'th'];
+
+/// 語言選單：代碼、用那個語言寫的名字
+const langNames = [
+  ('zh', '繁體中文'),
+  ('cn', '简体中文'),
+  ('ja', '日本語'),
+  ('ko', '한국어'),
+  ('en', 'English'),
+  ('es', 'Español'),
+  ('th', 'ไทย'),
+  ('ar', 'العربية'),
+];
 
 String lang = 'zh';
 final missing = <String>{};
 Map<String, List<String>> _dict = {};
-List<(RegExp, String, String)> _rules = [];
+List<(RegExp, List<String>)> _rules = [];
 final _cjk = RegExp(r'[　-鿿＀-￯]');
+
+/// 阿拉伯文是從右到左
+bool get rtl => lang == 'ar';
 
 Future<void> loadI18n() async {
   final j = jsonDecode(await rootBundle.loadString('assets/i18n.json'));
   _dict = {for (final e in (j['dict'] as Map).entries) e.key as String: List<String>.from(e.value)};
-  _rules = [for (final r in j['rules']) (RegExp(r[0]), r[1] as String, r[2] as String)];
+  _rules = [for (final r in j['rules']) (RegExp(r[0]), List<String>.from(r).sublist(1))];
+}
+
+String? _pick(List<String> row, int i) {
+  final v = i < row.length ? row[i] : '';
+  if (v.isNotEmpty) return v;
+  return row.length > 1 && row[1].isNotEmpty ? row[1] : null; // 還沒翻的先用英文
 }
 
 /// 翻譯一段文字。使用者取的名字不要經過這裡。
@@ -21,13 +45,16 @@ String tr(String s) {
   if (lang == 'zh') return s;
   final t = s.trim();
   if (t.isEmpty || !_cjk.hasMatch(t)) return s;
-  final i = lang == 'ja' ? 0 : 1;
-  String? v = _dict[t]?[i];
+  final i = langs.indexOf(lang).clamp(0, langs.length - 1);
+  final row = _dict[t];
+  String? v = row == null ? null : _pick(row, i);
   if (v == null) {
-    for (final (re, ja, en) in _rules) {
+    for (final (re, out) in _rules) {
       final m = re.firstMatch(t);
       if (m != null) {
-        v = (i == 0 ? ja : en).replaceAllMapped(RegExp(r'\$(\d)'), (x) => tr(m.group(int.parse(x[1]!)) ?? ''));
+        final tpl = _pick(out, i);
+        if (tpl == null) break;
+        v = tpl.replaceAllMapped(RegExp(r'\$(\d)'), (x) => tr(m.group(int.parse(x[1]!)) ?? ''));
         break;
       }
     }
@@ -35,7 +62,7 @@ String tr(String s) {
   if (v == null && t.contains('、')) {
     final p = t.split('、').map((x) => (x, tr(x))).toList();
     if (p.every((e) => e.$1 != e.$2 || _dict.containsKey(e.$1))) {
-      v = p.map((e) => e.$2).join(i == 1 ? ', ' : '、');
+      v = p.map((e) => e.$2).join(sep);
     }
   }
   if (v == null) {
@@ -45,6 +72,18 @@ String tr(String s) {
   return s.replaceFirst(t, v);
 }
 
+/// 這個語言要不要在字跟字中間放空白（中日文不用）
+bool get spaced => !const {'zh', 'cn', 'ja'}.contains(lang);
+
 /// 清單的分隔符號與冒號
-String get sep => lang == 'en' ? ', ' : '、';
-String get colon => lang == 'en' ? ': ' : '：';
+String get sep => switch (lang) { 'zh' || 'cn' || 'ja' => '、', 'ar' => '، ', _ => ', ' };
+String get colon => spaced ? ': ' : '：';
+String get semi => spaced ? '; ' : '；';
+
+/// 月日（聊天清單用）
+String monthDay(int m, int d) => switch (lang) {
+      'zh' || 'cn' || 'ja' => '$m月$d日',
+      'ko' => '$m월 $d일',
+      'en' => '$m/$d',
+      _ => '$d/$m',
+    };

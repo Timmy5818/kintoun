@@ -1,40 +1,113 @@
 //! 選單用的文字。設定視窗的翻譯在 app/assets/i18n.json。
 
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Lang {
     Zh,
     Ja,
     En,
+    Ko,
+    Cn,
+    Es,
+    Ar,
+    Th,
+}
+
+/// 譯文的順序，跟 app/assets/i18n.json 每一列一樣
+const ORDER: [Lang; 7] = [Lang::Ja, Lang::En, Lang::Ko, Lang::Cn, Lang::Es, Lang::Ar, Lang::Th];
+
+/// 選單文字：放在 i18n.json 的 menu 區，跟畫面共用一份檔案
+fn menu() -> &'static HashMap<String, Vec<String>> {
+    static M: OnceLock<HashMap<String, Vec<String>>> = OnceLock::new();
+    M.get_or_init(|| {
+        let j: serde_json::Value = serde_json::from_str(include_str!("../app/assets/i18n.json")).unwrap_or_default();
+        j["menu"]
+            .as_object()
+            .map(|m| {
+                m.iter()
+                    .map(|(k, v)| {
+                        let row = v.as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
+                        (k.clone(), row)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
 }
 
 impl Lang {
+    /// 設定裡的代碼（"sys" 或空字串＝跟著系統）
     pub fn pick(setting: &str) -> Lang {
-        match setting {
+        Self::from_code(setting).unwrap_or_else(|| {
+            crate::platform::languages()
+                .iter()
+                .find_map(|l| Self::from_system(l))
+                .unwrap_or(Lang::En)
+        })
+    }
+
+    fn from_code(c: &str) -> Option<Lang> {
+        Some(match c {
             "zh" => Lang::Zh,
             "ja" => Lang::Ja,
             "en" => Lang::En,
-            _ => crate::platform::languages()
-                .iter()
-                .find_map(|l| match l.get(..2)? {
-                    "zh" => Some(Lang::Zh),
-                    "ja" => Some(Lang::Ja),
-                    "en" => Some(Lang::En),
-                    _ => None,
-                })
-                .unwrap_or(Lang::En),
+            "ko" => Lang::Ko,
+            "cn" => Lang::Cn,
+            "es" => Lang::Es,
+            "ar" => Lang::Ar,
+            "th" => Lang::Th,
+            _ => return None,
+        })
+    }
+
+    /// 系統語言（zh-Hant-TW、zh-Hans-CN、zh_CN、ja-JP、ko-KR…）
+    fn from_system(l: &str) -> Option<Lang> {
+        let l = l.replace('_', "-").to_ascii_lowercase();
+        let main = l.split('-').next().unwrap_or("");
+        if main == "zh" {
+            let hans = l.contains("hans") || ["-cn", "-sg", "-my"].iter().any(|r| l.ends_with(r));
+            return Some(if hans && !l.contains("hant") { Lang::Cn } else { Lang::Zh });
+        }
+        Self::from_code(main).filter(|x| *x != Lang::Cn)
+    }
+
+    /// 給畫面程式的代碼
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Zh => "zh",
+            Lang::Ja => "ja",
+            Lang::En => "en",
+            Lang::Ko => "ko",
+            Lang::Cn => "cn",
+            Lang::Es => "es",
+            Lang::Ar => "ar",
+            Lang::Th => "th",
+        }
+    }
+
+    /// macOS 的 -AppleLanguages 用的代碼
+    pub fn apple(self) -> &'static str {
+        match self {
+            Lang::Zh => "zh-Hant",
+            Lang::Cn => "zh-Hans",
+            l => l.code(),
         }
     }
 
     pub fn t(self, zh: &'static str) -> &'static str {
-        let Some((_, ja, en)) = TABLE.iter().find(|r| r.0 == zh) else {
-            debug_assert!(self == Lang::Zh, "沒有翻譯：{zh}");
+        if self == Lang::Zh {
+            return zh;
+        }
+        let Some(row) = menu().get(zh) else {
+            debug_assert!(false, "沒有翻譯：{zh}");
             return zh;
         };
-        match self {
-            Lang::Zh => zh,
-            Lang::Ja => ja,
-            Lang::En => en,
-        }
+        let i = ORDER.iter().position(|x| *x == self).unwrap_or(1);
+        let v = row.get(i).filter(|v| !v.is_empty()).or_else(|| row.get(1)).map(String::as_str).unwrap_or(zh);
+        // 字典只讀一次、一直留著，所以可以借出 'static
+        v
     }
 
     /// 內建狀態的名稱
@@ -50,83 +123,30 @@ impl Lang {
     }
 }
 
-const TABLE: &[(&str, &str, &str)] = &[
-    ("工作中", "作業中", "Working"),
-    ("開心", "うれしい", "Happy"),
-    ("睡著", "睡眠中", "Asleep"),
-    ("等待", "待機中", "Waiting"),
-    ("閒置", "ひま", "Idle"),
-    ("顯示層級", "表示レベル", "Window level"),
-    (
-        "最上層（蓋住所有視窗）",
-        "最前面（すべてのウィンドウの上）",
-        "Always on top",
-    ),
-    (
-        "一般視窗（會被蓋住）",
-        "通常（ほかのウィンドウに隠れる）",
-        "Normal window",
-    ),
-    (
-        "最底層（貼在桌面上）",
-        "最背面（デスクトップに貼り付く）",
-        "On the desktop",
-    ),
-    ("大小", "サイズ", "Size"),
-    ("小", "小", "Small"),
-    ("中", "中", "Medium"),
-    ("大", "大", "Large"),
-    ("特大", "特大", "Extra large"),
-    ("自動置右", "自動で右に寄せる", "Keep to the right"),
-    ("回到右下角", "右下に戻す", "Move to bottom right"),
-    (
-        "跟著 Claude Code 自動切換狀態",
-        "AI に合わせて自動で切り替える",
-        "Follow AI activity",
-    ),
-    (
-        "連動 Claude Code（安裝通知）",
-        "Claude Code と連携（通知を設定）",
-        "Connect Claude Code",
-    ),
-    ("手動指定狀態", "状態を手動で指定", "Set state manually"),
-    ("自動", "自動", "Automatic"),
-    ("點一下會說話", "クリックでしゃべる", "Talk when clicked"),
-    ("開機自動啟動", "ログイン時に起動", "Start at login"),
-    ("設定…", "設定…", "Settings…"),
-    ("開啟聊天…", "チャットを開く…", "Open Chat…"),
-    (
-        "顯示桌面寵物",
-        "デスクトップペットを表示",
-        "Show desktop pet",
-    ),
-    (
-        "點人物打開聊天",
-        "クリックでチャットを開く",
-        "Click pet to open chat",
-    ),
-    (
-        "快捷鍵 ⌥Space 打開聊天",
-        "⌥Space でチャットを開く",
-        "⌥Space opens chat",
-    ),
-    ("版本", "バージョン", "Version"),
-    ("有新版本", "新しいバージョン", "Update available"),
-    ("結束", "終了", "Quit"),
-    ("（手動）", "（手動）", " (manual)"),
-    ("筋斗雲", "筋斗雲", "Kintoun"),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn nothing_is_missing() {
-        for (zh, ja, en) in TABLE {
-            assert!(!ja.is_empty() && !en.is_empty(), "{zh}");
+        for (zh, row) in menu() {
+            assert_eq!(row.len(), 7, "{zh}");
+            assert!(row.iter().all(|v| !v.is_empty()), "{zh}");
         }
         assert_eq!(Lang::En.state("working"), Some("Working"));
         assert_eq!(Lang::pick("ja"), Lang::Ja);
+    }
+
+    #[test]
+    fn system_languages() {
+        assert_eq!(Lang::from_system("zh-Hant-TW"), Some(Lang::Zh));
+        assert_eq!(Lang::from_system("zh-Hans-CN"), Some(Lang::Cn));
+        assert_eq!(Lang::from_system("zh-CN"), Some(Lang::Cn));
+        assert_eq!(Lang::from_system("zh-HK"), Some(Lang::Zh));
+        assert_eq!(Lang::from_system("ko-KR"), Some(Lang::Ko));
+        assert_eq!(Lang::from_system("ar-SA"), Some(Lang::Ar));
+        assert_eq!(Lang::from_system("th-TH"), Some(Lang::Th));
+        assert_eq!(Lang::from_system("es-419"), Some(Lang::Es));
+        assert_eq!(Lang::from_system("fr-FR"), None);
     }
 }

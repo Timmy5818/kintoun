@@ -188,6 +188,22 @@ pub struct Config {
     pub chat_font_weight: u32,
     pub chat_line_height: u32,
     pub chat_letter_spacing: i32,
+    /// 點桌面寵物的快速提問要送去哪："new"＝開新對話、"session"＝接著指定的對話
+    pub quick_target: String,
+    /// 指定的對話（來源/編號）
+    pub quick_session: String,
+    /// 開新對話時用哪個 AI 來源、哪個專案資料夾（空的＝上次用的）
+    pub quick_source: String,
+    pub quick_cwd: String,
+    /// 配色方案（空的＝系統預設）、粗體粗細（500～900）、連字、備用字體
+    pub chat_scheme: String,
+    pub chat_bold_weight: u32,
+    pub chat_ligatures: bool,
+    pub chat_fallback_font: String,
+    /// 程式碼字的大小（70～150%）、內容最寬多寬（560～1400）、段落間距（50～250%）
+    pub chat_code_scale: u32,
+    pub chat_width: u32,
+    pub chat_para: u32,
     /// 聊天視窗的背景圖（設定資料夾裡 chat-bg/ 的副本，空的＝沒有）
     pub chat_bg: String,
     /// 背景不透明度（0～100）
@@ -219,11 +235,7 @@ impl Config {
         if !cfg!(target_os = "macos") {
             return Vec::new();
         }
-        let l = match crate::i18n::Lang::pick(&self.lang) {
-            crate::i18n::Lang::Zh => "zh-Hant",
-            crate::i18n::Lang::Ja => "ja",
-            crate::i18n::Lang::En => "en",
-        };
+        let l = crate::i18n::Lang::pick(&self.lang).apple();
         vec!["-AppleLanguages".into(), format!("({l})")]
     }
 
@@ -339,6 +351,17 @@ impl Default for Config {
             chat_font_weight: 400,
             chat_line_height: 100,
             chat_letter_spacing: 0,
+            quick_target: "new".into(),
+            quick_session: String::new(),
+            quick_source: String::new(),
+            quick_cwd: String::new(),
+            chat_scheme: String::new(),
+            chat_bold_weight: 600,
+            chat_ligatures: true,
+            chat_fallback_font: String::new(),
+            chat_code_scale: 100,
+            chat_width: 760,
+            chat_para: 100,
             chat_bg: String::new(),
             chat_bg_opacity: 35,
             chat_bg_fit: "cover".into(),
@@ -546,7 +569,7 @@ impl Config {
         self.opacity = self.opacity.clamp(20, 100);
         self.scale = self.scale.clamp(75, 200);
         self.chat_font = self.chat_font.clamp(12, 20);
-        for f in [&mut self.chat_font_family, &mut self.chat_code_font] {
+        for f in [&mut self.chat_font_family, &mut self.chat_code_font, &mut self.chat_fallback_font, &mut self.chat_scheme] {
             if f.len() > 100 || f.chars().any(char::is_control) {
                 f.clear();
             }
@@ -554,6 +577,18 @@ impl Config {
         self.chat_font_weight = (self.chat_font_weight.clamp(300, 700) / 100) * 100;
         self.chat_line_height = self.chat_line_height.clamp(80, 200);
         self.chat_letter_spacing = self.chat_letter_spacing.clamp(-10, 30);
+        self.chat_bold_weight = (self.chat_bold_weight.clamp(500, 900) / 100) * 100;
+        self.chat_code_scale = self.chat_code_scale.clamp(70, 150);
+        self.chat_width = self.chat_width.clamp(560, 1400);
+        self.chat_para = self.chat_para.clamp(50, 250);
+        if self.quick_target != "session" {
+            self.quick_target = "new".into();
+        }
+        for f in [&mut self.quick_session, &mut self.quick_source, &mut self.quick_cwd] {
+            if f.len() > 2000 || f.chars().any(char::is_control) {
+                f.clear();
+            }
+        }
         // 背景圖只能是設定資料夾 chat-bg/ 裡的檔案
         let bg_dir = dir().join("chat-bg");
         if !self.chat_bg.is_empty() && !Path::new(&self.chat_bg).starts_with(&bg_dir) {
@@ -585,7 +620,7 @@ impl Config {
         if self.hotkey_keys.trim().is_empty() || self.hotkey_keys.len() > 40 {
             self.hotkey_keys = "Alt+Space".into();
         }
-        if !["sys", "zh", "ja", "en"].contains(&self.lang.as_str()) {
+        if !["sys", "zh", "ja", "en", "ko", "cn", "es", "ar", "th"].contains(&self.lang.as_str()) {
             self.lang = "sys".into();
         }
         if self
