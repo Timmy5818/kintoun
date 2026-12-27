@@ -1,4 +1,4 @@
-part of 'chat.dart';
+part of '../chat.dart';
 
 // 快速提問：點桌面寵物跳出來的半透明小視窗（像 macOS 的 Siri）。
 // 一開始只有輸入框和一張提示卡；送出後變成回答面板：左上關閉、右上放大（打開完整的聊天視窗到同一段對話）。
@@ -792,7 +792,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
             },
           ),
         ),
-        if (chat.files.isNotEmpty)
+        if (chat.files.isNotEmpty && !big) // 大輸入框左邊已經有縮圖了
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Text('📎 ${chat.files.length}', style: _s(12, c: Colors.white.withValues(alpha: .7), h: 1.2)),

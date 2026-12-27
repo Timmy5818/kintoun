@@ -29,11 +29,17 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 | `src/link.rs` | 悟空 ↔ 設定視窗的訊息（一行一個 JSON） |
 | `src/settings_window.rs` | 設定視窗的管家：打開畫面、處理畫面送來的指令、提供圖片 |
 | `app/lib/` | 設定視窗的畫面（Dart）。`ui.dart` 共用元件、`pages.dart` 五個分頁、`children.dart` 台詞／顯示時機／匯入／備份 |
-| `app/macos/Runner/MainFlutterWindow.swift`、`app/windows/runner/flutter_window.cpp` | 視窗本身：大小、標題、紅黃綠按鈕位置、叫到最前面（Dart 的 `goku/win`） |
+| `app/macos/Runner/*.swift`、`app/windows/runner/flutter_window.cpp` | 視窗本身：大小、標題、紅黃綠按鈕位置、叫到最前面（Dart 的 `goku/win`）。macOS 一個元件一個檔：`MainFlutterWindow.swift`（設定視窗）、`ChatWindow.swift`（聊天視窗與快速提問的 `ChatWindowParts`）、`ChatSidebar.swift`（系統側欄、翻譯 `L()`）、`NativeSwitch.swift`、`GlassButton.swift`、`ImpellerSwitch.swift`、`Dictation.swift`、`AppMenu.swift`、`NativePopup.swift`、`QuickScrim.swift`、`ToolbarJelly.swift`。**新增 Swift 檔要加進 `Runner.xcodeproj/project.pbxproj`**（PBXBuildFile、PBXFileReference、Runner 群組、Sources 四處） |
 | `src/wallpaper.rs`、`update.rs`、`i18n.rs`、`menu.rs` | 桌布縮圖、檢查更新、選單翻譯、選單 |
 | `src/platform/{mac,win}.rs` | 視窗、滑鼠、螢幕、執行中的程式。兩邊的函式必須一樣 |
 
 新功能的規劃在 `docs/PLAN.md`，動工前先看，做完要更新狀態。
+
+## 程式的擺放原則
+
+- 一個檔案只做一件事；Dart 的畫面大的就照功能用 `part` 拆（不改可見範圍、不動邏輯），Swift 一個類別一個檔，Rust 一個主題一個模組。
+- 命名照官方慣例：Dart 類別 `UpperCamel`、其他 `lowerCamel`、只在檔內用的加 `_`；Swift 型別 `UpperCamel`、成員 `lowerCamel`；Rust 型別 `UpperCamel`、函式和模組 `snake_case`。
+- 測試用的鉤子都要靠環境變數才會動，集中放（Dart 的 `chat/dev.dart`、`shot.dart`）。
 
 ## 不能改壞的規則
 
@@ -69,7 +75,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 
 **設定視窗（Flutter）**
 - 畫圖引擎看設定 `glass`（預設 `"full"`）：完整 Liquid Glass 用 **Impeller**（會折射），`"lite"` 用 **Skia**（霧面玻璃，省記憶體；聊天視窗剛打開約 52 MB，Impeller 約 121 MB）。
-  - 主程式開畫面時帶 `KINTOUN_GLASS`（`Config::glass_env`）。macOS 的 release 版不吃 `FLUTTER_ENGINE_SWITCHES`，所以 `MainFlutterWindow.swift` 的 `ImpellerSwitch` 在引擎建立前把 `FLTEnableImpeller` 的讀取換成看 `KINTOUN_GLASS`；`Info.plist` 本身維持 false（沒帶環境變數時用 Skia）。Windows 的 runner 看 `GOKU_RENDER=impeller`。
+  - 主程式開畫面時帶 `KINTOUN_GLASS`（`Config::glass_env`）。macOS 的 release 版不吃 `FLUTTER_ENGINE_SWITCHES`，所以 `ImpellerSwitch.swift` 的 `ImpellerSwitch` 在引擎建立前把 `FLTEnableImpeller` 的讀取換成看 `KINTOUN_GLASS`；`Info.plist` 本身維持 false（沒帶環境變數時用 Skia）。Windows 的 runner 看 `GOKU_RENDER=impeller`。
   - 玻璃元件都在 `app/lib/glass.dart`，**2026-12-26 起改用 liquid_glass_widgets**（使用者決定；取代 liquid_glass_easy）。其他畫面只呼叫 `Glass`／`GlassTap`／`GlassIcon`／`GlassSwitch`／`GlassSlider`，換套件只要改這個檔案。
   - 霧面模式（`KINTOUN_GLASS=lite`）和大卡片（`lite: true`）用 `GlassQuality.minimal`（只模糊不折射）。圓角 999 的膠囊要自己夾到一半高度，套件不會夾。`main()` 在 `ensureInitialized()` 之後 `await initGlass()` 先準備特效。
   - Mac 完整模式聊天視窗多約 70 MB；Windows 上套件只用簡化版的玻璃。
@@ -101,7 +107,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 
 | 檔案 | 負責什麼 |
 |---|---|
-| `src/chat/mod.rs` | 管家：來源（Source/Backend）、目前對話、權限詢問、和畫面的指令 |
+| `src/chat/mod.rs` | 管家：來源（Source/Backend）、目前對話、權限詢問、處理畫面的指令。指令的定義在 `cmd.rs`、剪貼簿在 `clipboard.rs`、只開一個視窗／請視窗換對話在 `launch.rs` |
 | `src/chat/claude.rs` | 啟動 `claude -p --input-format/--output-format stream-json`，把輸出翻成統一事件 `Ev`（**有測試**） |
 | `src/chat/history.rs` | 讀 `~/.claude/projects/*/*.jsonl`（官方說格式會變，看不懂的行一律略過） |
 | `src/chat/approve.rs` | 權限詢問：`--permission-prompt-tool mcp__kintoun__approve`，MCP 伺服器就是 `kintoun --perm-mcp <port> <token>`，用本機 TCP＋通行碼問管家 |
@@ -111,7 +117,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 | `src/chat/store.rs` | ACP 與 API 的對話我們自己存：`<設定資料夾>/chats/<來源>/<編號>.json` |
 | `src/chat/git.rs` | Git 面板（只接受 status 列出的相對路徑、合法分支名） |
 | `src/chat/prefs.rs` | `chat.json`：來源名稱／圖示／折疊、釘選、改名、模型等、使用者加的來源 |
-| `app/lib/chat.dart` | 畫面。macOS 側欄（NSOutlineView）、工具列（NSToolbar）、選單、檔案選擇、朗讀在 `MainFlutterWindow.swift` 的 `ChatWindowParts`／`ChatSidebar`；Windows 全部用 Flutter 畫（`_Side`、`_Bar`），呼叫一律經過 `_call()` |
+| `app/lib/chat.dart` ＋ `app/lib/chat/*.dart` | 畫面（同一個 library，用 `part` 依功能拆檔）：`model.dart`（資料）、`native.dart`（`_call()`、選單列、啟動時接事件）、`actions.dart`（送出、事件、狀態列）、`app.dart`（外殼、顏色 `_C`、文字樣式）、`pane.dart`（對話區、輸入框）、`render.dart`（Markdown／訊息排版 `_Render`）、`sidebar.dart`／`top_bar.dart`（Windows 自己畫的側欄、工具列）、`git_panel.dart`、`widgets.dart`、`backdrop.dart`（背景圖、角落寵物）、`quick.dart`（快速提問）、`dev.dart`（測試鉤子）。macOS 側欄、工具列、選單、檔案選擇、朗讀在 Swift 的 `ChatWindowParts`／`ChatSidebar` |
 
 **聊天的規則**
 - **Claude Code 只能啟動使用者自己的 `claude` 指令，不用 Agent SDK、不碰登入資料**（Anthropic 條款：用 Agent SDK 做產品要改用 API 金鑰）。
@@ -130,7 +136,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 
 ### 選單列、翻譯、匯入匯出（2026-12-26）
 
-- **macOS 上方選單列**：Dart 組好整份（已翻譯）交給 Swift 的 `AppMenu`（`MainFlutterWindow.swift`）。聊天視窗在 `chat.dart` 的 `chatMenu()`，設定視窗在 `shell.dart` 的 `settingsMenu()`；共用的在 `menu.dart`。系統動作用 `role`（拷貝、最小化…），其他 id 送回 Dart；Swift 能直接做的（刪除確認、搜尋框、改標題、新增來源）在 `menuAction` 攔下。
+- **macOS 上方選單列**：Dart 組好整份（已翻譯）交給 Swift 的 `AppMenu`（`AppMenu.swift`）。聊天視窗在 `chat/native.dart` 的 `chatMenu()`，設定視窗在 `shell.dart` 的 `settingsMenu()`；共用的在 `menu.dart`。系統動作用 `role`（拷貝、最小化…），其他 id 送回 Dart；Swift 能直接做的（刪除確認、搜尋框、改標題、新增來源）在 `menuAction` 攔下。
 - 管家打開畫面時給 `-AppleLanguages`（`Lang::apple()`：zh-Hant、zh-Hans、ja、ko、en、es、ar、th）（`Config::ui_args`），Info.plist 有 `CFBundleLocalizations`，系統自己加的項目（聽寫、全螢幕、側邊欄）才會跟著語言。`NSWindow.allowsAutomaticWindowTabbing = false`。
 - **翻譯（八種語言，2026-12-27）**：Dart 用 `tr()`，Swift 用 `L()`，Rust 選單用 `Lang::t()`，三邊讀同一份 `app/assets/i18n.json`。每列是 `中文: [ja, en, ko, cn(簡中), es, ar, th]`（順序在 `i18n.dart` 的 `langs`、Swift 的 `uiLangs`、Rust 的 `ORDER`）。`dict` 給畫面、`menu` 給 Rust 選單（同一句在選單和畫面意思不同時放 menu，例如「結束」= Quit）、`rules` 是 `[正規式, 7 個樣板]`。某語言沒翻的先用英文。字典一行一條（別用 indent 重排整份）。
   - 跟隨系統：`Lang::from_system` 認 zh-Hant/zh-HK/zh-TW→繁中、zh-Hans/zh-CN/zh-SG→簡中、其他看前兩碼；認不得的用英文。
@@ -144,7 +150,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 
 ### 快速提問（點桌面寵物，像 Siri；2026-12-27）
 
-- `kintoun --chat quick`：另一個聊天管家（單一視窗用 `quick.port`），畫面 `KINTOUN_UI=quick` → `quick.dart`（`part of 'chat.dart'`，共用排版 mixin `_Render`）。一開始是輸入框＋提示卡，送出後變成回答面板；左上關閉（`exit(0)`）、右上放大（`Cmd::Expand`：連 `chat.port` 送 `kintoun-open <來源/編號>`，沒開就用 `KINTOUN_CHAT_OPEN` 開一個；AI 還在回答就先 `hide`，回答完才結束）。
+- `kintoun --chat quick`：另一個聊天管家（單一視窗用 `quick.port`），畫面 `KINTOUN_UI=quick` → `chat/quick.dart`（`part of '../chat.dart'`，共用排版 mixin `_Render`）。一開始是輸入框＋提示卡，送出後變成回答面板；左上關閉（`exit(0)`）、右上放大（`Cmd::Expand`：連 `chat.port` 送 `kintoun-open <來源/編號>`，沒開就用 `KINTOUN_CHAT_OPEN` 開一個；AI 還在回答就先 `hide`，回答完才結束）。
 - 點人物：有裝聊天就**一律**開快速提問（舊的說話泡泡和「點人物打開聊天」開關已拿掉）。寵物用 `KINTOUN_QUICK_AT="中線,頭頂,腳底"`（左上原點；mac 是點、Windows 是像素）或 `center` 告訴視窗放哪：預設放頭頂上方，上面放不下回答面板（600）才放腳底。
 - 送去哪：設定 `quick_target`（new／session）、`quick_session`、`quick_source`、`quick_cwd`；另有 `quick_place`（pet／center）、`quick_autoclose`、`quick_anim`（經 `ui_config()` 傳給畫面）。設定頁是聊天區的「快速提問」分頁（`ChatQuickPage`，沒裝桌面寵物反白），清單由管家的 `quick_list` 給。
 - 動畫照 Siri：彈出（縮放 0.86→1＋淡入，`Cubic(.2,1.28,.38,1)` 尾巴稍微超過）→ 送出後縮成「思考中」小膠囊（轉圈的 8 個點）→ 有回答就從膠囊長成直立面板（440×600），內容等玻璃長到一半才淡入。玻璃顏色是 Flutter 畫的上深下淺漸層＋下緣較亮的邊。
@@ -192,7 +198,7 @@ GOKU_SHOT=<資料夾> GOKU_SHOT_SEQ=misc,ai,who,who:working,look,about,child:lin
 
 **維護原則（使用者決定）：macOS 能用系統原生元件就用原生；Windows 用自己畫的（照 1.1.0 的開關／拉條／版面樣式）。** 改外觀時兩邊分開處理，不要為了統一把 macOS 改回自己畫。
 
-**macOS 的開關是系統真正的 NSSwitch**（`MainFlutterWindow.swift` 的 `NativeSwitchView`，Dart 端 `ui.dart` 的 `_MacSw` 用 `AppKitView` 放進來）。自己畫怎麼調都不像（按住變玻璃、拖曳、果凍感），所以不要改回自己畫。Windows 的開關還是 Flutter 畫的。
+**macOS 的開關是系統真正的 NSSwitch**（`NativeSwitch.swift` 的 `NativeSwitchView`，Dart 端 `ui.dart` 的 `_MacSw` 用 `AppKitView` 放進來）。自己畫怎麼調都不像（按住變玻璃、拖曳、果凍感），所以不要改回自己畫。Windows 的開關還是 Flutter 畫的。
 
 **單獨開設定視窗**（不用悟空，直接讀寫設定檔）：`kintoun --settings-alone [lines:狀態|when:狀態|import:pack|transfer:export]`
 

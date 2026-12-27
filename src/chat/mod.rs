@@ -5,6 +5,9 @@
 //! 自訂 AI 網址。側欄每個來源一段；對話的編號在畫面上是「來源/編號」。
 
 mod acp;
+mod clipboard;
+mod cmd;
+mod launch;
 mod api;
 pub mod auth;
 pub mod backup;
@@ -17,7 +20,9 @@ pub mod remote;
 mod store;
 
 use crate::link;
-use serde::Deserialize;
+use clipboard::clip_files;
+use cmd::Cmd;
+use launch::{open_chat_window, open_in_chat, single};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
@@ -27,125 +32,6 @@ use std::{
     sync::mpsc,
     thread,
 };
-
-/// 畫面送來的
-#[derive(Deserialize, Debug)]
-#[serde(tag = "cmd", rename_all = "camelCase")]
-enum Cmd {
-    /// 角落的桌面寵物：要這個狀態（idle／working／waiting／happy）的動畫檔
-    PetClip {
-        state: String,
-    },
-    /// 選單「結束筋斗雲」：連桌面寵物一起結束
-    QuitAll,
-    /// 快速提問的「放大」：在完整的聊天視窗打開這段對話
-    Expand,
-    /// 快速提問點到外面：關掉；AI 還在回答就先藏起來，回答完再安靜結束（不打開聊天視窗）
-    Dismiss,
-    /// 貼上（⌘V／Ctrl+V）：剪貼簿裡有檔案或圖片就當附件，回 clipFiles（空的＝照一般文字貼上）
-    Clip,
-    /// 選單「放大／縮小文字」
-    Font {
-        size: u32,
-    },
-    Ready,
-    /// 打開設定視窗的「聊天」那一區
-    Settings,
-    /// 在這段對話裡搜尋（空字串＝取消）
-    Find {
-        q: String,
-    },
-    /// 在新視窗打開這個對話
-    Window {
-        id: String,
-    },
-    /// `id` 是「來源/編號」
-    Open {
-        id: String,
-    },
-    /// 在某個來源開新對話（沒給就用目前的來源）
-    New {
-        #[serde(default)]
-        source: Option<String>,
-        /// 選擇器指定的專案位置（沒給就沿用目前的）
-        #[serde(default)]
-        cwd: Option<String>,
-    },
-    Send {
-        text: String,
-        #[serde(default)]
-        files: Vec<String>,
-    },
-    Stop,
-    /// 模型、思考強度、權限模式；改了下一句話生效
-    Opts {
-        model: Option<String>,
-        effort: Option<String>,
-        mode: Option<String>,
-    },
-    /// 回答權限詢問：allow／always（這次對話都允許）／deny
-    Answer {
-        id: u64,
-        choice: String,
-    },
-    /// 來源換圖示（None = 改回預設）
-    Icon {
-        source: String,
-        path: Option<String>,
-    },
-    Rename {
-        source: String,
-        name: String,
-    },
-    Collapse {
-        source: String,
-        collapsed: bool,
-    },
-    /// 往上捲時要更早的訊息：目前最舊一則的位置
-    Older {
-        before: usize,
-    },
-    Pin {
-        id: String,
-        on: bool,
-    },
-    Retitle {
-        id: String,
-        title: String,
-    },
-    Delete {
-        id: String,
-    },
-    /// 重新讀遠端的對話清單
-    Refresh,
-    AddSource {
-        kind: String,
-        name: String,
-        #[serde(default)]
-        host: String,
-        #[serde(default)]
-        jump: String,
-        #[serde(default)]
-        url: String,
-        #[serde(default)]
-        model: String,
-        #[serde(default)]
-        key: String,
-        #[serde(default)]
-        command: String,
-    },
-    RemoveSource {
-        source: String,
-    },
-    /// Git 面板的動作（在目前對話的資料夾執行）
-    Git {
-        action: String,
-        #[serde(default)]
-        path: String,
-        #[serde(default)]
-        arg: String,
-    },
-}
 
 /// 打開對話時先給最後幾則，往上捲再慢慢給，長對話也不會一次吃掉大量記憶體
 const PAGE: usize = 30;
@@ -1447,54 +1333,6 @@ impl Chat {
     }
 }
 
-/// 只開一個聊天視窗：已經有的話叫它到最前面，然後這次就結束
-fn single(tx: &mpsc::Sender<Event>, mini: bool, port_file: &str) -> bool {
-    use std::io::{BufRead, BufReader};
-    use std::net::{Ipv4Addr, TcpListener, TcpStream};
-    let file = crate::config::dir().join(port_file);
-    if let Some(port) = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|p| p.trim().parse::<u16>().ok())
-        && let Ok(mut s) = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), std::time::Duration::from_secs(1))
-    {
-        // 舊的埠可能被別的程式拿去用了、不會回答：最多等 2 秒就自己開
-        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
-        let _ = writeln!(s, "kintoun-focus{}", if mini { " mini" } else { "" });
-        let mut r = String::new();
-        if BufReader::new(s).read_line(&mut r).is_ok() && r.trim() == "ok" {
-            return false;
-        }
-    }
-    let Ok(l) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else {
-        return true;
-    };
-    if let Ok(a) = l.local_addr() {
-        let _ = std::fs::create_dir_all(crate::config::dir());
-        let _ = std::fs::write(&file, a.port().to_string());
-    }
-    let tx = tx.clone();
-    thread::spawn(move || {
-        for s in l.incoming().flatten() {
-            let mut line = String::new();
-            let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
-            let Ok(c) = s.try_clone() else { continue };
-            let l = if BufReader::new(c).read_line(&mut line).is_ok() {
-                line.trim()
-            } else {
-                ""
-            };
-            if l == "kintoun-focus" || l == "kintoun-focus mini" {
-                let _ = writeln!(&s, "ok");
-                let _ = tx.send(Event::Focus(l.ends_with("mini")));
-            } else if let Some(k) = l.strip_prefix("kintoun-open ") {
-                let _ = writeln!(&s, "ok");
-                let _ = tx.send(Event::OpenKey(k.to_string()));
-            }
-        }
-    });
-    true
-}
-
 /// `mode`：空＝一般、"mini"＝點人物開的小視窗、"quick"＝快速提問、"window"＝另開的視窗（不搶單一視窗）
 pub fn run(mode: &str) {
     let mini = mode == "mini";
@@ -1584,86 +1422,4 @@ pub fn run(mode: &str) {
         }
     }
     chat.stop();
-}
-
-/// 請聊天視窗打開這段對話：開著就叫它換過去，沒開就打開一個
-fn open_in_chat(key: &str) {
-    use std::io::{BufRead, BufReader};
-    use std::net::{Ipv4Addr, TcpStream};
-    let file = crate::config::dir().join("chat.port");
-    if let Some(port) = std::fs::read_to_string(&file).ok().and_then(|p| p.trim().parse::<u16>().ok())
-        && let Ok(mut s) = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), std::time::Duration::from_secs(1))
-    {
-        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
-        let _ = writeln!(s, "kintoun-open {key}");
-        let mut r = String::new();
-        if BufReader::new(s).read_line(&mut r).is_ok() && r.trim() == "ok" {
-            return;
-        }
-    }
-    open_chat_window(Some(key));
-}
-
-fn open_chat_window(key: Option<&str>) {
-    let Ok(me) = std::env::current_exe() else { return };
-    let mut c = Command::new(me);
-    c.arg("--chat").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if let Some(k) = key {
-        c.env("KINTOUN_CHAT_OPEN", k);
-    }
-    if let Ok(mut child) = c.spawn() {
-        thread::spawn(move || {
-            let _ = child.wait();
-        });
-    }
-}
-
-/// 剪貼簿裡的檔案（Finder／檔案總管複製的）或圖片（截圖、網頁上複製的圖）。
-/// 圖片存成暫存的 PNG 再當附件
-fn clip_files() -> Vec<String> {
-    let Ok(mut cb) = arboard::Clipboard::new() else {
-        return vec![];
-    };
-    if let Ok(list) = cb.get().file_list()
-        && !list.is_empty()
-    {
-        return list.into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
-    }
-    // 有文字就照文字貼（Excel、Numbers 複製儲存格時，剪貼簿裡同時有文字和一張圖）
-    if cb.get_text().is_ok_and(|t| !t.trim().is_empty()) {
-        return vec![];
-    }
-    let Ok(img) = cb.get_image() else {
-        return vec![];
-    };
-    let dir = std::env::temp_dir().join("kintoun-paste");
-    let _ = std::fs::create_dir_all(&dir);
-    // 貼過的圖留一天就清掉，不要越積越多
-    if let Ok(list) = std::fs::read_dir(&dir) {
-        let day = std::time::Duration::from_secs(24 * 3600);
-        for e in list.flatten() {
-            if e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().unwrap_or_default() > day) {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
-    }
-    let path = dir.join(format!("{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
-    let Ok(f) = std::fs::File::create(&path) else {
-        return vec![];
-    };
-    let mut enc = png::Encoder::new(std::io::BufWriter::new(f), img.width as u32, img.height as u32);
-    enc.set_color(png::ColorType::Rgba);
-    enc.set_depth(png::BitDepth::Eight);
-    let ok = enc.write_header().and_then(|mut w| w.write_image_data(&img.bytes)).is_ok();
-    if ok { vec![path.to_string_lossy().into_owned()] } else { vec![] }
-}
-
-#[cfg(test)]
-mod clip_test {
-    /// 手動測：先把圖片放進剪貼簿，再跑 `cargo test clip_reads -- --ignored --nocapture`
-    #[test]
-    #[ignore]
-    fn clip_reads() {
-        println!("clip = {:?}", super::clip_files());
-    }
 }

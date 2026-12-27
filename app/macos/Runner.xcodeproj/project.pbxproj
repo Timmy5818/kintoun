@@ -28,6 +28,16 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		AC13A170319A65CC8D47CA71 /* NativeSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB13A170319A65CC8D47CA71 /* NativeSwitch.swift */; };
+		AC930CEAA672288D23FFCC3C /* ChatWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB930CEAA672288D23FFCC3C /* ChatWindow.swift */; };
+		AC53A14F4D41A0C007276D83 /* ChatSidebar.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB53A14F4D41A0C007276D83 /* ChatSidebar.swift */; };
+		ACC0E5176FCD48353BB9F235 /* GlassButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0E5176FCD48353BB9F235 /* GlassButton.swift */; };
+		AC33CAA5D3D83AC8817C7034 /* ImpellerSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB33CAA5D3D83AC8817C7034 /* ImpellerSwitch.swift */; };
+		AC969DAFC66D652768BC2E48 /* Dictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB969DAFC66D652768BC2E48 /* Dictation.swift */; };
+		ACC83AC787235A63C94F8557 /* AppMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC83AC787235A63C94F8557 /* AppMenu.swift */; };
+		ACD59E558D2E26851CE32380 /* QuickScrim.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD59E558D2E26851CE32380 /* QuickScrim.swift */; };
+		ACAAE5AB68BC8C7C70440D17 /* NativePopup.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABAAE5AB68BC8C7C70440D17 /* NativePopup.swift */; };
+		ACE4BBD0A35C9DC1BEA49976 /* ToolbarJelly.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE4BBD0A35C9DC1BEA49976 /* ToolbarJelly.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -80,6 +90,16 @@
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		AB13A170319A65CC8D47CA71 /* NativeSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSwitch.swift; sourceTree = "<group>"; };
+		AB930CEAA672288D23FFCC3C /* ChatWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatWindow.swift; sourceTree = "<group>"; };
+		AB53A14F4D41A0C007276D83 /* ChatSidebar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSidebar.swift; sourceTree = "<group>"; };
+		ABC0E5176FCD48353BB9F235 /* GlassButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassButton.swift; sourceTree = "<group>"; };
+		AB33CAA5D3D83AC8817C7034 /* ImpellerSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImpellerSwitch.swift; sourceTree = "<group>"; };
+		AB969DAFC66D652768BC2E48 /* Dictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dictation.swift; sourceTree = "<group>"; };
+		ABC83AC787235A63C94F8557 /* AppMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppMenu.swift; sourceTree = "<group>"; };
+		ABD59E558D2E26851CE32380 /* QuickScrim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickScrim.swift; sourceTree = "<group>"; };
+		ABAAE5AB68BC8C7C70440D17 /* NativePopup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePopup.swift; sourceTree = "<group>"; };
+		ABE4BBD0A35C9DC1BEA49976 /* ToolbarJelly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarJelly.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -168,6 +188,16 @@
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				ABE4BBD0A35C9DC1BEA49976 /* ToolbarJelly.swift */,
+				ABAAE5AB68BC8C7C70440D17 /* NativePopup.swift */,
+				ABD59E558D2E26851CE32380 /* QuickScrim.swift */,
+				ABC83AC787235A63C94F8557 /* AppMenu.swift */,
+				AB969DAFC66D652768BC2E48 /* Dictation.swift */,
+				AB33CAA5D3D83AC8817C7034 /* ImpellerSwitch.swift */,
+				ABC0E5176FCD48353BB9F235 /* GlassButton.swift */,
+				AB53A14F4D41A0C007276D83 /* ChatSidebar.swift */,
+				AB930CEAA672288D23FFCC3C /* ChatWindow.swift */,
+				AB13A170319A65CC8D47CA71 /* NativeSwitch.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -355,6 +385,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
+				ACE4BBD0A35C9DC1BEA49976 /* ToolbarJelly.swift in Sources */,
+				ACAAE5AB68BC8C7C70440D17 /* NativePopup.swift in Sources */,
+				ACD59E558D2E26851CE32380 /* QuickScrim.swift in Sources */,
+				ACC83AC787235A63C94F8557 /* AppMenu.swift in Sources */,
+				AC969DAFC66D652768BC2E48 /* Dictation.swift in Sources */,
+				AC33CAA5D3D83AC8817C7034 /* ImpellerSwitch.swift in Sources */,
+				ACC0E5176FCD48353BB9F235 /* GlassButton.swift in Sources */,
+				AC53A14F4D41A0C007276D83 /* ChatSidebar.swift in Sources */,
+				AC930CEAA672288D23FFCC3C /* ChatWindow.swift in Sources */,
+				AC13A170319A65CC8D47CA71 /* NativeSwitch.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 			);
