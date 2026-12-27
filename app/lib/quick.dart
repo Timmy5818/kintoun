@@ -65,6 +65,15 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
   void initState() {
     super.initState();
     trace('quick initState');
+    // 開發用：KINTOUN_QUICK_ASK=問題 時，打開 4 秒後自己送出（Windows 上測試工具打字會被輸入法轉掉）
+    final ask = Platform.environment['KINTOUN_QUICK_ASK'];
+    if (ask != null) {
+      Future.delayed(const Duration(seconds: 4), () {
+        input.text = ask;
+        _send();
+        trace('asked');
+      });
+    }
     chat.heard.addListener(_heard);
     chat.addListener(_changed);
     Bridge.on('hide', (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('hide') : _call('hide'));
