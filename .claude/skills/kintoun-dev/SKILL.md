@@ -211,7 +211,7 @@ cargo run --release -- --snapshot out.webp happy 17 280 '{悟空|ごくう}！' 
 測連動時用假的家目錄，不要動到真的設定：`HOME=<暫存資料夾> kintoun`（Windows 不吃 `HOME`，請靠單元測試）。`--remove-hooks` 會移除全部通知。
 模擬 AI：`echo '{"session_id":"x"}' | kintoun --state think --from claude`（`think`、`tool`、`ask`、`done`、`end`）。
 
-**實機測試 Windows**：從 SSH 開的程式看不到桌面，要用工作排程（`schtasks /IT`）在登入中的桌面執行測試腳本，才能截圖和模擬滑鼠。測完刪掉排程與暫存檔。安裝檔是 NSIS，靜音安裝用 `/S`（不是 `/VERYSILENT`，用錯會停在選元件那頁等人按）。排程跑 PowerShell 時預設終端機是 Windows Terminal，`-WindowStyle Hidden` 藏不住，會在使用者桌面跳出視窗，要用 `conhost.exe --headless powershell …` 包起來。
+**實機測試 Windows**：從 SSH 開的程式看不到桌面，要用工作排程（`schtasks /IT`）在登入中的桌面執行測試腳本，才能截圖和模擬滑鼠。測完刪掉排程與暫存檔。從排程點擊時 Windows 常不讓被點的視窗變成作用中（`GetForegroundWindow` 不是它），**模擬的鍵盤（Ctrl+V、打字）送不進去**，要測輸入改用 `KINTOUN_QUICK_ASK` 或點畫面上的按鈕；**不要用 Win+D**（會把使用者的視窗翻來翻去，還可能讓按鍵打進別的程式）。使用者的終端機視窗可能設成永遠在最上層，測試視窗先 `MoveWindow` 移到它蓋不到的地方再點。PowerShell 的變數名稱不分大小寫（`$W` 會蓋掉 `$w`）；`[pscustomobject]` 沒有 `.Count`，要包 `@()`。安裝檔是 NSIS，靜音安裝用 `/S`（不是 `/VERYSILENT`，用錯會停在選元件那頁等人按）。排程跑 PowerShell 時預設終端機是 Windows Terminal，`-WindowStyle Hidden` 藏不住，會在使用者桌面跳出視窗，要用 `conhost.exe --headless powershell …` 包起來。
 - 好用的做法：用 `schtasks /IT` 在桌面上跑一個常駐的 PowerShell 小助手，它一直看某個資料夾有沒有 `cmd.ps1`，有就執行並把結果寫回 `out.txt`；Mac 這邊用 ssh/scp 丟指令、拿截圖。就能像 Mac 一樣一步一步點、打字、截圖（`CopyFromScreen`）。
 - PowerShell 函式不要取名 `Move`（是 `Move-Item` 的別名，別名優先，會去搬檔案）。
 - 模擬按鍵要用 `keybd_event` 並帶**掃描碼**（`MapVirtualKey`）：`SendKeys` 的 Ctrl+V、Ctrl+A 送不到 Flutter；方向鍵等要加「延伸鍵」旗標（1），否則會被當成數字鍵盤。
