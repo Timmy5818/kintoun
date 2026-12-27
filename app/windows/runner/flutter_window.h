@@ -35,7 +35,7 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   double min_w_ = 720, min_h_ = 480;
   // 快速提問（KINTOUN_UI=quick）：沒邊框的壓克力半透明視窗，放在人物旁邊
-  bool quick_ = false, quick_above_ = true, quick_center_ = false;
+  bool quick_ = false, quick_above_ = true, quick_center_ = false, quick_screen_ = false;
   void SetupQuick();
   void Fit(double w, double h, bool center);
   void Front();

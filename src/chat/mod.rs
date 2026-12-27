@@ -42,6 +42,8 @@ enum Cmd {
     Expand,
     /// 快速提問點到外面：關掉；AI 還在回答就先藏起來，回答完再安靜結束（不打開聊天視窗）
     Dismiss,
+    /// 貼上（⌘V／Ctrl+V）：剪貼簿裡有檔案或圖片就當附件，回 clipFiles（空的＝照一般文字貼上）
+    Clip,
     /// 選單「放大／縮小文字」
     Font {
         size: u32,
@@ -1169,6 +1171,10 @@ impl Chat {
                     let _ = self.tx.send(Event::Ui(None));
                 }
             }
+            Cmd::Clip => {
+                let files = clip_files();
+                self.ui.call("clipFiles", &json!(files));
+            }
             Cmd::Older { before } => {
                 let end = before.min(self.cur.msgs.len());
                 let start = end.saturating_sub(PAGE);
@@ -1602,5 +1608,42 @@ fn open_chat_window(key: Option<&str>) {
         thread::spawn(move || {
             let _ = child.wait();
         });
+    }
+}
+
+/// 剪貼簿裡的檔案（Finder／檔案總管複製的）或圖片（截圖、網頁上複製的圖）。
+/// 圖片存成暫存的 PNG 再當附件
+fn clip_files() -> Vec<String> {
+    let Ok(mut cb) = arboard::Clipboard::new() else {
+        return vec![];
+    };
+    if let Ok(list) = cb.get().file_list()
+        && !list.is_empty()
+    {
+        return list.into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    }
+    let Ok(img) = cb.get_image() else {
+        return vec![];
+    };
+    let dir = std::env::temp_dir().join("kintoun-paste");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join(format!("{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
+    let Ok(f) = std::fs::File::create(&path) else {
+        return vec![];
+    };
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(f), img.width as u32, img.height as u32);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    let ok = enc.write_header().and_then(|mut w| w.write_image_data(&img.bytes)).is_ok();
+    if ok { vec![path.to_string_lossy().into_owned()] } else { vec![] }
+}
+
+#[cfg(test)]
+mod clip_test {
+    /// 手動測：先把圖片放進剪貼簿，再跑 `cargo test clip_reads -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn clip_reads() {
+        println!("clip = {:?}", super::clip_files());
     }
 }

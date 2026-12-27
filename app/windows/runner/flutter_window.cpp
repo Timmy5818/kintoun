@@ -74,6 +74,8 @@ bool FlutterWindow::OnCreate() {
       min_w_ = num("minW");
       min_h_ = num("minH");
       if (m == "setup") title();
+      // 有回答了：搬到螢幕中間偏上（跟 Siri 一樣），之後都留在那
+      if (num("screen") > 0) quick_screen_ = true;
       Fit(num("w"), num("h"), m == "setup");
       if (m == "setup") {
         Show();
@@ -145,7 +147,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
     case WM_ACTIVATE:
       // 快速提問：點到別的地方（視窗不再是作用中）就告訴 Dart，讓它決定要不要關
-      if (quick_ && LOWORD(wparam) == WA_INACTIVE && channel_) channel_->InvokeMethod("blur", nullptr);
+      // 自己的視窗搶走焦點（例如提示框、選檔視窗）不算點到外面
+      if (quick_ && LOWORD(wparam) == WA_INACTIVE && channel_) {
+        DWORD pid = 0;
+        if (lparam) GetWindowThreadProcessId(reinterpret_cast<HWND>(lparam), &pid);
+        if (pid != GetCurrentProcessId()) channel_->InvokeMethod("blur", nullptr);
+      }
       break;
   }
 
@@ -214,6 +221,10 @@ void FlutterWindow::Fit(double w, double h, bool center) {
       }
       x = std::clamp(x, wk.left + 8, std::max(wk.left + 8, wk.right - ww - 8));
       y = std::clamp(y, wk.top + 8, std::max(wk.top + 8, wk.bottom - wh - 8));
+    } else if (quick_screen_) {
+      x = (work.left + work.right - ww) / 2;
+      y = work.top + std::max<LONG>(static_cast<LONG>(8 * k), (work.bottom - work.top) / 10);
+      y = std::clamp(y, work.top + 8, std::max(work.top + 8, work.bottom - wh - 8));
     } else {
       x = now.left + ((now.right - now.left) - ww) / 2;
       y = quick_center_ ? now.top + ((now.bottom - now.top) - wh) / 2 : (quick_above_ ? now.bottom - wh : now.top);

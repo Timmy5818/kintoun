@@ -126,6 +126,25 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   }
   bool _leaving = false;
   bool _picking = false;
+  Timer? _pickTimer;
+  bool? _scrimOn;
+  bool _moved = false;
+  Completer<List<String>>? _clipWait;
+
+  /// 輸入框＋下面的卡片（目前對話、四個動作）總共多高
+  static const _idleH = 68.0 + 56 + 4 * 46 + 22;
+
+  /// 這段時間內視窗失去焦點不算點到外面（選檔視窗、麥克風權限詢問）
+  void _hold([Duration d = const Duration(seconds: 20)]) {
+    _picking = true;
+    _pickTimer?.cancel();
+    _pickTimer = Timer(d, () => _picking = false);
+  }
+
+  void _release() {
+    _pickTimer?.cancel();
+    _pickTimer = Timer(const Duration(milliseconds: 400), () => _picking = false);
+  }
   final _born = DateTime.now();
 
   bool get open => start >= 0;
@@ -151,6 +170,14 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     chat.heard.addListener(_heard);
     chat.addListener(_changed);
     quickBlur = _blur;
+    quickOutside = () {
+      if (chat.quickAutoClose && !_leaving) _dismiss();
+    };
+    Bridge.on('clipFiles', (a) {
+      final c = _clipWait;
+      _clipWait = null;
+      if (c != null && !c.isCompleted) c.complete(a is List ? a.map((x) => '$x').toList() : const <String>[]);
+    });
     if (Platform.isWindows) {
       const MethodChannel('goku/win').setMethodCallHandler((c) async {
         if (c.method == 'blur') _blur();
@@ -190,6 +217,8 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     chat.heard.removeListener(_heard);
     chat.removeListener(_changed);
     if (quickBlur == _blur) quickBlur = null;
+    quickOutside = null;
+    _pickTimer?.cancel();
     _timer?.cancel();
     _spinTimer?.cancel();
     _ctl.dispose();
@@ -204,7 +233,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     final win = Platform.isWindows;
     const m = 50.0; // 留給影子：影子最遠擴到玻璃外 44，畫布邊緣不能切到它，不然會出現一條硬邊
     // 每個狀態的大小
-    final (bw, bh) = switch (q) { _Q.idle => (620.0, 236.0), _Q.think => (210.0, 46.0), _Q.answer => (440.0, 600.0) };
+    final (bw, bh) = switch (q) { _Q.idle => (620.0, _idleH), _Q.think => (210.0, 46.0), _Q.answer => (440.0, 600.0) };
     // Windows：畫布就是這個狀態的大小
     final W = win ? bw : cw, H = win ? bh : ch;
     final x0 = (W - bw) / 2;
@@ -212,11 +241,11 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     double top(double h) => win ? 0 : switch (anchor) { 'top' => m, 'center' => (H - h) / 2, _ => H - m - h };
     switch (q) {
       case _Q.idle:
-        final y = top(236);
-        return [_G(x0, y, 620, 56, 28), _G(x0, y + 68, 620, 168, 30)];
+        final y = top(_idleH);
+        return [_G(x0, y, 620, 56, 28), _G(x0, y + 68, 620, _idleH - 68, 30)];
       case _Q.think:
         // 小膠囊放在輸入框原本的位置
-        final y = win ? 0.0 : top(236) + 5;
+        final y = win ? 0.0 : top(_idleH) + 5;
         return [_G((W - 210) / 2, y, 210, 46, 23)];
       case _Q.answer:
         return [_G((W - 440) / 2, top(600), 440, 600, 34)];
@@ -245,7 +274,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _to = _geo(q);
     _scaleMode = scale;
     // Windows：視窗直接換成這個狀態的大小
-    if (Platform.isWindows) _winFit(_to.first.w, q == _Q.idle ? 236 : _to.first.h);
+    if (Platform.isWindows) _winFit(_to.first.w, q == _Q.idle ? _idleH : _to.first.h, screen: q == _Q.answer);
     _run(_anim ? (d ?? const Duration(milliseconds: 460)) : Duration.zero);
     setState(() {});
   }
@@ -258,13 +287,13 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _call('shape', {'rects': rects, 'final': _ctl.isCompleted});
   }
 
-  void _winFit(double w, double h) {
+  void _winFit(double w, double h, {bool screen = false}) {
     if (!_shown) {
       _shown = true;
       _winSetup(w, h);
       return;
     }
-    const MethodChannel('goku/win').invokeMethod('fit', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0});
+    const MethodChannel('goku/win').invokeMethod('fit', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'screen': screen ? 1.0 : 0.0});
   }
 
   /// Windows：叫 runner 顯示視窗。程式剛開時 goku/win 可能還沒準備好，失敗就等一下再試
@@ -296,8 +325,22 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     if (!mounted || !_ready || _leaving) return;
     // 轉圈的點點：AI 在想的時候才轉
     _spinning(chat.busy);
+    // 點到外面就關：鋪一層接點擊的透明視窗，免得點到桌面（macOS 會把視窗都推開）
+    if (Platform.isMacOS && _scrimOn != chat.quickAutoClose) {
+      _scrimOn = chat.quickAutoClose;
+      _call('scrim', _scrimOn);
+    }
+    // 語音輸入結束了：恢復「點到外面就關」
+    if (_wasListening && !chat.listening) _release();
+    _wasListening = chat.listening;
     final want = !open ? _Q.idle : (_hasAnswer || (!chat.busy && state != _Q.idle) ? _Q.answer : (state == _Q.answer ? _Q.answer : _Q.think));
     if (want != state) {
+      // 第一次有回答：搬到螢幕中間偏上（跟 Siri 一樣）
+      if (want == _Q.answer && !_moved) {
+        _moved = true;
+        anchor = 'center';
+        if (Platform.isMacOS) _call('quickScreen');
+      }
       _go(want, d: want == _Q.answer ? const Duration(milliseconds: 520) : const Duration(milliseconds: 380));
       if (want == _Q.answer) WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
     } else {
@@ -310,6 +353,8 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       });
     }
   }
+
+  bool _wasListening = false;
 
   void _heard() {
     final t = chat.heard.value;
@@ -334,6 +379,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   Future<void> _out(VoidCallback then) async {
     if (_leaving) return;
     _leaving = true;
+    if (Platform.isMacOS && _scrimOn == true) _call('scrim', false);
     final cur = _cur;
     state = state;
     _from = cur;
@@ -382,9 +428,18 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Shortcuts(
-        shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.escape): const DismissIntent(),
+          for (final (i, k) in [LogicalKeyboardKey.digit1, LogicalKeyboardKey.digit2, LogicalKeyboardKey.digit3, LogicalKeyboardKey.digit4].indexed)
+            SingleActivator(k, meta: Platform.isMacOS, control: !Platform.isMacOS): _QuickAct(i),
+          SingleActivator(LogicalKeyboardKey.keyV, meta: Platform.isMacOS, control: !Platform.isMacOS): const _QuickPaste(),
+        },
         child: Actions(
-          actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _close())},
+          actions: {
+            DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _close()),
+            _QuickAct: CallbackAction<_QuickAct>(onInvoke: (a) => _action(a.i)),
+            _QuickPaste: CallbackAction<_QuickPaste>(onInvoke: (_) => _paste()),
+          },
           child: AnimatedBuilder(
             animation: Listenable.merge([_ctl, _spin]),
             builder: (context, _) {
@@ -455,28 +510,131 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       };
 
   // ── 還沒問：輸入框＋提示卡 ──
-  Widget _inputPill() => Padding(padding: const EdgeInsetsDirectional.only(start: 24, end: 10), child: Center(child: _field(big: true)));
+  Widget _inputPill() => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 10),
+        child: Row(children: [
+          ..._thumbs(),
+          const SizedBox(width: 8),
+          Expanded(child: _field(big: true)),
+        ]),
+      );
 
+  /// 已經放進來的附件：圖片顯示縮圖、其他顯示檔案圖示；點一下拿掉
+  List<Widget> _thumbs() => [
+        for (final f in chat.files.take(4))
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6),
+            child: Tooltip(
+              message: '${f.split(RegExp(r'[/\\]')).last}\n${tr('點一下拿掉')}',
+              child: GestureDetector(
+                onTap: () {
+                  chat.files.remove(f);
+                  chat.notify();
+                },
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    color: Colors.white.withValues(alpha: .12),
+                    child: RegExp(r'\.(png|jpe?g|gif|webp|heic|bmp|tiff?)$', caseSensitive: false).hasMatch(f)
+                        ? Image.file(File(f), fit: BoxFit.cover, cacheWidth: 68, errorBuilder: (_, _, _) => const Icon(Icons.image_outlined, size: 18))
+                        : Icon(Icons.insert_drive_file_outlined, size: 18, color: Colors.white.withValues(alpha: .85)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (chat.files.length > 4) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: Text('+${chat.files.length - 4}', style: _s(13, c: Colors.white.withValues(alpha: .7), h: 1.2))),
+      ];
+
+  /// 卡片：上面一行寫接下來跟哪段對話聊，下面是四個動作（像 Siri 的 Applications／Files…）
   Widget _card() {
     final (title, sub) = _target;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => focus.requestFocus(),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _targetIcon(44),
-            const SizedBox(height: 12),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(20, w: FontWeight.w600, h: 1.3)),
-            const SizedBox(height: 6),
-            Text(sub, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: _s(14, c: Colors.white.withValues(alpha: .78), h: 1.45)),
-            const SizedBox(height: 4),
-            Text(tr('按 Enter 送出，Esc 關閉'), style: _s(12, c: Colors.white.withValues(alpha: .5), h: 1.3)),
+    final key = Platform.isMacOS ? '⌘' : 'Ctrl+';
+    final acts = [
+      (Icons.photo_outlined, '圖片'),
+      (Icons.folder_outlined, '檔案'),
+      (Icons.content_paste_rounded, '貼上剪貼簿的圖片或檔案'),
+      (Icons.open_in_full_rounded, '在聊天視窗打開'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: 34,
+          child: Row(children: [
+            const SizedBox(width: 12),
+            _targetIcon(20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: title, style: _s(13, w: FontWeight.w600, c: Colors.white.withValues(alpha: .9), h: 1.2)),
+                  TextSpan(text: '  ·  $sub', style: _s(13, c: Colors.white.withValues(alpha: .6), h: 1.2)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(tr('Enter 送出'), style: _s(12, c: Colors.white.withValues(alpha: .4), h: 1.2)),
+            const SizedBox(width: 12),
           ]),
         ),
-      ),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: Container(height: 1, color: Colors.white.withValues(alpha: .1))),
+        for (final (i, (ic, label)) in acts.indexed) _actRow(ic, tr(label), '$key${i + 1}', () => _action(i)),
+      ]),
     );
+  }
+
+  Widget _actRow(IconData ic, String label, String key, VoidCallback onTap) => _HoverRow(
+        onTap: onTap,
+        child: Row(children: [
+          const SizedBox(width: 14),
+          Icon(ic, size: 22, color: Colors.white.withValues(alpha: .92)),
+          const SizedBox(width: 18),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(16, h: 1.2))),
+          Text(key, style: _s(14, c: Colors.white.withValues(alpha: .38), h: 1.2)),
+          const SizedBox(width: 14),
+        ]),
+      );
+
+  void _action(int i) {
+    if (_leaving) return;
+    switch (i) {
+      case 0:
+        _attach(images: true);
+      case 1:
+        _attach();
+      case 2:
+        _paste(onlyFiles: true);
+      case 3:
+        _expand();
+    }
+  }
+
+  /// 貼上：剪貼簿有圖片或檔案就當附件；沒有就照一般文字貼上（onlyFiles 時什麼都不做）
+  Future<void> _paste({bool onlyFiles = false}) async {
+    final c = Completer<List<String>>();
+    _clipWait = c;
+    Bridge.send({'cmd': 'clip'});
+    final files = await c.future.timeout(const Duration(seconds: 3), onTimeout: () => const <String>[]);
+    if (files.isNotEmpty) {
+      chat.files.addAll(files.where((f) => !chat.files.contains(f)));
+      chat.notify();
+      focus.requestFocus();
+      return;
+    }
+    if (onlyFiles) {
+      chat.toast.value = tr('剪貼簿裡沒有圖片或檔案');
+      return;
+    }
+    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (t == null || t.isEmpty) return;
+    final sel = input.selection;
+    final v = input.text;
+    final a = sel.isValid ? sel.start : v.length, b = sel.isValid ? sel.end : v.length;
+    input.value = TextEditingValue(text: v.replaceRange(a, b, t), selection: TextSelection.collapsed(offset: a + t.length));
   }
 
   // ── 送出後、還沒有回答：小膠囊＋轉圈的點點 ──
@@ -600,20 +758,23 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
         else
           _roundBtn(chat.listening ? Icons.stop_circle_outlined : Icons.mic_none_rounded, chat.listening ? '停止語音輸入' : '語音輸入', () {
             _spokenBase = input.text;
+            // 開始語音輸入時系統可能跳出權限詢問或「沒有麥克風」的提示，搶走焦點也不要關掉
+            if (!chat.listening) _hold();
             _call('dictate', chat.speechLang);
           }, small: !big, active: chat.listening, plain: big),
       ]);
 
-  Future<void> _attach() async {
-    _picking = true; // 選檔視窗會搶走焦點，這時候不要自動關掉
+  Future<void> _attach({bool images = false}) async {
+    _hold(const Duration(minutes: 10)); // 選檔視窗會搶走焦點，這時候不要自動關掉
     try {
-      final r = await _call('pickFiles', 'files');
+      final r = await _call('pickFiles', images ? 'images' : 'files');
       if (r is List && r.isNotEmpty) {
         chat.files.addAll(r.cast<String>().where((f) => !chat.files.contains(f)));
         chat.notify();
       }
     } finally {
-      Future.delayed(const Duration(milliseconds: 400), () => _picking = false);
+      _release();
+      focus.requestFocus();
     }
   }
 
@@ -668,6 +829,46 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
 
 /// 快速提問的視窗失去焦點（點到別的地方）時叫這個
 VoidCallback? quickBlur;
+
+/// 點到快速提問外面（macOS 鋪在下面的透明視窗）時叫這個
+VoidCallback? quickOutside;
+
+class _QuickAct extends Intent {
+  final int i;
+  const _QuickAct(this.i);
+}
+
+class _QuickPaste extends Intent {
+  const _QuickPaste();
+}
+
+/// 卡片上的一列：滑鼠移過去淡淡亮起來
+class _HoverRow extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  const _HoverRow({required this.child, required this.onTap});
+  @override
+  State<_HoverRow> createState() => _HoverRowState();
+}
+
+class _HoverRowState extends State<_HoverRow> {
+  bool hover = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => hover = true),
+        onExit: (_) => setState(() => hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Container(
+            height: 46,
+            decoration: BoxDecoration(color: hover ? Colors.white.withValues(alpha: .09) : null, borderRadius: BorderRadius.circular(12)),
+            child: widget.child,
+          ),
+        ),
+      );
+}
 
 extension on _G {
   _G withA(double a) => _G(x, y, w, h, r, a);

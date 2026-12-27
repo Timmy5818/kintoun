@@ -33,7 +33,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use text::Picture;
-use tray_icon::{TrayIcon, TrayIconBuilder, menu::MenuEvent};
+use tray_icon::{MouseButton as TrayButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent, menu::MenuEvent};
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
@@ -51,6 +51,8 @@ const UPDATE_EVERY: Duration = Duration::from_secs(24 * 3600);
 
 enum Event {
     Menu(MenuEvent),
+    /// 按了選單列（Windows 是通知區域）的圖示
+    Tray(TrayIconEvent),
     /// 背景畫好的台詞
     Picture(u32, Picture),
     /// None = 設定視窗關了
@@ -91,14 +93,14 @@ fn compose(
     (sleeping, opacity): (bool, f32),
     pet: &Pet,
     s: &Screen,
-    bubble: Option<(&Picture, f32)>,
+    bubble: Option<(&Picture, f32, f32)>,
     t: f32,
 ) -> Rect {
     let k = (s.ui * s.px) as f32;
     let n = clip.size as f32;
     // 泡泡貼近頭頂；留一半的空隙，跳起來才不會撞到
     let drop = clip.body_top as f32 * n * 0.5;
-    let room = bubble.map_or(BUBBLE_H, |(p, _)| {
+    let room = bubble.map_or(BUBBLE_H, |(p, _, _)| {
         ((Canvas::bubble_height(p, k) - drop) / k) as f64
     });
     let win = pet.window(s, room);
@@ -123,7 +125,7 @@ fn compose(
             t,
         );
     }
-    if let Some((p, alpha)) = bubble {
+    if let Some((p, alpha, age)) = bubble {
         let seen = (
             ((s.work.x - win.x).max(0.0) * s.px) as f32,
             ((s.work.right() - win.x).min(win.w) * s.px) as f32,
@@ -135,6 +137,7 @@ fn compose(
             y as f32 + drop - 4.0 * k,
             k,
             alpha,
+            age,
         );
     }
     win
@@ -261,12 +264,18 @@ impl App {
         MenuEvent::set_event_handler(Some(move |e| {
             let _ = proxy.send_event(Event::Menu(e)); // 失敗代表程式正在結束
         }));
+        let proxy = self.proxy.clone();
+        TrayIconEvent::set_event_handler(Some(move |e| {
+            let _ = proxy.send_event(Event::Tray(e));
+        }));
         let menu = AppMenu::new(&self.config, self.lang, None, self.comps);
-        let (rgba, w, h) = clip::decode_still(include_bytes!("../assets/tray.webp"));
+        let (rgba, w, h) = clip::decode_still(include_bytes!("../assets/tray.png"));
         let tray = TrayIconBuilder::new()
             .with_icon(tray_icon::Icon::from_rgba(rgba, w, h).expect("內建圖示錯誤"))
             .with_tooltip(self.lang.t("筋斗雲"))
             .with_menu(Box::new(menu.menu.clone()))
+            // 有裝聊天：左鍵叫出快速提問（沒裝桌面寵物也能用），右鍵才是選單
+            .with_menu_on_left_click(!self.comps.1)
             .build()
             .expect("無法建立選單列圖示");
 
@@ -389,6 +398,25 @@ impl App {
         }
     }
 
+    /// 從選單列圖示叫出快速提問：放在滑鼠（圖示）旁邊，不跟著人物
+    fn open_quick_here(&self) {
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        if let Ok(mut c) = std::process::Command::new(exe)
+            .args(["--chat", "quick"])
+            .env("KINTOUN_QUICK_AT", "mouse")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+        {
+            thread::spawn(move || {
+                let _ = c.wait();
+            });
+        }
+    }
+
     fn ui(&mut self) -> &mut Ui {
         self.ui.as_mut().expect("start() 之後才會呼叫")
     }
@@ -478,7 +506,11 @@ impl App {
         if pool.is_empty() {
             return;
         }
-        let line = pool[random(pool.len())].clone();
+        let mut line = pool[random(pool.len())].clone();
+        // 泡泡是深色玻璃：字色太暗（預設的黑字）就改成白字，不然看不到
+        if text::dark(&line.color) {
+            line.color = "#ffffff".into();
+        }
         self.said += 1;
         let (id, kana, proxy) = (self.said, self.config.kana, self.proxy.clone());
         let s = self.ui().screen;
@@ -629,7 +661,7 @@ impl App {
         if alpha <= 0.0 {
             self.bubble = None;
         }
-        let bubble = self.bubble.as_ref().map(|b| (&b.picture, alpha));
+        let bubble = self.bubble.as_ref().map(|b| (&b.picture, alpha, b.since.elapsed().as_secs_f32()));
         let ui = self.ui.as_ref().expect("已啟動");
         // 關掉桌面寵物：畫成全透明（點得穿），也不再跑動畫
         let opacity = if self.pet_on() {
@@ -888,6 +920,12 @@ impl ApplicationHandler<Event> for App {
     fn user_event(&mut self, el: &ActiveEventLoop, e: Event) {
         let Some(ui) = &self.ui else { return };
         match e {
+            Event::Tray(TrayIconEvent::Click {
+                button: TrayButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            }) if self.comps.1 => self.open_quick_here(),
+            Event::Tray(_) => {}
             Event::Menu(e) => match ui.menu.action(&e.id) {
                 Some(Action::Quit) => el.exit(),
                 Some(a) => self.act(a),
@@ -1027,12 +1065,14 @@ fn snapshot(a: &[String]) -> Option<()> {
     let picture = rest.first().map(|t| {
         let line = Line {
             text: t.replace("\\n", "\n"),
+            color: "#ffffff".into(),
             ..Line::default()
         };
         text::draw(&line, true, 2.0, TEXT_W)
     });
     let mut c = Canvas::new();
-    let bubble = picture.as_ref().map(|p| (p, 1.0));
+    let age = std::env::var("KINTOUN_BUBBLE_AGE").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
+    let bubble = picture.as_ref().map(|p| (p, 1.0, age));
     compose(
         &mut c,
         &clip,

@@ -471,6 +471,12 @@ fn color(hex: &str) -> [u8; 3] {
     [v as u8, (v >> 8) as u8, (v >> 16) as u8]
 }
 
+/// 這個字色放在深色泡泡上會不會看不清楚（亮度低於一半）
+pub fn dark(hex: &str) -> bool {
+    let [b, g, r] = color(hex);
+    (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32) < 128.0
+}
+
 /// `k` = 每個設計單位的像素數；`max_w` = 文字最寬多少（設計單位）
 pub fn draw(line: &crate::config::Line, kana: bool, k: f32, max_w: f32) -> Picture {
     let mut fonts = Fonts {

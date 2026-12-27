@@ -1,5 +1,9 @@
 {
  "dict": {
+  "貼上剪貼簿的圖片或檔案": ["クリップボードの画像やファイルを貼り付け", "Paste image or file from clipboard", "클립보드의 이미지나 파일 붙여넣기", "粘贴剪贴板中的图片或文件", "Pegar imagen o archivo del portapapeles", "لصق صورة أو ملف من الحافظة", "วางรูปภาพหรือไฟล์จากคลิปบอร์ด"],
+  "Enter 送出": ["Enter で送信", "Enter to send", "Enter로 전송", "按 Enter 发送", "Enter para enviar", "Enter للإرسال", "กด Enter เพื่อส่ง"],
+  "點一下拿掉": ["クリックで外す", "Click to remove", "클릭하여 제거", "点一下移除", "Haz clic para quitar", "انقر للإزالة", "คลิกเพื่อนำออก"],
+  "剪貼簿裡沒有圖片或檔案": ["クリップボードに画像やファイルがありません", "No image or file in the clipboard", "클립보드에 이미지나 파일이 없습니다", "剪贴板中没有图片或文件", "No hay imagen ni archivo en el portapapeles", "لا توجد صورة أو ملف في الحافظة", "ไม่มีรูปภาพหรือไฟล์ในคลิปบอร์ด"],
   "設定分頁": ["設定タブ", "Settings tabs", "설정 탭", "设置标签页", "Pestañas de ajustes", "علامات تبويب الإعدادات", "แถบการตั้งค่า"],
   "一般": ["一般", "General", "일반", "常规", "General", "عام", "ทั่วไป"],
   "AI 連動": ["AI 連携", "AI connections", "AI 연동", "AI 联动", "Conexiones con IA", "اتصالات الذكاء الاصطناعي", "การเชื่อมต่อ AI"],

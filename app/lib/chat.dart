@@ -498,6 +498,8 @@ void startChat() {
     switch (c.method) {
       case 'blur':
         quickBlur?.call();
+      case 'outside':
+        quickOutside?.call();
       case 'spoken':
         chat.speaking = null;
         chat.notify();

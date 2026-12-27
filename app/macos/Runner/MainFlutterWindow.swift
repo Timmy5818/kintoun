@@ -314,7 +314,12 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       } else if call.method == "close" {
         NSApp.terminate(nil)
       } else if call.method == "hide" {
+        self?.scrim(false)
         self?.window?.orderOut(nil)
+      } else if call.method == "scrim" {
+        self?.scrim(call.arguments as? Bool ?? false)
+      } else if call.method == "quickScreen" {
+        self?.quickToScreen()
       } else if call.method == "drag" {
         if let e = NSApp.currentEvent { self?.window?.performDrag(with: e) }
       }
@@ -362,6 +367,48 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   @objc private func noop() {}
 
   // ── 快速提問（點人物跳出來的半透明小視窗，像 Siri）──
+  /// 鋪在快速提問下面、看不見的「接點擊」視窗（每個螢幕一個）：點到外面只關掉快速提問，
+  /// 不會點到桌面（macOS 點桌面會把所有視窗推開、顯示桌面）
+  private var scrims: [NSWindow] = []
+
+  private func scrim(_ on: Bool) {
+    scrims.forEach { $0.orderOut(nil) }
+    scrims = []
+    guard on, let w = window, w.isVisible else { return }
+    for scr in NSScreen.screens {
+      let s = QuickScrim(contentRect: scr.frame, styleMask: .borderless, backing: .buffered, defer: false)
+      s.isOpaque = false
+      s.backgroundColor = NSColor.black.withAlphaComponent(0.004) // 完全透明的地方點不到
+      s.hasShadow = false
+      s.level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue - 1)
+      s.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+      s.isReleasedWhenClosed = false
+      let v = ScrimView(frame: NSRect(origin: .zero, size: scr.frame.size))
+      v.onDown = { [weak self] in self?.ch.invokeMethod("outside", arguments: nil) }
+      s.contentView = v
+      s.orderFront(nil)
+      scrims.append(s)
+    }
+    w.orderFront(nil)
+  }
+
+  /// 有回答了：視窗滑到螢幕中間偏上（跟 Siri 一樣）
+  private func quickToScreen() {
+    guard let w = window, let scr = w.screen ?? NSScreen.main else { return }
+    let vis = scr.visibleFrame, size = w.frame.size
+    // 面板在畫布正中間（上下各留 (畫布高−600)/2）；面板頂端放在螢幕上面 1/10 的地方
+    let pad = (size.height - 600) / 2
+    var o = NSPoint(x: vis.midX - size.width / 2, y: vis.maxY - max(24, vis.height * 0.1) + pad - size.height)
+    o.x = min(max(o.x, vis.minX), vis.maxX - size.width)
+    o.y = min(max(o.y, vis.minY - pad + 8), vis.maxY - size.height + pad - 8)
+    quickAnchor = "center"
+    NSAnimationContext.runAnimationGroup { c in
+      c.duration = 0.45
+      c.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.0, 0.3, 1)
+      w.animator().setFrame(NSRect(origin: o, size: size), display: true)
+    }
+  }
+
   private var blurs: [NSView] = []
   private var quickBox: NSView?
   /// 內容貼著哪一邊：bottom（在人物上面，往上長）、top（在人物下面，往下長）、center（螢幕中間）
@@ -434,7 +481,12 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     w.setFrame(NSRect(origin: o, size: size), display: false)
     // 點到別的地方（視窗不再是作用中）：告訴 Dart，讓它決定要不要關
     resignObs = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: w, queue: .main) { [weak self] _ in
-      self?.ch.invokeMethod("blur", arguments: nil)
+      // 等一下再看焦點去哪：被自己的提示框、選檔視窗拿走不算（例如按麥克風跳出「沒有麥克風」）
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+        guard let self, let w = self.window, !w.isKeyWindow else { return }
+        if NSApp.isActive, let k = NSApp.keyWindow, k !== w { return }
+        self.ch.invokeMethod("blur", arguments: nil)
+      }
     }
     NSApp.activate(ignoringOtherApps: true)
     w.makeKeyAndOrderFront(nil)
@@ -1605,3 +1657,16 @@ final class AppMenu: NSObject, NSMenuItemValidation {
   }
 }
 
+
+/// 快速提問下面的接點擊視窗：不能變成作用中的視窗（不然快速提問會失去焦點）
+final class QuickScrim: NSWindow {
+  override var canBecomeKey: Bool { false }
+  override var canBecomeMain: Bool { false }
+}
+
+final class ScrimView: NSView {
+  var onDown: (() -> Void)?
+  override func mouseDown(with event: NSEvent) { onDown?() }
+  override func rightMouseDown(with event: NSEvent) { onDown?() }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
