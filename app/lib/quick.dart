@@ -79,7 +79,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   bool _shown = false;
 
   // 畫布：macOS 是固定大小的透明視窗（玻璃在裡面變形）；Windows 視窗就是玻璃本身
-  double cw = 680, ch = 680;
+  double cw = 720, ch = 720;
   String anchor = 'bottom';
   bool _ready = false;
 
@@ -167,8 +167,8 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
         trace('quickInfo $r');
         if (r is Map) {
           anchor = '${r['anchor'] ?? 'bottom'}';
-          cw = (r['w'] as num? ?? 680).toDouble();
-          ch = (r['h'] as num? ?? 680).toDouble();
+          cw = (r['w'] as num? ?? 720).toDouble();
+          ch = (r['h'] as num? ?? 720).toDouble();
         }
       } catch (e) {
         trace('quickInfo failed $e');
@@ -202,7 +202,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   /// 這個狀態要的玻璃（畫布座標）
   List<_G> _geo(_Q q) {
     final win = Platform.isWindows;
-    const m = 40.0; // 留給影子（陰影往下 18、模糊 30）
+    const m = 50.0; // 留給影子：影子最遠擴到玻璃外 44，畫布邊緣不能切到它，不然會出現一條硬邊
     // 每個狀態的大小
     final (bw, bh) = switch (q) { _Q.idle => (620.0, 236.0), _Q.think => (210.0, 46.0), _Q.answer => (440.0, 600.0) };
     // Windows：畫布就是這個狀態的大小
@@ -685,12 +685,13 @@ class _GlassPaint extends CustomPainter {
     if (shadow && a > .01) {
       c.save();
       c.clipPath(Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & s).inflate(120)), Path()..addRRect(rr.deflate(.5))));
-      c.drawRRect(rr.shift(const Offset(0, 18)), Paint()
-        ..color = Colors.black.withValues(alpha: .34 * a)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30));
-      c.drawRRect(rr.shift(const Offset(0, 3)), Paint()
-        ..color = Colors.black.withValues(alpha: .22 * a)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      // 模糊大約擴到 3 倍 sigma：12 → 36，再往下移 8，最多 44，畫布留了 50
+      c.drawRRect(rr.shift(const Offset(0, 8)), Paint()
+        ..color = Colors.black.withValues(alpha: .40 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+      c.drawRRect(rr.shift(const Offset(0, 2)), Paint()
+        ..color = Colors.black.withValues(alpha: .18 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
       c.restore();
     }
     final top = win ? .78 : .66, bottom = win ? .40 : .10;

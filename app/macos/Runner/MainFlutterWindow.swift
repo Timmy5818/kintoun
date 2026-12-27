@@ -368,7 +368,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   private var quickAnchor = "bottom"
   private var resignObs: NSObjectProtocol?
   /// 快速提問的畫布大小：固定不變，玻璃在裡面變形（改視窗大小會一頓一頓的）
-  static let quickCanvas = NSSize(width: 680, height: 680)
+  static let quickCanvas = NSSize(width: 720, height: 720)
 
   /// 視窗本身透明、沒有邊框；後面放系統的模糊玻璃（NSVisualEffectView），形狀由 Dart 每一格告訴我們
   private func setupQuick(_ vc: FlutterViewController) {
@@ -417,12 +417,12 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       vis = (NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
       // 預設放在頭頂上方；上面放不下（至少要放得下回答面板）才放到腳底下
       if head + 600 <= vis.maxY || feet - 600 < vis.minY {
-        // 畫布四邊留 40 給陰影：玻璃底邊離頭頂 8
+        // 畫布四邊留 50 給陰影：玻璃底邊離頭頂 8
         quickAnchor = "bottom"
-        o = NSPoint(x: cx - size.width / 2, y: head + 8 - 40)
+        o = NSPoint(x: cx - size.width / 2, y: head + 8 - 50)
       } else {
         quickAnchor = "top"
-        o = NSPoint(x: cx - size.width / 2, y: feet - 8 + 40 - size.height)
+        o = NSPoint(x: cx - size.width / 2, y: feet - 8 + 50 - size.height)
       }
     } else {
       vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
