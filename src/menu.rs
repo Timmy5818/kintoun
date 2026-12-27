@@ -22,7 +22,6 @@ pub enum Action {
     Settings,
     Chat,
     Pet,
-    ClickChat,
     Hotkey,
     Update,
     Quit,
@@ -51,7 +50,6 @@ impl View<'_> {
             Action::Talk => c.talk,
             Action::Autostart => self.autostart,
             Action::Pet => c.pet,
-            Action::ClickChat => c.click_chat,
             Action::Hotkey => c.hotkey,
             Action::Corner | Action::Settings | Action::Chat | Action::Update | Action::Quit => {
                 false
@@ -123,7 +121,6 @@ impl AppMenu {
         let settings = m.item(t("設定…"), Action::Settings);
         let chat = m.item(t("開啟聊天…"), Action::Chat);
         let pet = m.check(t("顯示桌面寵物"), Action::Pet);
-        let click_chat = m.check(t("點人物打開聊天"), Action::ClickChat);
         let hotkey = m.check(t("快捷鍵 ⌥Space 打開聊天"), Action::Hotkey);
         let version = match update {
             Some(v) => m.item(&format!("{} {v}…", t("有新版本")), Action::Update),
@@ -144,7 +141,7 @@ impl AppMenu {
         if has_chat {
             items.extend([&chat as &dyn IsMenuItem, &hotkey]);
             if has_pet {
-                items.extend([&pet as &dyn IsMenuItem, &click_chat]);
+                items.push(&pet);
             }
             items.push(&e);
         }

@@ -663,7 +663,8 @@ impl App {
             self.awake_until = Some(now + Duration::from_secs(5)); // 被點醒一下
             self.check(now);
         }
-        if self.comps.1 && self.config.click_chat {
+        // 有裝聊天：點人物一律打開快速提問，取代舊的說話泡泡
+        if self.comps.1 {
             return self.open_chat_at(true);
         }
         self.say();
@@ -822,7 +823,6 @@ impl App {
             Action::Settings => self.open_settings(),
             Action::Chat => self.open_chat(),
             Action::Pet => c.pet = !c.pet,
-            Action::ClickChat => c.click_chat = !c.click_chat,
             Action::Hotkey => c.hotkey = !c.hotkey,
             Action::Update => {
                 let _ = open::that_detached(format!("{}/releases/latest", update::REPO));

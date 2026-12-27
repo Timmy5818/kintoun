@@ -337,7 +337,7 @@ impl Default for Config {
             profile: "預設".into(),
             profiles: vec![Profile::default()],
             pet: true,
-            click_chat: false,
+            click_chat: true,
             hotkey: true,
             glass: "full".into(),
             chat_at_login: false,

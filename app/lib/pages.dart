@@ -61,9 +61,7 @@ class MiscPage extends StatelessWidget {
       Card2([
         R([gt('開機自動啟動'), Sw(ST['autostart'] == true, (v) => Bridge.send({'cmd': 'autostart', 'on': v}))]),
         R([gt('顯示桌面寵物', '關掉時人物會藏起來、不跑動畫，只留聊天視窗。'), Sw(C['pet'] != false, (v) => _set('pet', v))]),
-        R([gt('點一下會說話'), Sw(C['talk'] == true, (v) => _set('talk', v))]),
-        if (hasChat)
-          R([gt('點人物打開聊天', '在人物旁邊打開一個小聊天視窗。'), Sw(C['click_chat'] == true, (v) => _set('click_chat', v))]),
+        if (!hasChat) R([gt('點一下會說話'), Sw(C['talk'] == true, (v) => _set('talk', v))]),
       ]),
       h2('介面大小'),
       Card2([
