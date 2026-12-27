@@ -271,6 +271,7 @@ void FlutterWindow::Fit(double w, double h, bool center) {
       const RECT& wk = cm.rcWork;
       x = c.x - ww / 2;
       if (quick_center_) {
+        x = (wk.left + wk.right - ww) / 2;  // 螢幕正中間（選單列圖示叫出來的、設定選「螢幕中間」）
         y = (wk.top + wk.bottom - wh) / 2;
       } else if (has_pet) {
         // 預設放在頭頂上方；上面放不下回答面板（600）才放到腳底下
