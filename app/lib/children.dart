@@ -8,6 +8,7 @@ import 'i18n.dart';
 import 'model.dart';
 import 'pages.dart' show Dashed;
 import 'shell.dart';
+import 'speech_bubble.dart';
 import 'glass_menu.dart';
 import 'ui.dart';
 
@@ -518,7 +519,7 @@ class _LinesWinState extends State<LinesWin> {
       fontFamilyFallback: [...fontFor(x['font']), ...fonts],
       fontSize: (x['size'] as num).toDouble(),
       height: 1.45,
-      color: on ? hexColor(x['color']) : const Color(0xff8a8a90),
+      color: on ? bubbleInk(hexColor(x['color'])) : const Color(0xff9a9aa2),
     );
     final off = cur == null;
     return sideLayout(
@@ -597,20 +598,11 @@ class _LinesWinState extends State<LinesWin> {
               constraints: const BoxConstraints(minHeight: 176),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [p.stageA, p.stageB])),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Flexible(
-                  child: CustomPaint(
-                    painter: _Tail(),
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 340),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xfff28c1a), width: 2), borderRadius: BorderRadius.circular(13)),
-                      child: on ? bubbleText(x['text'], base, kana) : t('（空白）', style: base),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Pic(thumb(ch['id'], st), width: 130, height: 130),
+              // 跟桌面上一樣：玻璃泡泡在人物頭頂上，尾巴往下指
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                SpeechBubble(child: on ? bubbleText(x['text'], base, kana) : t('（空白）', style: base)),
+                const SizedBox(height: 2),
+                Pic(thumb(ch['id'], st), width: 120, height: 120),
               ]),
             ),
           ]),
@@ -747,25 +739,6 @@ class _LinesWinState extends State<LinesWin> {
           child: HoverBox(onTap: f ?? () {}, height: 27, pad: const EdgeInsets.symmetric(horizontal: 8), child: Center(widthFactor: 1, child: label)),
         ),
       );
-}
-
-/// 泡泡右邊指向人物的小尾巴
-class _Tail extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final y = s.height / 2;
-    canvas.drawPath(
-      Path()
-        ..moveTo(s.width - 1, y - 7)
-        ..lineTo(s.width + 9, y)
-        ..lineTo(s.width - 1, y + 7)
-        ..close(),
-      Paint()..color = const Color(0xfff28c1a),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Tail o) => false;
 }
 
 /// 自訂顏色：點開挑顏色或輸入色碼
