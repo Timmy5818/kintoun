@@ -49,17 +49,91 @@ class _Quick extends StatefulWidget {
   State<_Quick> createState() => _QuickState();
 }
 
-class _QuickState extends State<_Quick> with _Render<_Quick> {
+/// 一塊玻璃（畫布座標，左上角原點）
+class _G {
+  final double x, y, w, h, r, a;
+  const _G(this.x, this.y, this.w, this.h, this.r, [this.a = 1]);
+  Rect get rect => Rect.fromLTWH(x, y, w, h);
+  _G lerp(_G b, double t) => _G(
+        ui.lerpDouble(x, b.x, t)!,
+        ui.lerpDouble(y, b.y, t)!,
+        ui.lerpDouble(w, b.w, t)!.clamp(1, 4000),
+        ui.lerpDouble(h, b.h, t)!.clamp(1, 4000),
+        ui.lerpDouble(r, b.r, t)!.clamp(0, 400),
+        ui.lerpDouble(a, b.a, t.clamp(0, 1))!.clamp(0, 1),
+      );
+  /// 以自己的中心縮放
+  _G scaled(double k, double alpha) => _G(x + w * (1 - k) / 2, y + h * (1 - k) / 2, w * k, h * k, r * k, alpha);
+  List<double> get list => [x, y, w, h, r, a];
+}
+
+enum _Q { idle, think, answer }
+
+class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStateMixin {
   final input = TextEditingController();
   final focus = FocusNode();
   final scroll = ScrollController();
   /// 這次快速提問從 chat.msgs 的第幾則開始（還沒送出 = -1）
   int start = -1;
   String _spokenBase = '';
-  String _lastShape = '';
   bool _shown = false;
 
+  // 畫布：macOS 是固定大小的透明視窗（玻璃在裡面變形）；Windows 視窗就是玻璃本身
+  double cw = 680, ch = 680;
+  String anchor = 'bottom';
+  bool _ready = false;
+
+  _Q state = _Q.idle;
+  List<_G> _from = const [], _to = const [];
+  bool _scaleMode = true; // 打開／關閉：整塊一起縮放；換狀態：玻璃變形、內容裁切
+  late final AnimationController _ctl = AnimationController(vsync: this, duration: const Duration(milliseconds: 460))
+    ..addListener(_tick);
+  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  // 這個透明小視窗裡 Flutter 的動畫計時拿到的時間不會往前走，所以用自己的碼錶推動畫
+  Timer? _timer, _spinTimer;
+  Completer<void>? _done;
+
+  Future<void> _run(Duration d) {
+    _timer?.cancel();
+    if (_done?.isCompleted == false) _done!.complete();
+    final c = Completer<void>();
+    _done = c;
+    if (d == Duration.zero) {
+      _ctl.value = 1;
+      c.complete();
+      return c.future;
+    }
+    final sw = Stopwatch()..start();
+    _ctl.value = 0;
+    _timer = Timer.periodic(const Duration(milliseconds: 15), (t) {
+      final v = (sw.elapsedMicroseconds / d.inMicroseconds).clamp(0.0, 1.0);
+      _ctl.value = v;
+      if (v >= 1) {
+        t.cancel();
+        if (!c.isCompleted) c.complete();
+      }
+    });
+    return c.future;
+  }
+
+  void _spinning(bool on) {
+    if (on == (_spinTimer != null)) return;
+    _spinTimer?.cancel();
+    _spinTimer = null;
+    if (!on) return;
+    final sw = Stopwatch()..start();
+    _spinTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _spin.value = sw.elapsedMilliseconds / 1100 % 1);
+  }
+  bool _leaving = false;
+  bool _picking = false;
+  final _born = DateTime.now();
+
   bool get open => start >= 0;
+  bool get _anim => chat.quickAnim;
+
+  // Siri 的彈出：快一點、尾巴稍微超過再回來
+  static const _pop = Cubic(.2, 1.28, .38, 1);
+  static const _soft = Cubic(.3, 0, .2, 1);
 
   @override
   void initState() {
@@ -76,7 +150,38 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
     }
     chat.heard.addListener(_heard);
     chat.addListener(_changed);
-    Bridge.on('hide', (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('hide') : _call('hide'));
+    quickBlur = _blur;
+    if (Platform.isWindows) {
+      const MethodChannel('goku/win').setMethodCallHandler((c) async {
+        if (c.method == 'blur') _blur();
+      });
+    }
+    Bridge.on('hide', (_) => _hideWin());
+    _init();
+  }
+
+  Future<void> _init() async {
+    if (Platform.isMacOS) {
+      try {
+        final r = await _call('quickInfo').timeout(const Duration(seconds: 2));
+        trace('quickInfo $r');
+        if (r is Map) {
+          anchor = '${r['anchor'] ?? 'bottom'}';
+          cw = (r['w'] as num? ?? 680).toDouble();
+          ch = (r['h'] as num? ?? 680).toDouble();
+        }
+      } catch (e) {
+        trace('quickInfo failed $e');
+      }
+    }
+    _ready = true;
+    // 打開：從小一點、透明開始彈出來
+    try {
+      final g = _geo(_Q.idle);
+      _go(_Q.idle, from: [for (final x in g) x.scaled(.86, 0)], scale: true);
+    } catch (e, st) {
+      trace('go failed $e $st');
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
   }
 
@@ -84,13 +189,122 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
   void dispose() {
     chat.heard.removeListener(_heard);
     chat.removeListener(_changed);
+    if (quickBlur == _blur) quickBlur = null;
+    _timer?.cancel();
+    _spinTimer?.cancel();
+    _ctl.dispose();
+    _spin.dispose();
     super.dispose();
   }
 
+  // ── 形狀 ──
+
+  /// 這個狀態要的玻璃（畫布座標）
+  List<_G> _geo(_Q q) {
+    final win = Platform.isWindows;
+    const m = 14.0; // 留給影子
+    // 每個狀態的大小
+    final (bw, bh) = switch (q) { _Q.idle => (620.0, 236.0), _Q.think => (210.0, 46.0), _Q.answer => (440.0, 600.0) };
+    // Windows：畫布就是這個狀態的大小
+    final W = win ? bw : cw, H = win ? bh : ch;
+    final x0 = (W - bw) / 2;
+    // 貼著人物那一邊：在人物上面就貼底、在下面就貼頂
+    double top(double h) => win ? 0 : switch (anchor) { 'top' => m, 'center' => (H - h) / 2, _ => H - m - h };
+    switch (q) {
+      case _Q.idle:
+        final y = top(236);
+        return [_G(x0, y, 620, 56, 28), _G(x0, y + 68, 620, 168, 30)];
+      case _Q.think:
+        // 小膠囊放在輸入框原本的位置
+        final y = win ? 0.0 : top(236) + 5;
+        return [_G((W - 210) / 2, y, 210, 46, 23)];
+      case _Q.answer:
+        return [_G((W - 440) / 2, top(600), 440, 600, 34)];
+    }
+  }
+
+  List<_G> get _cur {
+    final t = _ctl.value;
+    final f = _from, to = _to;
+    final n = math.max(f.length, to.length);
+    if (n == 0) return const [];
+    _G at(List<_G> l, int i) => i < l.length ? l[i] : _G(l.last.x, l.last.y, l.last.w, l.last.h, l.last.r, 0);
+    // 透明度不要超過再回來（只讓大小有彈性）
+    final ta = t.clamp(0.0, 1.0);
+    return [
+      for (var i = 0; i < n; i++)
+        if (f.isEmpty) at(to, i) else at(f, i).lerp(at(to, i), _curve.transform(t)).withA(ui.lerpDouble(at(f, i).a, at(to, i).a, _soft.transform(ta))!),
+    ];
+  }
+
+  Curve get _curve => _leaving ? _soft : _pop;
+
+  void _go(_Q q, {List<_G>? from, bool scale = false, Duration? d}) {
+    state = q;
+    _from = from ?? (_to.isEmpty ? const [] : _cur);
+    _to = _geo(q);
+    _scaleMode = scale;
+    // Windows：視窗直接換成這個狀態的大小
+    if (Platform.isWindows) _winFit(_to.first.w, q == _Q.idle ? 236 : _to.first.h);
+    _run(_anim ? (d ?? const Duration(milliseconds: 460)) : Duration.zero);
+    setState(() {});
+  }
+
+  /// 每一格：告訴 macOS 玻璃要擺哪
+  void _tick() {
+    if (!Platform.isMacOS) return;
+    if (_ctl.isCompleted) trace('shape ${_cur.map((g) => g.list.map((v) => v.round()).toList()).toList()}');
+    final rects = [for (final g in _cur) g.list];
+    _call('shape', {'rects': rects, 'final': _ctl.isCompleted});
+  }
+
+  void _winFit(double w, double h) {
+    if (!_shown) {
+      _shown = true;
+      _winSetup(w, h);
+      return;
+    }
+    const MethodChannel('goku/win').invokeMethod('fit', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0});
+  }
+
+  /// Windows：叫 runner 顯示視窗。程式剛開時 goku/win 可能還沒準備好，失敗就等一下再試
+  Future<void> _winSetup(double w, double h, [int tries = 0]) async {
+    try {
+      await const MethodChannel('goku/win').invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
+      trace('setup ok');
+    } on MissingPluginException {
+      trace('setup not ready ($tries)');
+      if (tries < 50) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        return _winSetup(w, h, tries + 1);
+      }
+    }
+  }
+
+  // ── 狀態 ──
+
+  /// 這次問的訊息裡，AI 已經有東西可以看了嗎（文字、工具、權限詢問）
+  bool get _hasAnswer {
+    if (!open) return false;
+    for (final m in chat.msgs.skip(start)) {
+      if (m.role == 'assistant' && m.parts.any((p) => p.type != 'text' || p.text.trim().isNotEmpty)) return true;
+    }
+    return false;
+  }
+
   void _changed() {
-    if (mounted) setState(() {}); // home 是 const，聊天狀態變了要自己重畫
+    if (!mounted || !_ready || _leaving) return;
+    // 轉圈的點點：AI 在想的時候才轉
+    _spinning(chat.busy);
+    final want = !open ? _Q.idle : (_hasAnswer || (!chat.busy && state != _Q.idle) ? _Q.answer : (state == _Q.answer ? _Q.answer : _Q.think));
+    if (want != state) {
+      _go(want, d: want == _Q.answer ? const Duration(milliseconds: 520) : const Duration(milliseconds: 380));
+      if (want == _Q.answer) WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
+    } else {
+      setState(() {}); // home 是 const，聊天狀態變了要自己重畫
+    }
     // 回覆一直長：捲到最下面
-    if (open && scroll.hasClients) {
+    if (state == _Q.answer && scroll.hasClients) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
       });
@@ -108,52 +322,48 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
   void _send() {
     final t = input.text.trim();
     if ((t.isEmpty && chat.files.isEmpty) || chat.busy) return;
-    setState(() => start = start < 0 ? chat.msgs.length : start);
+    start = start < 0 ? chat.msgs.length : start;
     input.clear();
     send(t);
+    _changed();
   }
 
-  void _close() => exit(0);
+  // ── 離開 ──
+
+  /// 收起來的動畫，跑完再做 then
+  Future<void> _out(VoidCallback then) async {
+    if (_leaving) return;
+    _leaving = true;
+    final cur = _cur;
+    state = state;
+    _from = cur;
+    _to = [for (final g in cur) g.scaled(.92, 0)];
+    _scaleMode = true;
+    await _run(_anim ? const Duration(milliseconds: 170) : Duration.zero);
+    then();
+  }
+
+  void _close() => _out(() => exit(0));
+
+  /// 點到外面：關掉。AI 還在回答就先藏起來，回答完管家會自己結束
+  void _dismiss() => _out(() {
+        Bridge.send({'cmd': 'dismiss'});
+        if (!chat.busy) Future.delayed(const Duration(milliseconds: 300), () => exit(0));
+      });
+
+  void _blur() {
+    if (!chat.quickAutoClose || _picking || _leaving) return;
+    if (DateTime.now().difference(_born) < const Duration(milliseconds: 800)) return; // 剛打開時系統切換焦點，不算
+    _dismiss();
+  }
+
+  void _hideWin() => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('hide') : _call('hide');
 
   /// 放大：請聊天視窗打開這段對話。AI 還在回答時視窗先藏起來（管家會叫 hide），回答完才結束
-  void _expand() {
-    Bridge.send({'cmd': 'expand'});
-    if (!chat.busy) Future.delayed(const Duration(milliseconds: 400), () => exit(0));
-  }
-
-  /// 原生那邊要的形狀：視窗大小和每塊玻璃（x, y, w, h, 圓角）
-  void _shape(double w, double h, List<List<double>> rects) {
-    final key = '$w,$h,$rects';
-    if (key == _lastShape) return;
-    _lastShape = key;
-    // Windows：視窗藏著時 Flutter 不會畫，等「畫完一格」會永遠等不到；第一次直接叫 setup 讓它顯示
-    if (Platform.isWindows && !_shown) {
-      _shown = true;
-      _winSetup(w, h);
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Platform.isWindows) {
-        const MethodChannel('goku/win').invokeMethod('fit', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0});
-      } else {
-        _call('shape', {'w': w, 'h': h, 'rects': rects});
-      }
-    });
-  }
-
-  /// Windows：叫 runner 顯示視窗。程式剛開時 goku/win 可能還沒準備好，失敗就等一下再試
-  Future<void> _winSetup(double w, double h, [int tries = 0]) async {
-    try {
-      await const MethodChannel('goku/win').invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
-      trace('setup ok');
-    } on MissingPluginException {
-      trace('setup not ready ($tries)');
-      if (tries < 50) {
-        await Future.delayed(const Duration(milliseconds: 100));
-        return _winSetup(w, h, tries + 1);
-      }
-    }
-  }
+  void _expand() => _out(() {
+        Bridge.send({'cmd': 'expand'});
+        if (!chat.busy) Future.delayed(const Duration(milliseconds: 400), () => exit(0));
+      });
 
   /// 現在要送去哪裡：接著哪段對話，或是哪個 AI＋哪個資料夾
   (String, String) get _target {
@@ -164,84 +374,147 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
     return (chat.sourceName, folder.isEmpty ? tr('開新的對話') : '${tr('開新的對話')} · $folder');
   }
 
+  // ── 畫面 ──
+
   @override
   Widget build(BuildContext context) {
-    final w = open ? 640.0 : 620.0;
-    final h = open ? 560.0 : 236.0;
-    _shape(w, h, open ? [[0, 0, w, h, 30]] : [[0, 0, w, 56, 28], [0, 68, w, h - 68, 30]]);
+    if (!_ready || _to.isEmpty) return const SizedBox.shrink();
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Shortcuts(
         shortcuts: const {SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
         child: Actions(
           actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _close())},
-          // 在空白的地方按住拖動：移動視窗
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onPanStart: (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('drag') : _call('drag'),
-            child: open ? _panel(w, h) : _idle(w, h),
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_ctl, _spin]),
+            builder: (context, _) {
+              final cur = _cur;
+              final t = _ctl.value;
+              return GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                // 點到玻璃外面（透明的地方）：關掉
+                onTapUp: (d) {
+                  if (chat.quickAutoClose && !cur.any((g) => g.rect.contains(d.localPosition))) _dismiss();
+                },
+                child: Stack(clipBehavior: Clip.none, children: [
+                  for (var i = 0; i < cur.length; i++) _glass(cur[i], i < _to.length ? _to[i] : null, i, t),
+                ]),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  // ── 還沒問：輸入框＋提示卡 ──
-  Widget _idle(double w, double h) {
-    final (title, sub) = _target;
-    return Column(children: [
-      _bubble(56, 28, Padding(padding: const EdgeInsetsDirectional.only(start: 22, end: 8), child: _field(big: true))),
-      const SizedBox(height: 12),
-      Expanded(
-        child: _bubble(
-          double.infinity,
-          30,
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => focus.requestFocus(),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  _targetIcon(46),
-                  const SizedBox(height: 12),
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(20, w: FontWeight.w600, h: 1.3)),
-                  const SizedBox(height: 6),
-                  Text(sub, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: _s(14, c: _C.dim, h: 1.45)),
-                  const SizedBox(height: 4),
-                  Text(tr('按 Enter 送出，Esc 關閉'), style: _s(12, c: _C.faint, h: 1.3)),
-                ]),
-              ),
-            ),
+  /// 一塊玻璃：深色漸層（上深下淺，跟 Siri 一樣）＋下緣比較亮的一圈邊，裡面放內容
+  Widget _glass(_G g, _G? target, int i, double t) {
+    final content = target == null ? null : _content(i, target);
+    // 內容的透明度：打開／關閉跟著玻璃；換狀態時等玻璃長到一半才淡入
+    final ca = _scaleMode ? g.a : ((t - .42) / .58).clamp(0.0, 1.0) * g.a;
+    final k = _scaleMode && target != null ? g.w / target.w : 1.0;
+    return Positioned(
+      left: g.x,
+      top: g.y,
+      width: g.w,
+      height: g.h,
+      child: IgnorePointer(
+        ignoring: _leaving,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('drag') : _call('drag'),
+          child: CustomPaint(
+            painter: _GlassPaint(g.r, g.a, Platform.isWindows),
+            foregroundPainter: _RimPaint(g.r, g.a),
+            child: content == null || ca <= .01
+                ? const SizedBox.expand()
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(g.r),
+                    child: Opacity(
+                      opacity: ca,
+                      child: OverflowBox(
+                        alignment: anchor == 'top' ? Alignment.topCenter : (_scaleMode ? Alignment.center : Alignment.bottomCenter),
+                        minWidth: target!.w,
+                        maxWidth: target.w,
+                        minHeight: target.h,
+                        maxHeight: target.h,
+                        child: Transform.scale(scale: k, child: content),
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),
-    ]);
+    );
   }
 
-  // ── 問了之後：回答面板 ──
-  Widget _panel(double w, double h) {
-    final list = start <= chat.msgs.length ? chat.msgs.sublist(start) : const <Msg>[];
-    return _bubble(
-      h,
-      30,
-      Stack(children: [
-        Positioned.fill(
+  Widget? _content(int i, _G target) => switch (state) {
+        _Q.idle => i == 0 ? _inputPill() : _card(),
+        _Q.think => _thinking(),
+        _Q.answer => _panel(),
+      };
+
+  // ── 還沒問：輸入框＋提示卡 ──
+  Widget _inputPill() => Padding(padding: const EdgeInsetsDirectional.only(start: 24, end: 10), child: Center(child: _field(big: true)));
+
+  Widget _card() {
+    final (title, sub) = _target;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => focus.requestFocus(),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _targetIcon(44),
+            const SizedBox(height: 12),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(20, w: FontWeight.w600, h: 1.3)),
+            const SizedBox(height: 6),
+            Text(sub, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: _s(14, c: Colors.white.withValues(alpha: .78), h: 1.45)),
+            const SizedBox(height: 4),
+            Text(tr('按 Enter 送出，Esc 關閉'), style: _s(12, c: Colors.white.withValues(alpha: .5), h: 1.3)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // ── 送出後、還沒有回答：小膠囊＋轉圈的點點 ──
+  Widget _thinking() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        SizedBox(width: 18, height: 18, child: CustomPaint(painter: _SpinPaint(_spin.value))),
+        const SizedBox(width: 9),
+        Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: .85), h: 1.2)),
+      ]);
+
+  // ── 有回答了：直立的面板 ──
+  Widget _panel() {
+    final list = start >= 0 && start <= chat.msgs.length ? chat.msgs.sublist(start) : const <Msg>[];
+    return Stack(children: [
+      Positioned.fill(
+        child: ShaderMask(
+          // 上下邊緣淡出，跟 Siri 一樣字捲到邊會慢慢消失
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+            stops: [0, .1, .84, .95],
+          ).createShader(r),
+          blendMode: BlendMode.dstIn,
           child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
             child: ListView(
               controller: scroll,
-              padding: const EdgeInsets.fromLTRB(44, 58, 44, 84),
+              padding: const EdgeInsets.fromLTRB(26, 64, 26, 90),
               children: [
                 for (final m in list)
                   if (m.role == 'user')
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 16, left: 80),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .14), borderRadius: BorderRadius.circular(18)),
-                        child: Text(m.parts.where((x) => x.type == 'text').map((x) => x.text).join('\n'), style: _s(14, h: 1.45)),
+                        margin: const EdgeInsets.only(bottom: 22, left: 70),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .13), borderRadius: BorderRadius.circular(18)),
+                        child: Text(m.parts.where((x) => x.type == 'text').map((x) => x.text).join('\n'), style: _s(14, h: 1.4)),
                       ),
                     )
                   else if (m.role == 'assistant')
@@ -256,51 +529,46 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
                       ]),
                     ),
                 if (chat.busy && (list.isEmpty || list.last.role == 'user'))
-                  Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('思考中…'), style: _s(14, c: _C.dim))),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(children: [
+                      SizedBox(width: 16, height: 16, child: CustomPaint(painter: _SpinPaint(_spin.value))),
+                      const SizedBox(width: 8),
+                      Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: .7))),
+                    ]),
+                  ),
               ],
             ),
           ),
         ),
-        // 上面的按鈕：左邊關閉、右邊放大
-        PositionedDirectional(start: 14, top: 14, child: _roundBtn(Icons.close, '關閉', _close)),
-        PositionedDirectional(end: 14, top: 14, child: _roundBtn(Icons.open_in_full, '在聊天視窗打開', _expand)),
-        // 下面的輸入列：＋、輸入框、麥克風
-        PositionedDirectional(
-          start: 14,
-          end: 14,
-          bottom: 14,
-          child: Row(children: [
-            _roundBtn(Icons.add, '加入檔案', _attach),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Container(
-                height: 40,
-                padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withValues(alpha: .12)),
-                ),
-                child: _field(big: false),
+      ),
+      // 上面的按鈕：左邊關閉、右邊放大
+      PositionedDirectional(start: 14, top: 14, child: _roundBtn(Icons.close_rounded, '關閉', _close)),
+      PositionedDirectional(end: 14, top: 14, child: _roundBtn(Icons.open_in_full_rounded, '在聊天視窗打開', _expand)),
+      // 下面的輸入列：＋、輸入框、麥克風
+      PositionedDirectional(
+        start: 14,
+        end: 14,
+        bottom: 14,
+        child: Row(children: [
+          _roundBtn(Icons.add_rounded, '加入檔案', _attach),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              height: 38,
+              padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(19),
+                border: Border.all(color: Colors.white.withValues(alpha: .13)),
               ),
+              child: _field(big: false),
             ),
-          ]),
-        ),
-      ]),
-    );
+          ),
+        ]),
+      ),
+    ]);
   }
-
-  /// 一塊玻璃：後面是系統畫的模糊，這裡只加一圈很淡的亮邊
-  Widget _bubble(double h, double r, Widget child) => Container(
-        height: h == double.infinity ? null : h,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(r),
-          border: Border.all(color: Colors.white.withValues(alpha: .14)),
-          // 疊一層淡淡的深色，背後是白色的視窗時字也看得清楚（Windows 的壓克力比較亮，疊深一點）
-          color: Platform.isWindows ? const Color(0x66000000) : const Color(0x38000000),
-        ),
-        child: child,
-      );
 
   Widget _field({required bool big}) => Row(children: [
         Expanded(
@@ -314,7 +582,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
               isDense: true,
               border: InputBorder.none,
               hintText: tr(open ? '繼續問…' : '問點什麼…'),
-              hintStyle: _s(big ? 19 : 14, c: _C.faint, h: 1.3),
+              hintStyle: _s(big ? 19 : 14, c: Colors.white.withValues(alpha: .45), h: 1.3),
             ),
             onSubmitted: (_) {
               _send();
@@ -325,44 +593,62 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
         if (chat.files.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text('📎 ${chat.files.length}', style: _s(12, c: _C.dim, h: 1.2)),
+            child: Text('📎 ${chat.files.length}', style: _s(12, c: Colors.white.withValues(alpha: .7), h: 1.2)),
           ),
         if (chat.busy)
-          _roundBtn(Icons.stop_rounded, '停止', () => Bridge.send({'cmd': 'stop'}), small: !big)
+          _roundBtn(Icons.stop_rounded, '停止', () => Bridge.send({'cmd': 'stop'}), small: !big, plain: big)
         else
           _roundBtn(chat.listening ? Icons.stop_circle_outlined : Icons.mic_none_rounded, chat.listening ? '停止語音輸入' : '語音輸入', () {
             _spokenBase = input.text;
             _call('dictate', chat.speechLang);
-          }, small: !big, active: chat.listening),
+          }, small: !big, active: chat.listening, plain: big),
       ]);
 
   Future<void> _attach() async {
-    final r = await _call('pickFiles', 'files');
-    if (r is List && r.isNotEmpty) {
-      chat.files.addAll(r.cast<String>().where((f) => !chat.files.contains(f)));
-      chat.notify();
+    _picking = true; // 選檔視窗會搶走焦點，這時候不要自動關掉
+    try {
+      final r = await _call('pickFiles', 'files');
+      if (r is List && r.isNotEmpty) {
+        chat.files.addAll(r.cast<String>().where((f) => !chat.files.contains(f)));
+        chat.notify();
+      }
+    } finally {
+      Future.delayed(const Duration(milliseconds: 400), () => _picking = false);
     }
   }
 
-  Widget _roundBtn(IconData ic, String tip, VoidCallback onTap, {bool small = false, bool active = false}) => Tooltip(
-        message: tr(tip),
-        child: GestureDetector(
-          onTap: onTap,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Container(
-              width: small ? 32 : 36,
-              height: small ? 32 : 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: active ? _C.blue : Colors.white.withValues(alpha: .12),
-                border: Border.all(color: Colors.white.withValues(alpha: .14)),
-              ),
-              child: Icon(ic, size: small ? 17 : 19, color: Colors.white.withValues(alpha: .9)),
-            ),
+  /// 圓形的玻璃按鈕（plain：只有圖示，像 Siri 輸入框右邊的麥克風）
+  Widget _roundBtn(IconData ic, String tip, VoidCallback onTap, {bool small = false, bool active = false, bool plain = false}) {
+    final d = small ? 30.0 : 34.0;
+    return Tooltip(
+      message: tr(tip),
+      child: GestureDetector(
+        onTap: onTap,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Container(
+            width: d,
+            height: d,
+            decoration: plain && !active
+                ? null
+                : BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: active ? _C.blue : Colors.white.withValues(alpha: .13),
+                    gradient: active
+                        ? null
+                        : LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.white.withValues(alpha: .18), Colors.white.withValues(alpha: .07)],
+                          ),
+                    border: Border.all(color: Colors.white.withValues(alpha: .16)),
+                  ),
+            child: Icon(ic, size: small ? 17 : 20, color: Colors.white.withValues(alpha: .92)),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   /// 提示卡上的圖示：來源的圖（使用者換過的）或系統圖示
   Widget _targetIcon(double size) {
@@ -374,8 +660,88 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .9), width: 3)),
-      child: Icon(Icons.auto_awesome, size: size * .5, color: Colors.white.withValues(alpha: .9)),
+      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .92), width: 3)),
+      child: Icon(Icons.auto_awesome, size: size * .5, color: Colors.white.withValues(alpha: .92)),
     );
   }
+}
+
+/// 快速提問的視窗失去焦點（點到別的地方）時叫這個
+VoidCallback? quickBlur;
+
+extension on _G {
+  _G withA(double a) => _G(x, y, w, h, r, a);
+}
+
+/// 玻璃的顏色：上面深、往下越來越透明（後面是系統的模糊）
+class _GlassPaint extends CustomPainter {
+  final double r, a;
+  final bool win;
+  _GlassPaint(this.r, this.a, this.win);
+  @override
+  void paint(Canvas c, Size s) {
+    final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(math.min(r, math.min(s.width, s.height) / 2)));
+    final top = win ? .78 : .66, bottom = win ? .40 : .10;
+    c.drawRRect(
+      rr,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.black.withValues(alpha: top * a), Colors.black.withValues(alpha: (top + bottom) / 2 * a), Colors.black.withValues(alpha: bottom * a)],
+          stops: const [0, .45, 1],
+        ).createShader(Offset.zero & s),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassPaint o) => o.r != r || o.a != a;
+}
+
+/// 玻璃的邊：上面很淡、下緣比較亮（光從下面透上來的感覺）
+class _RimPaint extends CustomPainter {
+  final double r, a;
+  _RimPaint(this.r, this.a);
+  @override
+  void paint(Canvas c, Size s) {
+    final rr = RRect.fromRectAndRadius((Offset.zero & s).deflate(.5), Radius.circular(math.max(0, math.min(r, math.min(s.width, s.height) / 2) - .5)));
+    c.drawRRect(
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Colors.white.withValues(alpha: .10 * a), Colors.white.withValues(alpha: .06 * a), Colors.white.withValues(alpha: .42 * a)],
+          stops: const [0, .5, 1],
+        ).createShader(Offset.zero & s),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RimPaint o) => o.r != r || o.a != a;
+}
+
+/// 轉圈的點點（Siri 思考中的樣子）：一圈 8 個點，亮的那個一直轉
+class _SpinPaint extends CustomPainter {
+  final double t;
+  _SpinPaint(this.t);
+  @override
+  void paint(Canvas c, Size s) {
+    final cx = s.width / 2, cy = s.height / 2, rad = s.width * .36;
+    for (var i = 0; i < 8; i++) {
+      final ang = i / 8 * 2 * math.pi;
+      final lead = (t * 8 - i) % 8; // 0 = 現在最亮的
+      final k = 1 - lead / 8;
+      c.drawCircle(
+        Offset(cx + rad * math.cos(ang - math.pi / 2), cy + rad * math.sin(ang - math.pi / 2)),
+        s.width * (.07 + .05 * k),
+        Paint()..color = Colors.white.withValues(alpha: .25 + .75 * k),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SpinPaint o) => o.t != t;
 }

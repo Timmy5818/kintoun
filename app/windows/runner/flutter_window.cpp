@@ -143,6 +143,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_ACTIVATE:
+      // 快速提問：點到別的地方（視窗不再是作用中）就告訴 Dart，讓它決定要不要關
+      if (quick_ && LOWORD(wparam) == WA_INACTIVE && channel_) channel_->InvokeMethod("blur", nullptr);
+      break;
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
@@ -186,17 +190,33 @@ void FlutterWindow::Fit(double w, double h, bool center) {
     if (center) {
       POINT c;
       GetCursorPos(&c);
+      // 人物的中線、頭頂、腳底（實際像素），或 center＝螢幕中間；沒有就看滑鼠
+      wchar_t at[64] = {0};
+      GetEnvironmentVariableW(L"KINTOUN_QUICK_AT", at, 64);
+      double cx = 0, head = 0, feet = 0;
+      const bool has_pet = swscanf_s(at, L"%lf,%lf,%lf", &cx, &head, &feet) == 3;
+      quick_center_ = wcscmp(at, L"center") == 0;
+      if (has_pet) c = POINT{static_cast<LONG>(cx), static_cast<LONG>((head + feet) / 2)};
       MONITORINFO cm{sizeof(cm)};
       GetMonitorInfo(MonitorFromPoint(c, MONITOR_DEFAULTTOPRIMARY), &cm);
       const RECT& wk = cm.rcWork;
-      quick_above_ = c.y > (wk.top + wk.bottom) / 2;
       x = c.x - ww / 2;
-      y = quick_above_ ? c.y - static_cast<LONG>(40 * k) - wh : c.y + static_cast<LONG>(40 * k);
+      if (quick_center_) {
+        y = (wk.top + wk.bottom - wh) / 2;
+      } else if (has_pet) {
+        // 預設放在頭頂上方；上面放不下回答面板（600）才放到腳底下
+        const LONG need = static_cast<LONG>(600 * k);
+        quick_above_ = static_cast<LONG>(head) - need >= wk.top || static_cast<LONG>(feet) + need > wk.bottom;
+        y = quick_above_ ? static_cast<LONG>(head) - static_cast<LONG>(4 * k) - wh : static_cast<LONG>(feet) + static_cast<LONG>(4 * k);
+      } else {
+        quick_above_ = c.y > (wk.top + wk.bottom) / 2;
+        y = quick_above_ ? c.y - static_cast<LONG>(40 * k) - wh : c.y + static_cast<LONG>(40 * k);
+      }
       x = std::clamp(x, wk.left + 8, std::max(wk.left + 8, wk.right - ww - 8));
       y = std::clamp(y, wk.top + 8, std::max(wk.top + 8, wk.bottom - wh - 8));
     } else {
       x = now.left + ((now.right - now.left) - ww) / 2;
-      y = quick_above_ ? now.bottom - wh : now.top;
+      y = quick_center_ ? now.top + ((now.bottom - now.top) - wh) / 2 : (quick_above_ ? now.bottom - wh : now.top);
       x = std::clamp(x, work.left + 8, std::max(work.left + 8, work.right - ww - 8));
       y = std::clamp(y, work.top + 8, std::max(work.top + 8, work.bottom - wh - 8));
     }

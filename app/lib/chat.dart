@@ -220,6 +220,9 @@ class ChatModel extends ChangeNotifier {
   /// 背景圖與角落的桌面寵物（設定視窗改的）
   String fontFamily = '', codeFont = '', fallbackFont = '', scheme = '';
   int fontWeight = 400, boldWeight = 600;
+  /// 快速提問：點到外面就關閉、出現的位置、彈出動畫
+  bool quickAutoClose = true, quickAnim = true;
+  String quickPlace = 'pet';
   double lineHeight = 1, letterSpacing = 0, codeScale = 1, width = 760, para = 1;
   bool ligatures = true;
   /// 設定視窗的預覽用：聊天的深淺色可能跟設定視窗不一樣
@@ -493,6 +496,8 @@ void startChat() {
   _native.setMethodCallHandler((c) async {
     final a = c.arguments;
     switch (c.method) {
+      case 'blur':
+        quickBlur?.call();
       case 'spoken':
         chat.speaking = null;
         chat.notify();
@@ -688,6 +693,9 @@ void startChat() {
     chat.codeScale = (a['codeScale'] as num? ?? 100) / 100;
     chat.width = (a['width'] as num? ?? 760).toDouble();
     chat.para = (a['para'] as num? ?? 100) / 100;
+    chat.quickAutoClose = a['quickAutoClose'] != false;
+    chat.quickAnim = a['quickAnim'] != false;
+    chat.quickPlace = '${a['quickPlace'] ?? 'pet'}';
     // 系統的側欄和工具列也跟著換深淺（選了配色方案就照方案）
     final sc = schemes[chat.scheme];
     if (nativeUi) _call('appearance', sc == null ? chat.theme : (sc.dark ? 'dark' : 'light'));

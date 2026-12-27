@@ -309,6 +309,8 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
         self?.dictation.toggle()
       } else if call.method == "shape", let a = call.arguments as? [String: Any] {
         self?.quickShape(a)
+      } else if call.method == "quickInfo" {
+        return result(["anchor": self?.quickAnchor ?? "bottom", "w": Self.quickCanvas.width, "h": Self.quickCanvas.height])
       } else if call.method == "close" {
         NSApp.terminate(nil)
       } else if call.method == "hide" {
@@ -362,9 +364,13 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   // ── 快速提問（點人物跳出來的半透明小視窗，像 Siri）──
   private var blurs: [NSVisualEffectView] = []
   private var quickBox: NSView?
-  private var quickAbove = true
+  /// 內容貼著哪一邊：bottom（在人物上面，往上長）、top（在人物下面，往下長）、center（螢幕中間）
+  private var quickAnchor = "bottom"
+  private var resignObs: NSObjectProtocol?
+  /// 快速提問的畫布大小：固定不變，玻璃在裡面變形（改視窗大小會一頓一頓的）
+  static let quickCanvas = NSSize(width: 680, height: 680)
 
-  /// 視窗本身透明、沒有邊框；後面放系統的模糊玻璃（NSVisualEffectView），形狀由 Dart 告訴我們
+  /// 視窗本身透明、沒有邊框；後面放系統的模糊玻璃（NSVisualEffectView），形狀由 Dart 每一格告訴我們
   private func setupQuick(_ vc: FlutterViewController) {
     guard let w = window else { return }
     vc.backgroundColor = .clear
@@ -374,7 +380,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     let split = NSSplitViewController()
     let item = NSSplitViewItem(viewController: vc)
     item.canCollapse = false
-    item.minimumThickness = 300 // 改大小時不要被擠成 0（畫圖引擎遇到 0 大小會當掉）
+    item.minimumThickness = 300 // 不要被擠成 0（畫圖引擎遇到 0 大小會當掉）
     split.addSplitViewItem(item)
     w.contentViewController = split
     quickBox = w.contentView?.superview
@@ -385,44 +391,58 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     w.titleVisibility = .hidden
     for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }
     w.isOpaque = false
-    w.backgroundColor = .clear
-    w.hasShadow = true
+    // 幾乎看不見的底色：整個透明的視窗系統會當成「被蓋住」，Flutter 就停止畫圖；也讓點到玻璃外面時收得到（關掉）
+    w.backgroundColor = NSColor.black.withAlphaComponent(0.004)
+    w.hasShadow = false
     w.level = .floating
-    // 不能用「拖背景移動」：Flutter 的畫面是透明的，會把每次點擊都當成拖視窗。改由 Dart 在空白處按住時叫 drag
+    // 不能用「拖背景移動」：Flutter 的畫面是透明的，會把每次點擊都當成拖視窗。改由 Dart 在玻璃上按住時叫 drag
     w.isMovableByWindowBackground = false
     w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    w.appearance = NSAppearance(named: .darkAqua) // 跟 Siri 一樣是深色玻璃，淺色模式字才看得清楚
-    // 放在人物旁邊：滑鼠在螢幕下半部就放上面、往上長；在上半部就放下面、往下長
+    w.appearance = NSAppearance(named: .darkAqua) // 跟 Siri 一樣是深色玻璃
+    let size = Self.quickCanvas
     let m = NSEvent.mouseLocation
-    let vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
-    quickAbove = m.y < vis.midY
-    let size = NSSize(width: 620, height: 236)
-    var o = NSPoint(x: m.x - size.width / 2, y: quickAbove ? m.y + 40 : m.y - 40 - size.height)
-    o.x = min(max(o.x, vis.minX + 8), vis.maxX - size.width - 8)
-    o.y = min(max(o.y, vis.minY + 8), vis.maxY - size.height - 8)
+    let at = ProcessInfo.processInfo.environment["KINTOUN_QUICK_AT"] ?? ""
+    let nums = at.split(separator: ",").compactMap { Double($0) }
+    let primaryH = NSScreen.screens.first?.frame.maxY ?? 0
+    var o: NSPoint
+    var vis: NSRect
+    if at == "center" {
+      vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
+      quickAnchor = "center"
+      o = NSPoint(x: vis.midX - size.width / 2, y: vis.midY - size.height / 2)
+    } else if nums.count == 3 {
+      // 人物的中線、頭頂、腳底（左上角原點）→ 換成系統的左下角原點
+      let cx = nums[0], head = primaryH - nums[1], feet = primaryH - nums[2]
+      let p = NSPoint(x: cx, y: (head + feet) / 2)
+      vis = (NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
+      // 預設放在頭頂上方；上面放不下（至少要放得下回答面板）才放到腳底下
+      if head + 600 <= vis.maxY || feet - 600 < vis.minY {
+        quickAnchor = "bottom"
+        o = NSPoint(x: cx - size.width / 2, y: head - 4)
+      } else {
+        quickAnchor = "top"
+        o = NSPoint(x: cx - size.width / 2, y: feet + 4 - size.height)
+      }
+    } else {
+      vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
+      quickAnchor = m.y < vis.midY ? "bottom" : "top"
+      o = NSPoint(x: m.x - size.width / 2, y: quickAnchor == "bottom" ? m.y + 30 : m.y - 30 - size.height)
+    }
+    o.x = min(max(o.x, vis.minX), vis.maxX - size.width)
+    o.y = min(max(o.y, vis.minY), vis.maxY - size.height)
     w.setFrame(NSRect(origin: o, size: size), display: false)
+    // 點到別的地方（視窗不再是作用中）：告訴 Dart，讓它決定要不要關
+    resignObs = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: w, queue: .main) { [weak self] _ in
+      self?.ch.invokeMethod("blur", arguments: nil)
+    }
     NSApp.activate(ignoringOtherApps: true)
     w.makeKeyAndOrderFront(nil)
   }
 
-  /// Dart 送來：{w, h, rects: [[x, y, w, h, 圓角]]}。視窗改大小（貼著人物那一邊不動），重新擺玻璃
+  /// Dart 每一格送來：{rects: [[x, y, w, h, 圓角, 透明度]], final}。只擺玻璃，視窗大小不變
   private func quickShape(_ a: [String: Any]) {
     guard let w = window, let box = quickBox, let content = w.contentView else { return }
-    let nw = (a["w"] as? NSNumber)?.doubleValue ?? 620, nh = (a["h"] as? NSNumber)?.doubleValue ?? 250
     let rects = (a["rects"] as? [[NSNumber]] ?? []).map { $0.map { CGFloat($0.doubleValue) } }
-    // 先改視窗大小：在人物上面就底邊不動往上長；在下面就頂邊不動往下長
-    var f = w.frame
-    let size = NSSize(width: nw, height: nh)
-    if size != f.size {
-      if !quickAbove { f.origin.y += f.height - nh }
-      f.origin.x += (f.width - nw) / 2
-      f.size = size
-      if let vis = w.screen?.visibleFrame {
-        f.origin.x = min(max(f.origin.x, vis.minX + 8), vis.maxX - nw - 8)
-        f.origin.y = min(max(f.origin.y, vis.minY + 8), vis.maxY - nh - 8)
-      }
-      w.setFrame(f, display: true, animate: false)
-    }
     while blurs.count < rects.count {
       let v = NSVisualEffectView()
       v.material = .hudWindow
@@ -432,15 +452,20 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       blurs.append(v)
     }
     let H = box.bounds.height
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
     for (i, v) in blurs.enumerated() {
-      guard i < rects.count, rects[i].count >= 5 else { v.isHidden = true; continue }
+      guard i < rects.count, rects[i].count >= 5, rects[i][2] > 1, rects[i][3] > 1 else { v.isHidden = true; continue }
       let r = rects[i]
       v.isHidden = false
       // Dart 給的是左上角原點；這一層是左下角原點
       v.frame = NSRect(x: r[0], y: H - r[1] - r[3], width: r[2], height: r[3])
-      v.maskImage = Self.roundMask(r[4])
+      let rad = min(r[4], r[2] / 2, r[3] / 2)
+      if v.maskImage?.capInsets.top != rad { v.maskImage = Self.roundMask(rad) }
+      v.alphaValue = r.count >= 6 ? r[5] : 1
     }
-    w.invalidateShadow()
+    CATransaction.commit()
+    if a["final"] as? Bool == true { w.invalidateShadow() }
   }
 
   /// 圓角遮罩（可以拉伸，四個角不變形）

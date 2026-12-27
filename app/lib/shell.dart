@@ -196,6 +196,7 @@ class Side extends StatelessWidget {
     ('c_model', '模型與權限', 'model'),
     ('c_look', '外觀與玻璃', 'look'),
     ('c_pet', '聊天寵物', 'pet'),
+    ('c_quick', '快速提問', 'quick'),
     ('c_keys', '快捷鍵與語音', 'keys'),
     ('about', '關於', 'about'),
   ];
@@ -274,7 +275,7 @@ class _NavItemState extends State<NavItem> {
       padding: const EdgeInsets.only(bottom: 6),
       // 沒裝桌面寵物時「聊天寵物」反白（點進去會看到要安裝的提示）
       child: Opacity(
-        opacity: k == 'c_pet' && !hasPet ? .4 : 1,
+        opacity: (k == 'c_pet' || k == 'c_quick') && !hasPet ? .4 : 1,
         child: MouseRegion(
           onEnter: (_) => setState(() => hover = true),
           onExit: (_) => setState(() => hover = false),

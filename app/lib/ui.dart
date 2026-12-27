@@ -101,6 +101,7 @@ const icons = {
   'source': '<rect x="4" y="4" width="16" height="6" rx="1.500"/><rect x="4" y="14" width="16" height="6" rx="1.500"/><path d="M8 7v.01M8 17v.01"/>',
   'model': '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M12 12l8-4.500M12 12v9M12 12L4 7.500"/>',
   'keys': '<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h.01M11 11h.01M15 11h.01M8 14.500h8"/>',
+  'quick': '<rect x="4" y="5" width="16" height="5" rx="2.500"/><rect x="4" y="12" width="16" height="8" rx="2.500"/><path d="M17 7.500v.01"/>',
   'back': '<path d="M15 5l-7 7 7 7"/>',
 };
 

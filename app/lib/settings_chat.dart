@@ -673,8 +673,6 @@ class ChatPetPage extends StatelessWidget {
           slideRow('大小', 'chat_pet_size', 48, 160, 96, step: 4, unit: ' pt'),
           dimRow('最多佔聊天視窗短邊的四分之一。人物會留在自己的位置，不會擋到對話和輸入框；新對話和剛打開的畫面不顯示。'),
         ]),
-        h2('點人物的快速提問'),
-        const _QuickCard(),
       ];
 
   // 沒裝桌面寵物：上面放提示，下面整塊反白、點不到
@@ -686,6 +684,86 @@ class ChatPetPage extends StatelessWidget {
           child: Opacity(opacity: hasPet ? 1 : .4, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows())),
         ),
       ]);
+}
+
+// ───────────────────────── 聊天：快速提問（點桌面寵物跳出來的，要裝桌面寵物） ─────────────────────────
+
+class ChatQuickPage extends StatelessWidget {
+  const ChatQuickPage({super.key});
+
+  List<Widget> _rows() => [
+        const _QuickMock(),
+        const SizedBox(height: 14),
+        const _QuickCard(),
+        h2('視窗'),
+        Card2([
+          R([
+            gt('出現的位置'),
+            Seg(const ['人物上方', '螢幕中間'], C['quick_place'] == 'center' ? 1 : 0, (i) => _set('quick_place', i == 1 ? 'center' : 'pet')),
+          ]),
+          R([gt('點到外面就關閉', 'AI 還在回答時關掉也沒關係，回答會存在對話紀錄裡。'), Sw(C['quick_autoclose'] != false, (v) => _set('quick_autoclose', v))]),
+          R([gt('彈出動畫', '打開、思考中、展開成回答面板的動畫。'), Sw(C['quick_anim'] != false, (v) => _set('quick_anim', v))]),
+        ]),
+      ];
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (!hasPet) ...[needInstall('桌面寵物'), const SizedBox(height: 10)],
+        IgnorePointer(
+          ignoring: !hasPet,
+          child: Opacity(opacity: hasPet ? 1 : .4, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows())),
+        ),
+      ]);
+}
+
+/// 快速提問的示意圖：桌面上的人物，頭上（或螢幕中間）浮著輸入框和提示卡
+class _QuickMock extends StatelessWidget {
+  const _QuickMock();
+  @override
+  Widget build(BuildContext context) {
+    final center = C['quick_place'] == 'center';
+    Widget glass(double w, double h, double r, Widget child) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xE0101012), Color(0x99303036)]),
+            border: Border.all(color: Colors.white.withValues(alpha: .18)),
+          ),
+          child: child,
+        );
+    final bar = Column(mainAxisSize: MainAxisSize.min, children: [
+      glass(190, 22, 11, Row(children: [
+        const SizedBox(width: 10),
+        Expanded(child: Text(tr('問點什麼…'), style: TextStyle(fontSize: 9, color: Colors.white.withValues(alpha: .5)))),
+        Icon(Icons.mic_none_rounded, size: 11, color: Colors.white.withValues(alpha: .7)),
+        const SizedBox(width: 6),
+      ])),
+      const SizedBox(height: 4),
+      glass(190, 54, 12, Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(Icons.auto_awesome, size: 13, color: Colors.white.withValues(alpha: .85)),
+        const SizedBox(height: 3),
+        Text(tr('開新的對話'), style: TextStyle(fontSize: 8, color: Colors.white.withValues(alpha: .75))),
+      ])),
+    ]);
+    final pet = ClipRRect(borderRadius: BorderRadius.circular(6), child: Pic(clip('${model.state('idle')?['character'] ?? 'goku'}', 'idle'), width: 56, height: 56));
+    return Card2([
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Container(
+          height: 210,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff6b7fa8), Color(0xffb59a7a)]),
+          ),
+          child: Stack(children: [
+            Positioned(right: 30, bottom: 12, child: pet),
+            if (center) Center(child: bar) else Positioned(right: 14, bottom: 12 + 56 + 6, child: bar),
+          ]),
+        ),
+      ),
+    ]);
+  }
 }
 
 /// 文字預覽：用聊天視窗真正的排版畫範例，分「對話／Markdown／程式碼／表格」四種
@@ -788,7 +866,6 @@ class _QuickCard extends StatelessWidget {
               }, width: 260),
             ]),
           ],
-          dimRow('要能點人物打開，請在「桌面寵物 → 一般」打開「點人物打開聊天」。'),
         ]);
       },
     );

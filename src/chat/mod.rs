@@ -40,6 +40,8 @@ enum Cmd {
     QuitAll,
     /// 快速提問的「放大」：在完整的聊天視窗打開這段對話
     Expand,
+    /// 快速提問點到外面：關掉；AI 還在回答就先藏起來，回答完再安靜結束（不打開聊天視窗）
+    Dismiss,
     /// 選單「放大／縮小文字」
     Font {
         size: u32,
@@ -310,6 +312,8 @@ struct Chat {
     quick: bool,
     /// 快速提問按了放大、但 AI 還在回答：視窗先藏起來，回答完再請聊天視窗重新讀，然後結束
     leaving: bool,
+    /// 結束時不要打開聊天視窗（快速提問點到外面關掉的）
+    quiet: bool,
 }
 
 fn home() -> String {
@@ -392,6 +396,9 @@ fn ui_config() -> Value {
         "petCorner": c.chat_pet_corner,
         "petSize": c.chat_pet_size,
         "lang": crate::i18n::Lang::pick(&c.lang).code(),
+        "quickAutoClose": c.quick_autoclose,
+        "quickPlace": c.quick_place,
+        "quickAnim": c.quick_anim,
     })
 }
 
@@ -833,7 +840,7 @@ impl Chat {
                     self.cur.answering = false;
                 }
                 if self.leaving && matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
-                    if let Some(k) = self.key() {
+                    if let Some(k) = self.key().filter(|_| !self.quiet) {
                         open_in_chat(&k);
                     }
                     return false;
@@ -1153,6 +1160,15 @@ impl Chat {
                     let _ = self.tx.send(Event::Ui(None));
                 }
             },
+            Cmd::Dismiss => {
+                if self.cur.answering {
+                    self.ui.call("hide", &json!(null));
+                    self.leaving = true;
+                    self.quiet = true;
+                } else {
+                    let _ = self.tx.send(Event::Ui(None));
+                }
+            }
             Cmd::Older { before } => {
                 let end = before.min(self.cur.msgs.len());
                 let start = end.saturating_sub(PAGE);
@@ -1506,6 +1522,7 @@ pub fn run(mode: &str) {
         round: 0,
         quick,
         leaving: false,
+        quiet: false,
     };
     // 設定視窗改了 chat.json（來源、預設模型…）就重新讀；每秒看一次
     let mut seen = std::fs::read(prefs::Prefs::file()).unwrap_or_default();
@@ -1522,7 +1539,7 @@ pub fn run(mode: &str) {
         }
         // 快速提問按了放大、在等回答完：回答已經結束（或出錯）就結束這個小視窗
         if chat.leaving && !chat.cur.answering {
-            if let Some(k) = chat.key() {
+            if let Some(k) = chat.key().filter(|_| !chat.quiet) {
                 open_in_chat(&k);
             }
             break;

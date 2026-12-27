@@ -195,6 +195,10 @@ pub struct Config {
     /// 開新對話時用哪個 AI 來源、哪個專案資料夾（空的＝上次用的）
     pub quick_source: String,
     pub quick_cwd: String,
+    /// 快速提問：點到外面就關閉、出現的位置（pet＝人物旁邊、center＝螢幕中間）、彈出動畫
+    pub quick_autoclose: bool,
+    pub quick_place: String,
+    pub quick_anim: bool,
     /// 配色方案（空的＝系統預設）、粗體粗細（500～900）、連字、備用字體
     pub chat_scheme: String,
     pub chat_bold_weight: u32,
@@ -355,6 +359,9 @@ impl Default for Config {
             quick_session: String::new(),
             quick_source: String::new(),
             quick_cwd: String::new(),
+            quick_autoclose: true,
+            quick_place: "pet".into(),
+            quick_anim: true,
             chat_scheme: String::new(),
             chat_bold_weight: 600,
             chat_ligatures: true,
@@ -581,6 +588,9 @@ impl Config {
         self.chat_code_scale = self.chat_code_scale.clamp(70, 150);
         self.chat_width = self.chat_width.clamp(560, 1400);
         self.chat_para = self.chat_para.clamp(50, 250);
+        if self.quick_place != "center" {
+            self.quick_place = "pet".into();
+        }
         if self.quick_target != "session" {
             self.quick_target = "new".into();
         }

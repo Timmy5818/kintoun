@@ -145,7 +145,12 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 ### 快速提問（點桌面寵物，像 Siri；2026-12-27）
 
 - `kintoun --chat quick`：另一個聊天管家（單一視窗用 `quick.port`），畫面 `KINTOUN_UI=quick` → `quick.dart`（`part of 'chat.dart'`，共用排版 mixin `_Render`）。一開始是輸入框＋提示卡，送出後變成回答面板；左上關閉（`exit(0)`）、右上放大（`Cmd::Expand`：連 `chat.port` 送 `kintoun-open <來源/編號>`，沒開就用 `KINTOUN_CHAT_OPEN` 開一個；AI 還在回答就先 `hide`，回答完才結束）。
-- 送去哪：設定 `quick_target`（new／session）、`quick_session`、`quick_source`、`quick_cwd`；設定頁「聊天寵物 → 點人物的快速提問」，清單由管家的 `quick_list` 給。
+- 點人物：有裝聊天就**一律**開快速提問（舊的說話泡泡和「點人物打開聊天」開關已拿掉）。寵物用 `KINTOUN_QUICK_AT="中線,頭頂,腳底"`（左上原點；mac 是點、Windows 是像素）或 `center` 告訴視窗放哪：預設放頭頂上方，上面放不下回答面板（600）才放腳底。
+- 送去哪：設定 `quick_target`（new／session）、`quick_session`、`quick_source`、`quick_cwd`；另有 `quick_place`（pet／center）、`quick_autoclose`、`quick_anim`（經 `ui_config()` 傳給畫面）。設定頁是聊天區的「快速提問」分頁（`ChatQuickPage`，沒裝桌面寵物反白），清單由管家的 `quick_list` 給。
+- 動畫照 Siri：彈出（縮放 0.86→1＋淡入，`Cubic(.2,1.28,.38,1)` 尾巴稍微超過）→ 送出後縮成「思考中」小膠囊（轉圈的 8 個點）→ 有回答就從膠囊長成直立面板（440×600），內容等玻璃長到一半才淡入。玻璃顏色是 Flutter 畫的上深下淺漸層＋下緣較亮的邊。
+- 點到外面：mac 監聽 `didResignKey`、Windows 是 `WM_ACTIVATE` 的 WA_INACTIVE，都叫 Dart 的 `blur`；選檔時（`_picking`）和剛打開 0.8 秒內不算。點到畫布透明處也算外面。關掉時 AI 還在回答就送 `dismiss`：管家先藏視窗、回答完安靜結束（`quiet`，不打開聊天視窗）。
+- **mac 的快速提問視窗大小固定 680×680**，玻璃（`NSVisualEffectView`）每一格照 Dart 的 `shape` 移動（`[x,y,w,h,圓角,透明度]`，`final` 時才重算影子）。兩個大坑：①**整個透明的視窗系統會當成被蓋住，Flutter 不畫任何東西**→ 視窗底色要用 `alpha 0.004` 的黑色。②**這個視窗裡 Flutter 的 Ticker 時間不會往前走**（AnimationController 一直停在 0），動畫改用自己的 `Stopwatch`＋`Timer.periodic` 去設 `_ctl.value`。
+- 實測：`KINTOUN_QUICK_AT=… KINTOUN_QUICK_ASK=問題 kintoun --chat quick` 自動送出；`ffmpeg -f avfoundation -pixel_format nv12 -i "0:none"` 錄螢幕看動畫（要先有螢幕錄製權限）。使用者同時在用電腦時，他的點擊會觸發「點到外面就關閉」，測試前先暫時關掉這個設定。
 - **macOS 半透明視窗的坑**：模糊是系統的 `NSVisualEffectView`（hudWindow、深色外觀），放在視窗內容的後面一層，形狀由 Dart 的 `shape` 給（左上原點，Swift 要換成左下）。**Flutter 一定要放在 `NSSplitViewController` 裡**：直接當 contentViewController 或自己包一層 View 的話，這個透明視窗裡 Flutter 完全收不到點擊（打字可以）；分割視窗的項目要設 `minimumThickness`，不然改大小時被擠成 0、Impeller 會當掉。`isMovableByWindowBackground` 不能開（透明的 Flutter 會讓每次點擊都變成拖視窗），改由 Dart 在空白處 `drag`。視窗要 `isRestorable = false`，不然下次打開的聊天視窗會被套用這個小視窗的位置和大小。
 - **Windows**：`flutter_window.cpp` 的 `SetupQuick()`：WS_POPUP、DWM 壓克力（`DWMWA_SYSTEMBACKDROP_TYPE`=3，舊版用 `SetWindowCompositionAttribute`）、圓角、最上層、不出現在工作列；第一次 `setup` 放到滑鼠旁邊，之後改大小貼著人物那一邊。
 

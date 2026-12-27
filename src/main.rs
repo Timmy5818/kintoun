@@ -367,7 +367,15 @@ impl App {
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
-        if let Ok(mut c) = std::process::Command::new(exe)
+        let mut cmd = std::process::Command::new(exe);
+        // 快速提問放在人物頭頂上方：告訴它人物的中線和頭頂（左上角原點；macOS 是點、Windows 是實際像素）
+        if mini && self.config.quick_place == "center" {
+            cmd.env("KINTOUN_QUICK_AT", "center");
+        } else if mini && let Some(ui) = &self.ui {
+            let r = &ui.pet.rect;
+            cmd.env("KINTOUN_QUICK_AT", format!("{:.0},{:.0},{:.0}", r.x + r.w / 2.0, r.y, r.y + r.h));
+        }
+        if let Ok(mut c) = cmd
             .arg("--chat")
             .arg(if mini { "quick" } else { "" })
             .stdin(std::process::Stdio::null())

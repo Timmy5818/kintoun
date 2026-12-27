@@ -19,6 +19,7 @@ Widget page() => switch (shell.tab) {
       'c_look' => ChatLookPage(), // 不要 const：設定改了要重畫
       'c_keys' => ChatKeysPage(), // 不要 const：設定改了要重畫
       'c_pet' => ChatPetPage(), // 不要 const：設定改了要重畫
+      'c_quick' => ChatQuickPage(), // 不要 const：設定改了要重畫
       'ai' => AiPage(),
       'who' => WhoPage(),
       'look' => LookPage(),
