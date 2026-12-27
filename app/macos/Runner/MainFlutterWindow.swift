@@ -362,7 +362,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   @objc private func noop() {}
 
   // ── 快速提問（點人物跳出來的半透明小視窗，像 Siri）──
-  private var blurs: [NSVisualEffectView] = []
+  private var blurs: [NSView] = []
   private var quickBox: NSView?
   /// 內容貼著哪一邊：bottom（在人物上面，往上長）、top（在人物下面，往下長）、center（螢幕中間）
   private var quickAnchor = "bottom"
@@ -417,11 +417,12 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       vis = (NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
       // 預設放在頭頂上方；上面放不下（至少要放得下回答面板）才放到腳底下
       if head + 600 <= vis.maxY || feet - 600 < vis.minY {
+        // 畫布四邊留 40 給陰影：玻璃底邊離頭頂 8
         quickAnchor = "bottom"
-        o = NSPoint(x: cx - size.width / 2, y: head - 4)
+        o = NSPoint(x: cx - size.width / 2, y: head + 8 - 40)
       } else {
         quickAnchor = "top"
-        o = NSPoint(x: cx - size.width / 2, y: feet + 4 - size.height)
+        o = NSPoint(x: cx - size.width / 2, y: feet - 8 + 40 - size.height)
       }
     } else {
       vis = (NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main)?.visibleFrame ?? .zero
@@ -444,10 +445,20 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     guard let w = window, let box = quickBox, let content = w.contentView else { return }
     let rects = (a["rects"] as? [[NSNumber]] ?? []).map { $0.map { CGFloat($0.doubleValue) } }
     while blurs.count < rects.count {
-      let v = NSVisualEffectView()
-      v.material = .hudWindow
-      v.blendingMode = .behindWindow
-      v.state = .active
+      // macOS 26 以後用系統真正的 Liquid Glass（跟 Siri 一樣會透出後面的顏色、邊緣有光）；舊系統用模糊
+      let v: NSView
+      if #available(macOS 26.0, *), ProcessInfo.processInfo.environment["KINTOUN_QUICK_BLUR"] == nil {
+        let g = NSGlassEffectView()
+        g.style = .regular
+        g.tintColor = NSColor.black.withAlphaComponent(0.18)
+        v = g
+      } else {
+        let b = NSVisualEffectView()
+        b.material = .hudWindow
+        b.blendingMode = .behindWindow
+        b.state = .active
+        v = b
+      }
       box.addSubview(v, positioned: .below, relativeTo: content)
       blurs.append(v)
     }
@@ -461,7 +472,11 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       // Dart 給的是左上角原點；這一層是左下角原點
       v.frame = NSRect(x: r[0], y: H - r[1] - r[3], width: r[2], height: r[3])
       let rad = min(r[4], r[2] / 2, r[3] / 2)
-      if v.maskImage?.capInsets.top != rad { v.maskImage = Self.roundMask(rad) }
+      if #available(macOS 26.0, *), let g = v as? NSGlassEffectView {
+        g.cornerRadius = rad
+      } else if let b = v as? NSVisualEffectView, b.maskImage?.capInsets.top != rad {
+        b.maskImage = Self.roundMask(rad)
+      }
       v.alphaValue = r.count >= 6 ? r[5] : 1
     }
     CATransaction.commit()

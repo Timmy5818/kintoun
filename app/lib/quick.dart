@@ -202,7 +202,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   /// 這個狀態要的玻璃（畫布座標）
   List<_G> _geo(_Q q) {
     final win = Platform.isWindows;
-    const m = 14.0; // 留給影子
+    const m = 40.0; // 留給影子（陰影往下 18、模糊 30）
     // 每個狀態的大小
     final (bw, bh) = switch (q) { _Q.idle => (620.0, 236.0), _Q.think => (210.0, 46.0), _Q.answer => (440.0, 600.0) };
     // Windows：畫布就是這個狀態的大小
@@ -424,7 +424,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
           behavior: HitTestBehavior.opaque,
           onPanStart: (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('drag') : _call('drag'),
           child: CustomPaint(
-            painter: _GlassPaint(g.r, g.a, Platform.isWindows),
+            painter: _GlassPaint(g.r, g.a, Platform.isWindows, shadow: Platform.isMacOS),
             foregroundPainter: _RimPaint(g.r, g.a),
             child: content == null || ca <= .01
                 ? const SizedBox.expand()
@@ -676,11 +676,23 @@ extension on _G {
 /// 玻璃的顏色：上面深、往下越來越透明（後面是系統的模糊）
 class _GlassPaint extends CustomPainter {
   final double r, a;
-  final bool win;
-  _GlassPaint(this.r, this.a, this.win);
+  final bool win, shadow;
+  _GlassPaint(this.r, this.a, this.win, {this.shadow = false});
   @override
   void paint(Canvas c, Size s) {
     final rr = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(math.min(r, math.min(s.width, s.height) / 2)));
+    // 陰影（只畫在玻璃外面，不然會把玻璃弄髒）：一層大而淡、一層小而貼近，像 Siri 浮在桌面上
+    if (shadow && a > .01) {
+      c.save();
+      c.clipPath(Path.combine(PathOperation.difference, Path()..addRect((Offset.zero & s).inflate(120)), Path()..addRRect(rr.deflate(.5))));
+      c.drawRRect(rr.shift(const Offset(0, 18)), Paint()
+        ..color = Colors.black.withValues(alpha: .34 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 30));
+      c.drawRRect(rr.shift(const Offset(0, 3)), Paint()
+        ..color = Colors.black.withValues(alpha: .22 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      c.restore();
+    }
     final top = win ? .78 : .66, bottom = win ? .40 : .10;
     c.drawRRect(
       rr,
@@ -695,7 +707,7 @@ class _GlassPaint extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GlassPaint o) => o.r != r || o.a != a;
+  bool shouldRepaint(_GlassPaint o) => o.r != r || o.a != a || o.shadow != shadow;
 }
 
 /// 玻璃的邊：上面很淡、下緣比較亮（光從下面透上來的感覺）
