@@ -1825,6 +1825,11 @@ final class ToolbarJelly {
         vel += a * dt
         v += vel * dt
       }
+      // 按鈕、選單自己處理滑鼠時，放開的事件不會經過這裡（例如「⋯」一按就跳選單）：
+      // 每一格自己看滑鼠是不是已經放開，放開了就回彈，不然會一直卡在放大、計時器也停不下來
+      if self.sTo != 1, NSEvent.pressedMouseButtons & 1 == 0 {
+        self.sTo = 1; self.oxTo = 0; self.oyTo = 0; self.stiff = 300; self.damp = 11
+      }
       step(&self.sv, &self.sVel, self.sTo)
       step(&self.ox, &self.oxVel, self.oxTo)
       step(&self.oy, &self.oyVel, self.oyTo)
@@ -1859,7 +1864,12 @@ final class ToolbarJelly {
     sv = 1; sVel = 0; ox = 0; oy = 0; oxVel = 0; oyVel = 0
     apply()
     icon?.layer?.transform = CATransform3DIdentity
-    for (p, f) in platters { p.frame = f }
+    // 底座放回按下時的位置，再請工具列重新排一次（彈的途中工具列可能換過位置，例如收合側欄）
+    for (p, f) in platters {
+      p.frame = f
+      p.superview?.needsLayout = true
+    }
+    window?.contentView?.superview?.needsLayout = true
     icon = nil
     platters = []
   }

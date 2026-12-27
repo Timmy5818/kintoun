@@ -21,6 +21,7 @@ import 'i18n.dart' as i18n;
 import 'menu.dart';
 import 'ui.dart';
 import 'win_frame.dart';
+import 'clock.dart';
 
 part 'quick.dart';
 
@@ -995,15 +996,20 @@ Future<void> tickTest() async {
   final log = Platform.environment['KINTOUN_TICK_LOG'];
   if (log == null) return;
   await Future.delayed(const Duration(seconds: 8));
-  var last = Duration.zero;
+  var last = Duration.zero, mark = Duration.zero;
   var n = 0;
+  final sw = Stopwatch()..start();
   final tk = Ticker((d) {
-    last = d;
+    if (sw.elapsedMilliseconds < 1500) {
+      mark = d; // 前 1.5 秒讓計時判斷完，只算最後 1 秒
+      return;
+    }
+    last = d - mark;
     n++;
   })..start();
-  await Future.delayed(const Duration(milliseconds: 1000));
+  await Future.delayed(const Duration(milliseconds: 2500));
   tk.dispose();
-  File(log).writeAsStringSync('ui=${Platform.environment['KINTOUN_UI']} ticks=$n last=$last impeller=${Platform.environment['KINTOUN_GLASS']}\n', mode: FileMode.append);
+  File(log).writeAsStringSync('ui=${Platform.environment['KINTOUN_UI']} ticks=$n last=$last impeller=${Platform.environment['KINTOUN_GLASS']} stuck=${ClockBinding.stuck}\n', mode: FileMode.append);
 }
 
 /// 開發用：KINTOUN_PRESS_AT=x,y（畫面座標）時，打開 6 秒後在那裡模擬滑鼠按住 2 秒再放開，
@@ -2482,18 +2488,7 @@ class _BarState extends State<_Bar> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final title = chat.opened ? (chat.title.isEmpty ? tr('新對話') : chat.title) : '';
-    // 新對話（還在選 AI）和剛打開的畫面不顯示搜尋和選單
-    final tools = chat.opened && !(chat.picking && chat.msgs.isEmpty);
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(color: _C.bg, border: Border(bottom: BorderSide(color: _C.line))),
-      child: WinDrag(child: Stack(fit: StackFit.expand, children: [
-        // 標題：放在整條的正中間，最寬 280，太長變「…」
-        Center(
-          child: ConstrainedBox(
+  Widget _titleBox(String title) => ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 280),
             child: editing
                 ? TextField(
@@ -2517,16 +2512,25 @@ class _BarState extends State<_Bar> {
                       child: Text(title, style: _s(13, w: FontWeight.w600, h: 1.2), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                   ),
-          ),
-        ),
-        Row(children: [
+          );
+
+  @override
+  Widget build(BuildContext context) {
+    final title = chat.opened ? (chat.title.isEmpty ? tr('新對話') : chat.title) : '';
+    // 新對話（還在選 AI）和剛打開的畫面不顯示搜尋和選單
+    final tools = chat.opened && !(chat.picking && chat.msgs.isEmpty);
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(color: _C.bg, border: Border(bottom: BorderSide(color: _C.line))),
+      // 標題放在左邊按鈕和右邊工具之間的空間正中間（不是整條的正中間），太長就變「…」，不會蓋到搜尋框
+      child: WinDrag(child: Row(children: [
           const SizedBox(width: 6),
           if (chat.sideHidden)
             _barBtn(Icons.view_sidebar_outlined, '打開側欄', () {
               chat.sideHidden = false;
               chat.notify();
             }),
-          const Spacer(),
+          Expanded(child: Center(child: _titleBox(title))),
           if (tools) ...[
             _search(),
             const SizedBox(width: 6),
@@ -2534,8 +2538,7 @@ class _BarState extends State<_Bar> {
           ],
           // Windows：右上角是自己畫的最小化、最大化、關閉
           if (Platform.isWindows) ...[const SizedBox(width: 6), WinCaption(dark: _C.d, height: 43)] else const SizedBox(width: 8),
-        ]),
-      ])),
+        ])),
     );
   }
 }

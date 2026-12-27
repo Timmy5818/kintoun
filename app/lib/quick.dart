@@ -657,10 +657,12 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
 
   /// 貼上：剪貼簿有圖片或檔案就當附件；沒有就照一般文字貼上（onlyFiles 時什麼都不做）
   Future<void> _paste({bool onlyFiles = false}) async {
+    if (_clipWait != null) return; // 上一次還在等剪貼簿：不要重複問（回應會對錯）
     final c = Completer<List<String>>();
     _clipWait = c;
     Bridge.send({'cmd': 'clip'});
     final files = await c.future.timeout(const Duration(seconds: 3), onTimeout: () => const <String>[]);
+    if (identical(_clipWait, c)) _clipWait = null;
     if (files.isNotEmpty) {
       chat.files.addAll(files.where((f) => !chat.files.contains(f)));
       chat.notify();

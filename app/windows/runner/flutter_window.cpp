@@ -24,13 +24,20 @@ int FrameY(HWND h) {
   const UINT dpi = GetDpiForWindow(h);
   return GetSystemMetricsForDpi(SM_CYFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
 }
+// 右上角自己畫的最小化、最大化、關閉（3 顆 × 46 寬）：上緣也要按得到按鈕，不能變成拉大小
+bool InCaption(HWND h, LONG x) {
+  RECT rc;
+  GetClientRect(h, &rc);
+  const double k = GetDpiForWindow(h) / 96.0;
+  return x >= rc.right - static_cast<LONG>(3 * 46 * k) && x < rc.right - FrameX(h);
+}
 // Flutter 畫面最上面幾個像素讓給外層視窗，才能從上緣拉動改大小
 LRESULT CALLBACK TopEdge(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR ref) {
   if (msg == WM_NCHITTEST) {
     HWND top = reinterpret_cast<HWND>(ref);
     POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
     ScreenToClient(top, &pt);
-    if (!IsZoomed(top) && pt.y >= 0 && pt.y < FrameY(top)) return HTTRANSPARENT;
+    if (!IsZoomed(top) && pt.y >= 0 && pt.y < FrameY(top) && !InCaption(top, pt.x)) return HTTRANSPARENT;
   }
   return DefSubclassProc(h, msg, w, l);
 }
@@ -197,7 +204,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         if (hit != HTCLIENT) return hit;
         POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
         ScreenToClient(hwnd, &pt);
-        if (!IsZoomed(hwnd) && pt.y < FrameY(hwnd)) return HTTOP;
+        if (!IsZoomed(hwnd) && pt.y < FrameY(hwnd)) {
+          RECT rc;
+          GetClientRect(hwnd, &rc);
+          if (pt.x < FrameX(hwnd)) return HTTOPLEFT;
+          if (pt.x >= rc.right - FrameX(hwnd)) return HTTOPRIGHT;
+          if (!InCaption(hwnd, pt.x)) return HTTOP;
+        }
         return HTCLIENT;
       }
       break;

@@ -1013,7 +1013,7 @@ class _TransferWinState extends State<TransferWin> {
               ]),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                child: t(ex ? 'API 金鑰：目前沒有儲存任何金鑰，加入聊天功能之後才會用到。' : '匯入前會自動備份目前的設定，可以到「一般」復原。同名的人物會兩個都留著，不會覆蓋。', style: dimS),
+                child: t(ex ? '這裡不包含聊天的設定和 API 金鑰；那些要到「聊天備份」另外匯出。' : '匯入前會自動備份目前的設定，可以到「一般」復原。同名的人物會兩個都留著，不會覆蓋。', style: dimS),
               ),
             ],
           ]),

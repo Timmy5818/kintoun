@@ -1629,11 +1629,24 @@ fn clip_files() -> Vec<String> {
     {
         return list.into_iter().map(|p| p.to_string_lossy().into_owned()).collect();
     }
+    // 有文字就照文字貼（Excel、Numbers 複製儲存格時，剪貼簿裡同時有文字和一張圖）
+    if cb.get_text().is_ok_and(|t| !t.trim().is_empty()) {
+        return vec![];
+    }
     let Ok(img) = cb.get_image() else {
         return vec![];
     };
     let dir = std::env::temp_dir().join("kintoun-paste");
     let _ = std::fs::create_dir_all(&dir);
+    // 貼過的圖留一天就清掉，不要越積越多
+    if let Ok(list) = std::fs::read_dir(&dir) {
+        let day = std::time::Duration::from_secs(24 * 3600);
+        for e in list.flatten() {
+            if e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().unwrap_or_default() > day) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
     let path = dir.join(format!("{}.png", chrono::Local::now().format("%Y%m%d-%H%M%S-%3f")));
     let Ok(f) = std::fs::File::create(&path) else {
         return vec![];
