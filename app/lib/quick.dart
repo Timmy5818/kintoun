@@ -185,6 +185,28 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     }
     Bridge.on('hide', (_) => _hideWin());
     Bridge.on('reshow', (_) => _reshow());
+    // 開發用：KINTOUN_HOVER_AT=x,y;x,y…（畫面座標）打開 5 秒後依序把滑鼠移過去，記下系統的游標
+    final hv = Platform.environment['KINTOUN_HOVER_AT'], hl = Platform.environment['KINTOUN_PRESS_LOG'];
+    if (hv != null && hl != null) {
+      Future.delayed(const Duration(seconds: 5), () async {
+        File(hl).writeAsStringSync('start\n', mode: FileMode.append);
+        final b = GestureBinding.instance;
+        b.handlePointerEvent(const PointerAddedEvent(position: Offset(1, 1), kind: PointerDeviceKind.mouse));
+        for (final pt in hv.split(';')) {
+          final v = pt.split(',').map(double.parse).toList();
+          final pos = Offset(v[0], v[1]);
+          b.handlePointerEvent(PointerHoverEvent(position: pos, kind: PointerDeviceKind.mouse));
+          await Future.delayed(const Duration(milliseconds: 400));
+          String c;
+          try {
+            c = '${await _call('cursorName')}';
+          } catch (e) {
+            c = 'err $e';
+          }
+          File(hl).writeAsStringSync('$pt -> $c\n', mode: FileMode.append);
+        }
+      });
+    }
     _init();
   }
 
