@@ -107,18 +107,11 @@ class MiscPage extends StatelessWidget {
         ]),
         dimRow('只會改變設定視窗的文字和按鈕大小。人物的大小在「外觀與位置」調整。'),
       ]),
-      h2('介面語言'),
       Card2([
-        for (final (k, n) in [('sys', '跟隨系統'), ...langNames])
-          Tap(
-            onTap: () => _set('lang', k),
-            child: R([
-              Expanded(child: Text(k == 'sys' ? tr(n) : n, style: body)),
-              Opacity(opacity: C['lang'] == k ? 1 : 0, child: ico('check', 17, p.blue)),
-            ]),
-          ),
-      ]),
-      Card2([
+        R([
+          gt('介面語言'),
+          Pick<String>([for (final (k, n) in [('sys', '跟隨系統'), ...langNames]) (k, k == 'sys' ? tr(n) : n, true)], '${C['lang']}', (k) => _set('lang', k)),
+        ]),
         R([gt('漢字標示假名', '打開後，編輯台詞時才能加假名；關掉時只顯示漢字。'), Sw(C['kana'] == true, (v) => _set('kana', v))]),
       ]),
       h2('全部設定'),

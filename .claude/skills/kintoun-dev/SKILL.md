@@ -154,6 +154,8 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - **Windows 的標題列是自己畫的**（設定、聊天視窗；快速提問沒有標題列）：runner 的 `SetupFrame` 用 `WM_NCCALCSIZE` 拿掉系統標題列、留左右下的縮放邊，`WM_NCHITTEST` 讓最上面幾像素變成 `HTTOP`（Flutter 畫面那幾像素用子類別回 `HTTRANSPARENT`）。Dart 的 `win_frame.dart`：`WinDrag`（空白處拖動、按兩下放大，拖動層放在內容下面）、`WinCaption`（最小化／最大化／關閉，Segoe Fluent Icons 字型）。`maxState` 由 `WM_SIZE` 送來。
 - **設定視窗只有一條側欄**：最上面「一般」（開機、語言、介面大小、全部設定的匯出匯入，兩邊共用），接著「聊天」「桌面寵物」兩區，最後「關於」。沒裝的那區反白，點進去只顯示要安裝的提示（`Side.missingFor`）。`goArea('chat'|'pet')` 只是跳到那區的第一頁。
 - **快速提問裡的按鈕**：拖動視窗只在玻璃空白處（拖動層在內容下面），不然滑鼠按下晃 2 像素就變成拖視窗、按鈕按不下去。收起來之後 AI 才要問權限時，管家送 `reshow` 把視窗叫回來（不然 AI 一直等、程式結束不了）。
+- **macOS 聊天視窗、快速提問的畫面時間會卡住**：引擎給的每一格時間都一樣（一秒還會跑 300～400 格），所有 AnimationController／Ticker 都停在第一格（玻璃按鈕按住沒反應就是這樣）。設定視窗正常，原因沒找到（不是分割視窗、也不是太早顯示視窗）。解法是 `clock.dart` 的 `ClockBinding`：每一格改用自己的碼錶當時間、重畫限制每秒 120 格；`main()` 一開始用它取代 `WidgetsFlutterBinding.ensureInitialized()`。量法：`KINTOUN_TICK_LOG=檔案`（8 秒後量 1 秒，寫 ticks 和經過時間）；`KINTOUN_PRESS_AT=x,y[,拖動距離]` 模擬按住（`KINTOUN_PRESS_LOG` 記下打到哪個元件）。
+- **macOS 的下拉選單都是系統原生的**：`showGlassMenu` 在 macOS 上改叫原生 `popup`（`NativePopup`，打勾的那項對齊按鈕）；設定視窗走 `goku/win`、聊天視窗走 `goku/chat`（`nativeMenuChannel`）。有自己畫的內容（例如顏色格子）才用玻璃選單。
 - **macOS 26 的系統 Liquid Glass 沒有按住的果凍效果**（27 才有），按鈕一律用 liquid_glass_widgets 的 `GlassButton`／`GlassIconButton`（`GlassTap` 在完整玻璃模式下就是 `GlassButton.custom`）。
 - **選單列（通知區域）圖示**是 `assets/tray.png`（App 圖示縮成 64）。有裝聊天時左鍵叫出快速提問（`KINTOUN_QUICK_AT=center`，放在螢幕中間），右鍵才是選單。
 - **台詞泡泡**（Rust `canvas.rs` 的 `bubble`）是深色半透明玻璃＋陰影＋尾巴，前 0.42 秒彈出；字色太暗（預設黑字）會自動改白字。`KINTOUN_BUBBLE_AGE=秒 kintoun --snapshot 檔 idle 0 260 台詞` 可以離線看某一格。

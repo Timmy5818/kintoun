@@ -1,5 +1,7 @@
 // 半透明的彈出選單（照 macOS 選單的樣子畫）：後面霧化、圓角、細邊、選到的那行藍底白字。
 // Windows 的所有選單，以及 macOS 上沒有系統選單可用的地方，都用這個。
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +35,9 @@ class GlassMenuItem<T> {
         divider = false;
 }
 
+/// macOS 用系統原生的選單（設定視窗走 goku/win；聊天視窗、快速提問開始時改成 goku/chat）
+MethodChannel? nativeMenuChannel = Platform.isMacOS ? const MethodChannel('goku/win') : null;
+
 /// 在 `anchor`（整個視窗座標的方框）下面打開；下面放不下就往上開。回傳選到的值。
 Future<T?> showGlassMenu<T>({
   required BuildContext context,
@@ -42,7 +47,24 @@ Future<T?> showGlassMenu<T>({
   double minWidth = 0,
   double maxHeight = 420,
   bool showChecks = true,
-}) {
+}) async {
+  // macOS：交給系統畫（跟原生的下拉選單一樣，打勾的那項對齊按鈕）；有自己畫的內容才用下面的玻璃選單
+  final ch = nativeMenuChannel;
+  if (ch != null && items.every((i) => i.custom == null)) {
+    final r = await ch.invokeMethod<int>('popup', {
+      'items': [for (final i in items) i.divider ? '-' : i.label],
+      'disabled': [for (final (k, i) in items.indexed) if (!i.divider && !i.enabled) k],
+      'danger': [for (final (k, i) in items.indexed) if (i.danger) k],
+      'checked': showChecks ? items.indexWhere((i) => i.checked) : -1,
+      'x': anchor.left,
+      'y': anchor.top,
+      'h': anchor.height,
+      'w': math.max(minWidth, anchor.width),
+    });
+    if (r == null || r < 0 || r >= items.length) return null;
+    return items[r].value;
+  }
+  if (!context.mounted) return null;
   return Navigator.of(context).push<T>(_MenuRoute<T>(anchor, items, dark, minWidth, maxHeight, showChecks));
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'bridge.dart';
 import 'glass.dart';
 import 'chat.dart';
+import 'clock.dart';
 import 'i18n.dart';
 import 'model.dart';
 import 'shell.dart';
@@ -16,7 +17,7 @@ import 'ui.dart';
 import 'win.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  ClockBinding.ensureInitialized(); // 自己的計時（macOS 聊天視窗的動畫才會動）
   await initGlass();
   // 解碼好的圖最多留 24 MB（預設 100 MB）；人物都已經縮成顯示大小，夠用了
   PaintingBinding.instance.imageCache
@@ -30,6 +31,8 @@ Future<void> main() async {
     model.init = {'mac': Platform.isMacOS};
     startChat();
     chatShots();
+    pressTest();
+    tickTest();
     return runApp(const ChatApp());
   }
   // 快速提問（點桌面寵物跳出來的半透明小視窗）
@@ -41,6 +44,8 @@ Future<void> main() async {
     chatShots();
     return runApp(const QuickApp());
   }
+  tickTest();
+  pressTest();
   Bridge.on('init', (a) {
     model.init = Map<String, dynamic>.from(a)..['mac'] = Platform.isMacOS;
     model.data(a, force: true);

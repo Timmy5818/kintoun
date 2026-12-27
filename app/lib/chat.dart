@@ -490,6 +490,7 @@ void trace(String m) {
 }
 
 void startChat() {
+  nativeMenuChannel = Platform.isMacOS ? _native : null; // macOS 的下拉選單交給系統
   // 開發用截圖：視窗被蓋住時系統會暫停重畫，強迫它畫
   if (Platform.environment['GOKU_WINSHOT'] != null) {
     Timer.periodic(const Duration(milliseconds: 500), (_) => SchedulerBinding.instance.scheduleForcedFrame());
@@ -989,6 +990,60 @@ void regenerate() {
 
 // 開發用：KINTOUN_CHAT_SHOT=資料夾 時每 3 秒把聊天畫面（Flutter 畫的部分）存成 c00.png、c01.png…
 final chatShotKey = GlobalKey();
+/// 開發用：KINTOUN_TICK_LOG=檔案 時，打開 8 秒後量一次動畫計時有沒有在走（寫進檔案）
+Future<void> tickTest() async {
+  final log = Platform.environment['KINTOUN_TICK_LOG'];
+  if (log == null) return;
+  await Future.delayed(const Duration(seconds: 8));
+  var last = Duration.zero;
+  var n = 0;
+  final tk = Ticker((d) {
+    last = d;
+    n++;
+  })..start();
+  await Future.delayed(const Duration(milliseconds: 1000));
+  tk.dispose();
+  File(log).writeAsStringSync('ui=${Platform.environment['KINTOUN_UI']} ticks=$n last=$last impeller=${Platform.environment['KINTOUN_GLASS']}\n', mode: FileMode.append);
+}
+
+/// 開發用：KINTOUN_PRESS_AT=x,y（畫面座標）時，打開 6 秒後在那裡模擬滑鼠按住 2 秒再放開，
+/// 拿來截圖看按鈕按住時的玻璃效果（測試工具沒有點擊權限時用）
+Future<void> pressTest() async {
+  final at = Platform.environment['KINTOUN_PRESS_AT'];
+  if (at == null) return;
+  final v = at.split(',').map(double.parse).toList();
+  final pos = Offset(v[0], v[1]), end = Offset(v[0] + (v.length > 2 ? v[2] : 0), v[1]);
+  await Future.delayed(const Duration(seconds: 6));
+  final b = GestureBinding.instance;
+  final log = Platform.environment['KINTOUN_PRESS_LOG'];
+  if (log != null) {
+    final r = HitTestResult();
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    RendererBinding.instance.hitTestInView(r, pos, view.viewId);
+    File(log).writeAsStringSync('size=${view.physicalSize / view.devicePixelRatio}\n${r.path.map((e) => e.target.runtimeType).join('\n')}');
+  }
+  b.handlePointerEvent(PointerAddedEvent(position: pos, kind: PointerDeviceKind.mouse));
+  b.handlePointerEvent(PointerHoverEvent(position: pos, kind: PointerDeviceKind.mouse));
+  await Future.delayed(const Duration(milliseconds: 300));
+  b.handlePointerEvent(PointerDownEvent(position: pos, kind: PointerDeviceKind.mouse, buttons: kPrimaryButton, pointer: 7));
+  if (log != null) {
+    // 這個視窗的動畫計時有沒有在走
+    var last = Duration.zero;
+    final tk = Ticker((d) => last = d)..start();
+    await Future.delayed(const Duration(milliseconds: 500));
+    tk.dispose();
+    File(log).writeAsStringSync('\nticker after 500ms: $last life=${SchedulerBinding.instance.lifecycleState} frames=${SchedulerBinding.instance.framesEnabled}', mode: FileMode.append);
+  }
+  // 慢慢往旁邊拖（看果凍拉伸）
+  for (var i = 1; i <= 20; i++) {
+    await Future.delayed(const Duration(milliseconds: 50));
+    final p = Offset.lerp(pos, end, i / 20)!;
+    b.handlePointerEvent(PointerMoveEvent(position: p, kind: PointerDeviceKind.mouse, buttons: kPrimaryButton, pointer: 7));
+  }
+  await Future.delayed(const Duration(milliseconds: 1000));
+  b.handlePointerEvent(PointerUpEvent(position: end, kind: PointerDeviceKind.mouse, pointer: 7));
+}
+
 Future<void> chatShots({String env = 'KINTOUN_CHAT_SHOT', String prefix = 'c', GlobalKey? key}) async {
   final dir = Platform.environment[env];
   if (dir == null) return;
