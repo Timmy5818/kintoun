@@ -34,11 +34,6 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
-  {
-    wchar_t ui[16] = {0};
-    GetEnvironmentVariableW(L"KINTOUN_UI", ui, 16);
-    if (wcscmp(ui, L"quick") == 0) SetupQuick();
-  }
 
   // 拿到資料、決定好大小才顯示（setup），避免閃一下空白
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
@@ -103,6 +98,13 @@ bool FlutterWindow::OnCreate() {
   // Flutter can complete the first frame before the "show window" callback is
   // registered. The following call ensures a frame is pending to ensure the
   // window is shown. It is a no-op if the first frame hasn't completed yet.
+  // 快速提問的外觀要等 goku/win 準備好之後才改（改外觀要一點時間，Dart 那邊可能已經在叫 setup 了）
+  {
+    wchar_t ui[16] = {0};
+    GetEnvironmentVariableW(L"KINTOUN_UI", ui, 16);
+    if (wcscmp(ui, L"quick") == 0) SetupQuick();
+  }
+
   flutter_controller_->ForceRedraw();
 
   return true;

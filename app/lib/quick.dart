@@ -120,10 +120,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
     // Windows：視窗藏著時 Flutter 不會畫，等「畫完一格」會永遠等不到；第一次直接叫 setup 讓它顯示
     if (Platform.isWindows && !_shown) {
       _shown = true;
-      trace('setup $w x $h');
-      const MethodChannel('goku/win')
-          .invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')})
-          .then((_) => trace('setup ok'), onError: (e) => trace('setup error $e'));
+      _winSetup(w, h);
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -133,6 +130,20 @@ class _QuickState extends State<_Quick> with _Render<_Quick> {
         _call('shape', {'w': w, 'h': h, 'rects': rects});
       }
     });
+  }
+
+  /// Windows：叫 runner 顯示視窗。程式剛開時 goku/win 可能還沒準備好，失敗就等一下再試
+  Future<void> _winSetup(double w, double h, [int tries = 0]) async {
+    try {
+      await const MethodChannel('goku/win').invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
+      trace('setup ok');
+    } on MissingPluginException {
+      trace('setup not ready ($tries)');
+      if (tries < 50) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        return _winSetup(w, h, tries + 1);
+      }
+    }
   }
 
   /// 現在要送去哪裡：接著哪段對話，或是哪個 AI＋哪個資料夾

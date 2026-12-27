@@ -723,8 +723,18 @@ void startChat() {
   Bridge.start();
   Bridge.send({'cmd': 'ready'});
   // Windows 的視窗由 runner 建立；聊天視窗要大一點（快速提問自己決定大小）
-  if (Platform.isWindows && Platform.environment['KINTOUN_UI'] != 'quick') {
-    const MethodChannel('goku/win').invokeMethod('setup', {'title': '筋斗雲', 'w': 1120.0, 'h': 740.0, 'minW': 760.0, 'minH': 480.0, 'zoom': 1.0});
+  if (Platform.isWindows && Platform.environment['KINTOUN_UI'] != 'quick') _winChatSetup();
+}
+
+/// Windows 的聊天視窗：叫 runner 顯示；goku/win 還沒準備好就等一下再試（不然視窗一直藏著）
+Future<void> _winChatSetup([int tries = 0]) async {
+  try {
+    await const MethodChannel('goku/win').invokeMethod('setup', {'title': '筋斗雲', 'w': 1120.0, 'h': 740.0, 'minW': 760.0, 'minH': 480.0, 'zoom': 1.0});
+  } on MissingPluginException {
+    if (tries < 50) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      return _winChatSetup(tries + 1);
+    }
   }
 }
 
