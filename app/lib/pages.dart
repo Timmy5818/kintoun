@@ -11,8 +11,16 @@ import 'settings_chat.dart';
 import 'ui.dart';
 import 'win.dart';
 
-Widget page() => switch (shell.tab) {
-      'home' => HomePage(), // 不要 const：設定改了要重畫
+Widget page() {
+  // 沒裝的那一區：只顯示要安裝的提示（聊天寵物、快速提問的頁面自己會說明）
+  final miss = Side.missingFor(shell.tab);
+  if (miss != null && shell.tab != 'c_pet' && shell.tab != 'c_quick') {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [needInstall(miss)]);
+  }
+  return _page();
+}
+
+Widget _page() => switch (shell.tab) {
       'c_general' => ChatGeneralPage(), // 不要 const：設定改了要重畫
       'c_sources' => ChatSourcesPage(), // 不要 const：設定改了要重畫
       'c_model' => ChatModelPage(), // 不要 const：設定改了要重畫
@@ -61,8 +69,13 @@ class MiscPage extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Card2([
         R([gt('開機自動啟動'), Sw(ST['autostart'] == true, (v) => Bridge.send({'cmd': 'autostart', 'on': v}))]),
-        R([gt('顯示桌面寵物', '關掉時人物會藏起來、不跑動畫，只留聊天視窗。'), Sw(C['pet'] != false, (v) => _set('pet', v))]),
-        if (!hasChat) R([gt('點一下會說話'), Sw(C['talk'] == true, (v) => _set('talk', v))]),
+        if (hasChat)
+          R([
+            gt('開機時打開聊天視窗', '關掉時開機只在背景待命，要用時按快捷鍵或點選單列圖示。自己點開程式時一定會打開。'),
+            Sw(C['chat_at_login'] == true, (v) => _set('chat_at_login', v)),
+          ]),
+        if (hasPet) R([gt('顯示桌面寵物', '關掉時人物會藏起來、不跑動畫，只留聊天視窗。'), Sw(C['pet'] != false, (v) => _set('pet', v))]),
+        if (hasPet && !hasChat) R([gt('點一下會說話'), Sw(C['talk'] == true, (v) => _set('talk', v))]),
       ]),
       h2('介面大小'),
       Card2([

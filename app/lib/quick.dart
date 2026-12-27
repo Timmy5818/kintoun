@@ -145,7 +145,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _pickTimer?.cancel();
     _pickTimer = Timer(const Duration(milliseconds: 400), () => _picking = false);
   }
-  final _born = DateTime.now();
+  DateTime _born = DateTime.now();
 
   bool get open => start >= 0;
   bool get _anim => chat.quickAnim;
@@ -184,6 +184,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       });
     }
     Bridge.on('hide', (_) => _hideWin());
+    Bridge.on('reshow', (_) => _reshow());
     _init();
   }
 
@@ -403,6 +404,22 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _dismiss();
   }
 
+  /// 收起來之後 AI 要問權限：視窗叫回來，回答面板重新彈出
+  void _reshow() {
+    if (!_leaving) return;
+    _leaving = false;
+    _born = DateTime.now();
+    _scrimOn = null;
+    if (Platform.isWindows) {
+      const MethodChannel('goku/win').invokeMethod('show');
+    } else {
+      _call('show');
+    }
+    final g = _geo(_Q.answer);
+    _go(_Q.answer, from: [for (final x in g) x.scaled(.86, 0)], scale: true);
+    _changed();
+  }
+
   void _hideWin() => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('hide') : _call('hide');
 
   /// 放大：請聊天視窗打開這段對話。AI 還在回答時視窗先藏起來（管家會叫 hide），回答完才結束
@@ -475,15 +492,18 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       height: g.h,
       child: IgnorePointer(
         ignoring: _leaving,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanStart: (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('drag') : _call('drag'),
-          child: CustomPaint(
-            painter: _GlassPaint(g.r, g.a, Platform.isWindows, shadow: Platform.isMacOS),
-            foregroundPainter: _RimPaint(g.r, g.a),
-            child: content == null || ca <= .01
-                ? const SizedBox.expand()
-                : ClipRRect(
+        child: CustomPaint(
+          painter: _GlassPaint(g.r, g.a, Platform.isWindows, shadow: Platform.isMacOS),
+          foregroundPainter: _RimPaint(g.r, g.a),
+          // 拖動視窗只在玻璃的空白處：放在內容「下面」，按鈕、輸入框會先接到點擊。
+          // （以前整塊都拖得動，滑鼠按下時晃 2 像素就變成拖視窗，按鈕按不下去）
+          child: Stack(fit: StackFit.expand, children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => Platform.isWindows ? const MethodChannel('goku/win').invokeMethod('drag') : _call('drag'),
+            ),
+            if (content != null && ca > .01)
+              ClipRRect(
                     borderRadius: BorderRadius.circular(g.r),
                     child: Opacity(
                       opacity: ca,
@@ -497,7 +517,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
                       ),
                     ),
                   ),
-          ),
+          ]),
         ),
       ),
     );

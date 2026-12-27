@@ -302,26 +302,8 @@ Widget slideRow(String name, String key, double min, double max, num def, {doubl
 class ChatGeneralPage extends StatelessWidget {
   const ChatGeneralPage({super.key});
   @override
+  // 開機、語言這些兩邊共用的設定在最上面的「一般」；這裡只放聊天自己的備份
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Card2([
-          R([gt('開機自動啟動'), Sw(ST['autostart'] == true, (v) => Bridge.send({'cmd': 'autostart', 'on': v}))]),
-          R([
-            gt('開機時打開聊天視窗', '關掉時開機只在背景待命，要用時按快捷鍵或點圖示。自己點開程式時一定會打開。'),
-            Sw(C['chat_at_login'] == true, (v) => _set('chat_at_login', v)),
-          ]),
-        ]),
-        h2('介面語言'),
-        Card2([
-          for (final (k, n) in [('sys', '跟隨系統'), ...langNames])
-            Tap(
-              onTap: () => _set('lang', k),
-              child: R([
-                Expanded(child: Text(k == 'sys' ? tr(n) : n, style: body)),
-                Opacity(opacity: C['lang'] == k ? 1 : 0, child: ico('check', 17, p.blue)),
-              ]),
-            ),
-        ]),
-        h2('匯入／匯出'),
         ListenableBuilder(listenable: chatPrefs, builder: (context, _) => Card2([
               R([
                 gt('匯出聊天設定', 'AI 來源、名字和圖示、釘選和改過的標題、預設模型、聊天的外觀和快捷鍵，還有 agy、Copilot、AI 網址的對話。Claude Code 的對話是它自己的檔案，不會放進去。'),

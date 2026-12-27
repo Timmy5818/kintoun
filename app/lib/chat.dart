@@ -20,6 +20,7 @@ import 'i18n.dart' show tr;
 import 'i18n.dart' as i18n;
 import 'menu.dart';
 import 'ui.dart';
+import 'win_frame.dart';
 
 part 'quick.dart';
 
@@ -739,6 +740,7 @@ void startChat() {
 /// Windows 的聊天視窗：叫 runner 顯示；goku/win 還沒準備好就等一下再試（不然視窗一直藏著）
 Future<void> _winChatSetup([int tries = 0]) async {
   try {
+    winFrameInit();
     await const MethodChannel('goku/win').invokeMethod('setup', {'title': '筋斗雲', 'w': 1120.0, 'h': 740.0, 'minW': 760.0, 'minH': 480.0, 'zoom': 1.0});
   } on MissingPluginException {
     if (tries < 50) {
@@ -2263,7 +2265,7 @@ class _SideState extends State<_Side> {
       child: Column(children: [
         SizedBox(
           height: 44,
-          child: Row(children: [
+          child: WinDrag(child: Row(children: [
             const SizedBox(width: 6),
             _barBtn(Icons.view_sidebar_outlined, '收合側欄', () {
               chat.sideHidden = true;
@@ -2279,7 +2281,7 @@ class _SideState extends State<_Side> {
               Bridge.send({'cmd': 'new'});
             }),
             const SizedBox(width: 6),
-          ]),
+          ])),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
@@ -2433,7 +2435,7 @@ class _BarState extends State<_Bar> {
     return Container(
       height: 44,
       decoration: BoxDecoration(color: _C.bg, border: Border(bottom: BorderSide(color: _C.line))),
-      child: Stack(fit: StackFit.expand, children: [
+      child: WinDrag(child: Stack(fit: StackFit.expand, children: [
         // 標題：放在整條的正中間，最寬 280，太長變「…」
         Center(
           child: ConstrainedBox(
@@ -2475,9 +2477,10 @@ class _BarState extends State<_Bar> {
             const SizedBox(width: 6),
             Builder(builder: (ctx) => _barBtn(Icons.more_horiz, '更多', () => _more(ctx))),
           ],
-          const SizedBox(width: 8),
+          // Windows：右上角是自己畫的最小化、最大化、關閉
+          if (Platform.isWindows) ...[const SizedBox(width: 6), WinCaption(dark: _C.d, height: 43)] else const SizedBox(width: 8),
         ]),
-      ]),
+      ])),
     );
   }
 }

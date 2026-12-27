@@ -125,6 +125,36 @@ class _GlassTapState extends State<GlassTap> {
   Widget build(BuildContext context) {
     final base = widget.tint ?? (widget.dark ? const Color(0x2effffff) : const Color(0xccffffff));
     final tint = _hover && widget.enabled ? Color.lerp(base, Colors.white, widget.dark ? .10 : .45)! : base;
+    // 完整玻璃：用套件真正的 Liquid Glass 按鈕（按住會變大、跟著手指果凍般拉伸、放開彈回、亮光）
+    if (!widget.lite && !glassLite && widget.enabled) {
+      Widget g = lgw.GlassButton.custom(
+        onTap: () => widget.onTap?.call(_below()),
+        width: widget.width,
+        height: widget.height,
+        shape: lgw.LiquidRoundedSuperellipse(borderRadius: widget.radius),
+        useOwnLayer: true,
+        quality: _quality(false),
+        stretch: .3,
+        settings: lgw.LiquidGlassSettings(glassColor: base, blur: 8),
+        label: widget.tip ?? '',
+        child: Padding(padding: widget.padding, child: widget.child),
+      );
+      if (widget.shadow || widget.outline != null) {
+        g = DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            border: widget.outline == null ? null : Border.all(color: widget.outline!, width: .8),
+            boxShadow: widget.shadow
+                ? [BoxShadow(color: Colors.black.withValues(alpha: widget.dark ? .40 : .12), blurRadius: 10, offset: const Offset(0, 3))]
+                : null,
+          ),
+          child: g,
+        );
+      }
+      g = MouseRegion(cursor: SystemMouseCursors.click, child: g);
+      final tip = widget.tip;
+      return tip == null || tip.isEmpty ? g : Tooltip(message: tip, child: g);
+    }
     Widget w = AnimatedScale(
       scale: _down ? .94 : 1,
       duration: const Duration(milliseconds: 120),

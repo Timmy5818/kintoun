@@ -37,6 +37,9 @@ class FlutterWindow : public Win32Window {
   // 快速提問（KINTOUN_UI=quick）：沒邊框的壓克力半透明視窗，放在人物旁邊
   bool quick_ = false, quick_above_ = true, quick_center_ = false, quick_screen_ = false;
   void SetupQuick();
+  // 自己畫標題列（設定、聊天視窗）
+  bool frame_ = false;
+  void SetupFrame();
   void Fit(double w, double h, bool center);
   void Front();
 };

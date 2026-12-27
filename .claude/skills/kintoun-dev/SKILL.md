@@ -151,7 +151,11 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - 點到外面：mac 監聽 `didResignKey`、Windows 是 `WM_ACTIVATE` 的 WA_INACTIVE，都叫 Dart 的 `blur`；選檔時（`_picking`）和剛打開 0.8 秒內不算。點到畫布透明處也算外面。關掉時 AI 還在回答就送 `dismiss`：管家先藏視窗、回答完安靜結束（`quiet`，不打開聊天視窗）。
 - **快速提問（2026-12-27 版）**：卡片上面一行是接下來跟哪段對話聊，下面四個動作（圖片 ⌘1、檔案 ⌘2、貼上剪貼簿 ⌘3、在聊天視窗打開 ⌘4；Windows 是 Ctrl）。⌘V 先叫管家 `clip`（Rust 用 arboard 讀剪貼簿：檔案清單→圖片存成暫存 PNG），回 `clipFiles`；空的才照一般文字貼上。第一次有回答時搬到螢幕中間偏上（mac `quickScreen` 動畫移視窗、Windows `fit` 帶 `screen`）。
 - **點快速提問外面不能點到桌面**（macOS 點桌面會把所有視窗推開）：mac 在下面鋪一層透明接點擊視窗（`scrim`，每個螢幕一個、`canBecomeKey=false`、層級 floating−1），點到就送 `outside`。失去焦點時要等一下看焦點去哪：被自己的提示框／選檔視窗拿走不算（麥克風的「沒有麥克風」提示就是這樣把視窗關掉的）；Windows 看 `WM_ACTIVATE` 的 lParam 是不是自己的程序。Dart 按麥克風、選檔時用 `_hold()` 暫停自動關閉。
-- **選單列（通知區域）圖示**是 `assets/tray.png`（App 圖示縮成 64）。有裝聊天時左鍵叫出快速提問（`KINTOUN_QUICK_AT=mouse`，放在滑鼠旁），右鍵才是選單。
+- **Windows 的標題列是自己畫的**（設定、聊天視窗；快速提問沒有標題列）：runner 的 `SetupFrame` 用 `WM_NCCALCSIZE` 拿掉系統標題列、留左右下的縮放邊，`WM_NCHITTEST` 讓最上面幾像素變成 `HTTOP`（Flutter 畫面那幾像素用子類別回 `HTTRANSPARENT`）。Dart 的 `win_frame.dart`：`WinDrag`（空白處拖動、按兩下放大，拖動層放在內容下面）、`WinCaption`（最小化／最大化／關閉，Segoe Fluent Icons 字型）。`maxState` 由 `WM_SIZE` 送來。
+- **設定視窗只有一條側欄**：最上面「一般」（開機、語言、介面大小、全部設定的匯出匯入，兩邊共用），接著「聊天」「桌面寵物」兩區，最後「關於」。沒裝的那區反白，點進去只顯示要安裝的提示（`Side.missingFor`）。`goArea('chat'|'pet')` 只是跳到那區的第一頁。
+- **快速提問裡的按鈕**：拖動視窗只在玻璃空白處（拖動層在內容下面），不然滑鼠按下晃 2 像素就變成拖視窗、按鈕按不下去。收起來之後 AI 才要問權限時，管家送 `reshow` 把視窗叫回來（不然 AI 一直等、程式結束不了）。
+- **macOS 26 的系統 Liquid Glass 沒有按住的果凍效果**（27 才有），按鈕一律用 liquid_glass_widgets 的 `GlassButton`／`GlassIconButton`（`GlassTap` 在完整玻璃模式下就是 `GlassButton.custom`）。
+- **選單列（通知區域）圖示**是 `assets/tray.png`（App 圖示縮成 64）。有裝聊天時左鍵叫出快速提問（`KINTOUN_QUICK_AT=center`，放在螢幕中間），右鍵才是選單。
 - **台詞泡泡**（Rust `canvas.rs` 的 `bubble`）是深色半透明玻璃＋陰影＋尾巴，前 0.42 秒彈出；字色太暗（預設黑字）會自動改白字。`KINTOUN_BUBBLE_AGE=秒 kintoun --snapshot 檔 idle 0 260 台詞` 可以離線看某一格。
 - **mac 的快速提問視窗大小固定 720×720**（四邊留 50 給 Flutter 畫的陰影；陰影的模糊會擴到約 3 倍 sigma，**超出畫布會被切成一條硬邊**，改陰影時要算：往下移＋3×sigma ≤ 50，現在是 8＋36），玻璃（macOS 26 用系統的 `NSGlassEffectView` Liquid Glass、tint 黑 18%；舊系統或 `KINTOUN_QUICK_BLUR` 用 `NSVisualEffectView`）每一格照 Dart 的 `shape` 移動（`[x,y,w,h,圓角,透明度]`，`final` 時才重算影子）。兩個大坑：①**整個透明的視窗系統會當成被蓋住，Flutter 不畫任何東西**→ 視窗底色要用 `alpha 0.004` 的黑色。②**這個視窗裡 Flutter 的 Ticker 時間不會往前走**（AnimationController 一直停在 0），動畫改用自己的 `Stopwatch`＋`Timer.periodic` 去設 `_ctl.value`。
 - 實測：`KINTOUN_QUICK_AT=… KINTOUN_QUICK_ASK=問題 kintoun --chat quick` 自動送出；`ffmpeg -f avfoundation -pixel_format nv12 -i "0:none"` 錄螢幕看動畫（要先有螢幕錄製權限）。使用者同時在用電腦時，他的點擊會觸發「點到外面就關閉」，測試前先暫時關掉這個設定。

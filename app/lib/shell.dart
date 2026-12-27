@@ -14,6 +14,7 @@ import 'pages.dart';
 import 'settings_chat.dart';
 import 'ui.dart';
 import 'win.dart';
+import 'win_frame.dart';
 
 /// 小視窗的種類與大小（跟原本的獨立視窗一樣大）
 const childSpec = {
@@ -52,16 +53,12 @@ class ShellState {
   /// 首頁點了沒裝的那一塊：反白並提示要安裝
   String missing = '';
 
-  /// a = '' 首頁、'chat'、'pet'；first＝剛打開設定（只裝一種時直接進去）
+  /// 跳到某一區（聊天視窗的「設定…」、悟空選單）：'' 一般、'chat' 聊天的第一頁、'pet' 桌面寵物的第一頁。
+  /// 全部設定都在同一條側欄裡，沒裝的那一區會反白
   void goArea(String a, {bool first = false}) {
-    if (first && a.isEmpty) a = !hasChat ? 'pet' : !hasPet ? 'chat' : '';
     missing = '';
-    if (a == 'pet' && !hasPet || a == 'chat' && !hasChat) {
-      missing = a;
-      a = '';
-    }
-    area = a;
-    tab = a == 'chat' ? 'c_general' : a == 'pet' ? 'misc' : 'home';
+    area = '';
+    tab = switch (a) { 'chat' => 'c_sources', 'pet' => 'who', _ => 'misc' };
     sure = ask = '';
     if (body.hasClients) body.jumpTo(0);
     model.changed();
@@ -172,6 +169,8 @@ class Shell extends StatelessWidget {
                 ),
               ),
               Positioned(left: 8, top: 8, bottom: 8, width: 216, child: Side()),
+              // Windows：右上角自己畫的最小化、最大化、關閉（系統的標題列拿掉了）
+              if (Platform.isWindows) Positioned(top: 0, right: 0, child: WinCaption(dark: p.dark)),
               if (s.child != null) ...[
                 Positioned.fill(child: GestureDetector(onTap: () {}, child: Container(color: p.dark ? const Color(0x6b000000) : const Color(0x29000000)))),
                 Positioned.fill(child: Center(child: ChildFrame(kind: s.child!))),
@@ -189,24 +188,35 @@ double get barHeight => shell.tab == 'who' || (shell.tab == 'look' && (model.ini
 /// 左邊浮起來的側欄
 class Side extends StatelessWidget {
   const Side({super.key});
-  static const petNav = [('misc', '一般'), ('ai', 'AI 連動'), ('who', '人物與狀態'), ('look', '外觀與位置'), ('about', '關於')];
+  /// 全部設定在同一條側欄：最上面是兩邊共用的「一般」，接著聊天、桌面寵物兩區，最後是關於。
+  /// 代號以 # 開頭的是分區標題
   static const chatNav = [
-    ('c_general', '一般', 'misc'),
     ('c_sources', 'AI 來源', 'source'),
     ('c_model', '模型與權限', 'model'),
     ('c_look', '外觀與玻璃', 'look'),
     ('c_pet', '聊天寵物', 'pet'),
     ('c_quick', '快速提問', 'quick'),
     ('c_keys', '快捷鍵與語音', 'keys'),
-    ('about', '關於', 'about'),
+    ('c_general', '聊天備份', 'save'),
   ];
+  static const petNav = [('ai', 'AI 連動', 'ai'), ('who', '人物與狀態', 'who'), ('look', '外觀與位置', 'look')];
+  static List<(String, String, String)> get nav => [
+        ('misc', '一般', 'misc'),
+        ('#chat', '聊天', ''),
+        ...chatNav,
+        ('#pet', '桌面寵物', ''),
+        ...petNav,
+        ('#', '', ''),
+        ('about', '關於', 'about'),
+      ];
 
-  /// 目前這一區的分頁：代號、名稱、圖示
-  static List<(String, String, String)> get nav => switch (shell.area) {
-        'chat' => chatNav,
-        'pet' => [for (final (k, n) in petNav) (k, n, k)],
-        _ => [('home', '所有設定', 'all')],
-      };
+  /// 這一頁屬於哪個沒裝的部分（沒裝聊天＝'聊天'，沒裝桌面寵物＝'桌面寵物'，都有裝＝null）
+  static String? missingFor(String k) {
+    if (k.startsWith('c_') && !hasChat) return '聊天';
+    if ((petNav.any((n) => n.$1 == k) || k == 'c_pet' || k == 'c_quick') && !hasPet) return '桌面寵物';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) => GestureDetector(
         onPanStart: (_) => Win.drag(),
@@ -217,29 +227,33 @@ class Side extends StatelessWidget {
           tint: p.side.withValues(alpha: .85),
           padding: EdgeInsets.fromLTRB(10, isMac ? 52 : 14, 10, 12),
           child: Column(children: [
-            // 兩種都有裝時，可以回首頁換另一區
-            if (shell.area.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: HoverBox(
-                  onTap: () => shell.goArea(''),
-                  child: Row(children: [
-                    ico('back', 15, p.blue),
-                    const SizedBox(width: 4),
-                    t('所有設定', style: body.copyWith(color: p.blue)),
-                    const Spacer(),
-                    t(shell.area == 'chat' ? '聊天' : '桌面寵物', style: dimS),
-                  ]),
-                ),
+            Expanded(
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: ListView(padding: EdgeInsets.zero, children: [
+                  for (final (k, n, i) in nav)
+                    if (k == '#')
+                      Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 10), child: Container(height: 1, color: p.dark ? const Color(0x1fffffff) : const Color(0x14000000)))
+                    else if (k.startsWith('#'))
+                      // 分區標題：小小的灰字，跟系統設定一樣
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 8, 6),
+                        child: Opacity(
+                          opacity: Side.missingFor(k == '#chat' ? 'c_sources' : 'who') == null ? 1 : .45,
+                          child: t(n, style: dimS.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                      )
+                    else
+                      NavItem(k, n, icon: i),
+                ]),
               ),
-            for (final (k, n, i) in nav) NavItem(k, n, icon: i),
-            const Spacer(),
+            ),
             Container(height: 1, color: p.dark ? const Color(0x1fffffff) : const Color(0x14000000)),
             const SizedBox(height: 11),
             HoverBox(
               onTap: () {
-                shell.go(shell.area == 'chat' ? 'c_general' : 'misc');
-                WidgetsBinding.instance.addPostFrameCallback((_) => shell.body.animateTo(shell.area == 'chat' ? 0 : 260, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
+                shell.go('misc');
+                WidgetsBinding.instance.addPostFrameCallback((_) => shell.body.animateTo(260, duration: const Duration(milliseconds: 200), curve: Curves.easeOut));
               },
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 ico('globe', 15, p.blue),
@@ -275,7 +289,7 @@ class _NavItemState extends State<NavItem> {
       padding: const EdgeInsets.only(bottom: 6),
       // 沒裝桌面寵物時「聊天寵物」反白（點進去會看到要安裝的提示）
       child: Opacity(
-        opacity: (k == 'c_pet' || k == 'c_quick') && !hasPet ? .4 : 1,
+        opacity: Side.missingFor(k) != null ? .4 : 1,
         child: MouseRegion(
           onEnter: (_) => setState(() => hover = true),
           onExit: (_) => setState(() => hover = false),
@@ -412,9 +426,10 @@ class Bar extends StatelessWidget {
     final screens = model.init['screens'] as List;
     return GestureDetector(
       onPanStart: (_) => Win.drag(),
+      onDoubleTap: Platform.isWindows ? Win.toggleMax : null,
       child: Container(
         height: barHeight,
-        padding: const EdgeInsets.fromLTRB(252, 6, 20, 6),
+        padding: EdgeInsets.fromLTRB(252, 6, Platform.isWindows ? 150 : 20, 6),
         decoration: BoxDecoration(color: p.bar, border: Border(bottom: BorderSide(color: p.edge))),
         child: LayoutBuilder(builder: (context, box) {
           final room = box.maxWidth;
@@ -645,12 +660,8 @@ void settingsMenu() {
     {
       'title': tr('前往'),
       'items': [
-        mi('area:', '所有設定', key: '['),
-        mi('area:chat', '聊天', on: shell.area == 'chat', enabled: hasChat),
-        mi('area:pet', '桌面寵物', on: shell.area == 'pet', enabled: hasPet),
-        if (shell.area.isNotEmpty) sepItem,
-        if (shell.area.isNotEmpty)
-          for (final (i, (k, n, _)) in nav.indexed) mi('tab:$k', n, key: i < 9 ? '${i + 1}' : '', on: shell.tab == k),
+        for (final (i, (k, n, _)) in [for (final x in nav) if (!x.$1.startsWith('#')) x].indexed)
+          mi('tab:$k', n, key: i < 9 ? '${i + 1}' : '', on: shell.tab == k),
       ],
     },
     windowMenu(),

@@ -8,7 +8,33 @@
 #include <string>
 
 #include <dwmapi.h>
+#include <windowsx.h>
+#include <commctrl.h>
 #include <flutter/encodable_value.h>
+
+#pragma comment(lib, "comctl32.lib")
+
+namespace {
+// 視窗邊框的粗細（看不見的縮放邊）
+int FrameX(HWND h) {
+  const UINT dpi = GetDpiForWindow(h);
+  return GetSystemMetricsForDpi(SM_CXFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+}
+int FrameY(HWND h) {
+  const UINT dpi = GetDpiForWindow(h);
+  return GetSystemMetricsForDpi(SM_CYFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+}
+// Flutter 畫面最上面幾個像素讓給外層視窗，才能從上緣拉動改大小
+LRESULT CALLBACK TopEdge(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR ref) {
+  if (msg == WM_NCHITTEST) {
+    HWND top = reinterpret_cast<HWND>(ref);
+    POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    ScreenToClient(top, &pt);
+    if (!IsZoomed(top) && pt.y >= 0 && pt.y < FrameY(top)) return HTTRANSPARENT;
+  }
+  return DefSubclassProc(h, msg, w, l);
+}
+}  // namespace
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -85,12 +111,23 @@ bool FlutterWindow::OnCreate() {
       title();
     } else if (m == "focus") {
       Front();
+    } else if (m == "show") {
+      Show();
+      Front();
     } else if (m == "drag") {
       // 按住空白處拖動視窗（快速提問沒有標題列）
       ReleaseCapture();
       SendMessage(GetHandle(), WM_NCLBUTTONDOWN, HTCAPTION, 0);
     } else if (m == "hide") {
       ShowWindow(GetHandle(), SW_HIDE);
+    } else if (m == "min") {
+      ShowWindow(GetHandle(), SW_MINIMIZE);
+    } else if (m == "max") {
+      ShowWindow(GetHandle(), IsZoomed(GetHandle()) ? SW_RESTORE : SW_MAXIMIZE);
+    } else if (m == "close") {
+      PostMessage(GetHandle(), WM_CLOSE, 0, 0);
+    } else if (m == "isMax") {
+      return result->Success(flutter::EncodableValue(IsZoomed(GetHandle()) != 0));
     } else {
       return result->NotImplemented();
     }
@@ -105,6 +142,7 @@ bool FlutterWindow::OnCreate() {
     wchar_t ui[16] = {0};
     GetEnvironmentVariableW(L"KINTOUN_UI", ui, 16);
     if (wcscmp(ui, L"quick") == 0) SetupQuick();
+    else SetupFrame();
   }
 
   flutter_controller_->ForceRedraw();
@@ -142,6 +180,30 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       mm->ptMinTrackSize.y = static_cast<LONG>(min_h_ * k);
       return 0;
     }
+    case WM_NCCALCSIZE:
+      // 自己畫標題列：拿掉系統的標題列，左右下的縮放邊留著（看不見，但拉得動）
+      if (frame_ && wparam) {
+        auto* p = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
+        p->rgrc[0].left += FrameX(hwnd);
+        p->rgrc[0].right -= FrameX(hwnd);
+        p->rgrc[0].bottom -= FrameY(hwnd);
+        if (IsZoomed(hwnd)) p->rgrc[0].top += FrameY(hwnd);  // 放到最大時系統會把邊推出螢幕外
+        return 0;
+      }
+      break;
+    case WM_NCHITTEST:
+      if (frame_) {
+        const LRESULT hit = DefWindowProc(hwnd, message, wparam, lparam);
+        if (hit != HTCLIENT) return hit;
+        POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+        ScreenToClient(hwnd, &pt);
+        if (!IsZoomed(hwnd) && pt.y < FrameY(hwnd)) return HTTOP;
+        return HTCLIENT;
+      }
+      break;
+    case WM_SIZE:
+      if (frame_ && channel_) channel_->InvokeMethod("maxState", std::make_unique<flutter::EncodableValue>(IsZoomed(hwnd) != 0));
+      break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
@@ -266,6 +328,18 @@ void FlutterWindow::Fit(double w, double h, bool center) {
     }
   }
   SetWindowPos(hwnd, nullptr, x, y, ww, wh, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// 設定、聊天視窗：像新的記事本、檔案總管一樣，標題列由 Flutter 自己畫（最小化、最大化、關閉在右上角）
+void FlutterWindow::SetupFrame() {
+  frame_ = true;
+  HWND hwnd = GetHandle();
+  MARGINS m{0, 0, 1, 0};  // 留一點點框給系統畫陰影和圓角
+  DwmExtendFrameIntoClientArea(hwnd, &m);
+  if (flutter_controller_ && flutter_controller_->view()) {
+    SetWindowSubclass(flutter_controller_->view()->GetNativeWindow(), TopEdge, 1, reinterpret_cast<DWORD_PTR>(hwnd));
+  }
+  SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // Windows 不讓背景程式隨便搶到最前面；借用目前最前面那個視窗的輸入佇列

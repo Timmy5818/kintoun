@@ -59,8 +59,9 @@ class Win {
         if (c.method == 'menu') f('${c.arguments}');
       });
 
-  /// macOS 的標題列藏起來了，按住空白處可以拉動視窗
-  static Future<void> drag() async {
-    if (Platform.isMacOS) await _ch.invokeMethod('drag');
-  }
+  /// 標題列是自己畫的（macOS 藏起來了、Windows 拿掉了），按住空白處可以拉動視窗
+  static Future<void> drag() => _ch.invokeMethod('drag');
+
+  /// Windows：按兩下標題列放到最大／還原
+  static Future<void> toggleMax() => _ch.invokeMethod('max');
 }

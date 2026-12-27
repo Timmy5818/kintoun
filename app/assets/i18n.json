@@ -1,5 +1,8 @@
 {
  "dict": {
+  "最大化": ["最大化", "Maximize", "최대화", "最大化", "Maximizar", "تكبير", "ขยายใหญ่สุด"],
+  "聊天備份": ["チャットのバックアップ", "Chat backup", "채팅 백업", "聊天备份", "Copia de chats", "نسخ احتياطي للدردشة", "สำรองข้อมูลแชท"],
+  "關掉時開機只在背景待命，要用時按快捷鍵或點選單列圖示。自己點開程式時一定會打開。": ["オフにすると起動時はバックグラウンドで待機し、ショートカットかメニューバーのアイコンで開きます。自分でアプリを開いたときは必ず開きます。", "When off, it waits in the background at startup; open it with the shortcut or the menu bar icon. It always opens when you launch the app yourself.", "끄면 시작할 때 백그라운드에서 대기하며, 단축키나 메뉴 막대 아이콘으로 엽니다. 직접 앱을 열면 항상 열립니다.", "关闭时开机只在后台待命，需要时按快捷键或点菜单栏图标。自己打开程序时一定会打开。", "Si está desactivado, espera en segundo plano al iniciar; ábrelo con el atajo o el icono de la barra de menús. Siempre se abre cuando inicias la app tú mismo.", "عند الإيقاف، ينتظر في الخلفية عند بدء التشغيل؛ افتحه بالاختصار أو أيقونة شريط القوائم. يفتح دائمًا عندما تشغّل التطبيق بنفسك.", "เมื่อปิด ตอนเปิดเครื่องจะรออยู่เบื้องหลัง เปิดได้ด้วยปุ่มลัดหรือไอคอนบนแถบเมนู เมื่อเปิดแอปเองจะเปิดเสมอ"],
   "貼上剪貼簿的圖片或檔案": ["クリップボードの画像やファイルを貼り付け", "Paste image or file from clipboard", "클립보드의 이미지나 파일 붙여넣기", "粘贴剪贴板中的图片或文件", "Pegar imagen o archivo del portapapeles", "لصق صورة أو ملف من الحافظة", "วางรูปภาพหรือไฟล์จากคลิปบอร์ด"],
   "Enter 送出": ["Enter で送信", "Enter to send", "Enter로 전송", "按 Enter 发送", "Enter para enviar", "Enter للإرسال", "กด Enter เพื่อส่ง"],
   "點一下拿掉": ["クリックで外す", "Click to remove", "클릭하여 제거", "点一下移除", "Haz clic para quitar", "انقر للإزالة", "คลิกเพื่อนำออก"],

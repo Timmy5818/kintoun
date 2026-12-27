@@ -398,14 +398,14 @@ impl App {
         }
     }
 
-    /// 從選單列圖示叫出快速提問：放在滑鼠（圖示）旁邊，不跟著人物
+    /// 從選單列圖示叫出快速提問：放在螢幕中間（像 Spotlight／Siri），不跟著人物
     fn open_quick_here(&self) {
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
         if let Ok(mut c) = std::process::Command::new(exe)
             .args(["--chat", "quick"])
-            .env("KINTOUN_QUICK_AT", "mouse")
+            .env("KINTOUN_QUICK_AT", "center")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())

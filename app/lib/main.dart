@@ -10,6 +10,7 @@ import 'i18n.dart';
 import 'model.dart';
 import 'shell.dart';
 import 'settings_chat.dart';
+import 'win_frame.dart';
 import 'shot.dart';
 import 'ui.dart';
 import 'win.dart';
@@ -47,6 +48,7 @@ Future<void> main() async {
     model.ready = true;
     shell.begin(a['start'] ?? '');
     shell.goArea('${a['area'] ?? ''}', first: true);
+    winFrameInit();
     Win.setup();
     if (Platform.isMacOS) {
       Win.onMenu(settingsMenuAction);

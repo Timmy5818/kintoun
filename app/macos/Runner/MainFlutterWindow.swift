@@ -316,6 +316,9 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       } else if call.method == "hide" {
         self?.scrim(false)
         self?.window?.orderOut(nil)
+      } else if call.method == "show" {
+        NSApp.activate(ignoringOtherApps: true)
+        self?.window?.makeKeyAndOrderFront(nil)
       } else if call.method == "scrim" {
         self?.scrim(call.arguments as? Bool ?? false)
       } else if call.method == "quickScreen" {

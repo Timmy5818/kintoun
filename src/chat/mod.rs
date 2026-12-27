@@ -724,6 +724,13 @@ impl Chat {
         if self.allowed.contains(&tool) {
             return self.reply(p, "always");
         }
+        // 快速提問已經收起來（點到外面或按了放大），AI 還在跑卻要問權限：把視窗叫回來讓使用者回答，
+        // 不然 AI 會一直等、程式也結束不了
+        if self.leaving {
+            self.leaving = false;
+            self.quiet = false;
+            self.ui.call("reshow", &json!(null));
+        }
         self.ask_id += 1;
         let id = self.ask_id;
         self.ui.call(
