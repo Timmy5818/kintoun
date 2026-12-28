@@ -125,7 +125,8 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - 對話在畫面上的編號是「來源/編號」；釘選、改名用這個當 key，**不改 AI 工具自己的紀錄檔**。刪除是移到垃圾桶。
 - 長對話：管家留全部訊息，畫面一次拿 30 則（`PAGE`），清單是倒過來的（一打開就在最下面）。
 - 會讀 `chat` 的 Flutter 元件不要 `const`（`_Pane`、`_Side`、`_Bar` 都踩過：資料變了畫面不動）。
-- 安裝的元件：Mac `/Library/Application Support/Kintoun/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。
+- 安裝的元件：Mac `/Library/Application Support/Kintoun/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。開發測試用 `KINTOUN_COMPONENTS=chat|pet|both` 假裝只裝了某一個（`config::components()`）。
+- 安裝檔：Windows `.exe`（`packaging/windows.nsi`，有中日文畫面）和 `.msi`（`packaging/windows.wxs`，WiX 5，畫面英文：MSI 字碼頁不能混中日文），兩個裝在同一個資料夾、擇一；Mac 兩個 `.pkg`（`tools/package.sh`）。三種都能勾元件，元件只是空的記號檔。msi 要 `-sval`（每人安裝的檔案在使用者資料夾，ICE38/64/91 會報錯）。
 
 **聊天的開發用開關**（都只影響這次執行）
 - `KINTOUN_CHAT_TEST="[來源|]資料夾|訊息"`：開新對話並送出；`KINTOUN_CHAT_OPEN=來源/編號`：直接打開；`KINTOUN_CHAT_CWD=資料夾`：在那裡開新對話。
@@ -145,7 +146,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
   - 檢查漏翻：抽出所有含中文的字串跟 dict／rules 比（做法見 git 紀錄 2026-12-27 的 miss.py 思路）；大量翻譯可以交給幫手（每種語言一個），回來後檢查 key 數、$N 佔位、沒有殘留中文。
 - **聊天匯入匯出**：`src/chat/backup.rs`，zip（`.chatbackup`）＝ `chat-backup.json`（chat.json＋聊天相關設定＋勾選時的 API 金鑰明碼）＋`icons/`＋`chats/`。實測：`KINTOUN_DIR=暫存 cargo test --release backup -- --ignored --test-threads=1`（會碰鑰匙圈，測完自己刪）。
 - **背景圖與角落寵物**：設定存在 `chat_bg*`、`chat_pet*`、`chat_mini_w/h`；背景圖複製到設定資料夾 `chat-bg/`（sanitize 只接受這裡的檔案）。聊天畫面的底色和背景都在 `ChatBackdrop`（`_mainView` 是透明的，別再加底色蓋住背景）。角落寵物用 `petClip` 跟管家要該狀態的動畫檔（存到 `chat-pet/`）。
-- 只裝一種元件時：首頁另一張卡片反白，點了顯示「要安裝」；聊天區的桌面寵物設定用 `petOnly()` 包起來。
+- **沒裝桌面寵物（使用者 2026-12-29 定案）**：設定裡完全不出現它的頁面（AI 連動、人物與狀態、外觀與位置、聊天寵物），側欄「桌面寵物」底下只留「安裝桌面寵物」（`p_get`，`PetGetPage`，按鈕到 GitHub Releases 下載）；`shell.go()` 會把桌面寵物的頁面改導到 `p_get`。快速提問頁不顯示人物和「出現的位置」，一般頁不顯示假名和人物相關說明。聊天視窗角落的人物由管家擋（`components().0 && chat_pet`）。沒裝聊天時，聊天那區仍是反白＋要安裝的提示。
 - 開發截圖：`KINTOUN_CHAT_SHOT=資料夾` 每 3 秒存聊天畫面（Flutter 畫的部分，不含系統側欄）。
 
 ### 快速提問（點桌面寵物，像 Siri；2026-12-27）

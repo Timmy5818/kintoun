@@ -200,7 +200,7 @@ class Shell extends StatelessWidget {
   }
 }
 
-double get barHeight => shell.tab == 'who' || (shell.tab == 'look' && (model.init['screens'] as List).isNotEmpty) ? 96 : 52;
+double get barHeight => hasPet && (shell.tab == 'who' || (shell.tab == 'look' && (model.init['screens'] as List).isNotEmpty)) ? 96 : 52;
 
 /// 左邊浮起來的側欄
 class Side extends StatelessWidget {
@@ -490,7 +490,7 @@ class Bar extends StatelessWidget {
           Widget row(List<Widget> k) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 for (var i = 0; i < k.length; i++) ...[if (i > 0) const SizedBox(width: 4), k[i]],
               ]);
-          if (s.tab == 'who') {
+          if (hasPet && s.tab == 'who') {
             final keys = model.states.map((x) => x['key'] as String).toList();
             final (show, rest) = fit(keys, s.cur, room, 78, 2);
             return row([
@@ -501,7 +501,7 @@ class Bar extends StatelessWidget {
               tabBtn(false, ico('plus', 24, p.dim), tr('新增'), addState),
             ]);
           }
-          if (s.tab == 'look' && screens.isNotEmpty) {
+          if (hasPet && s.tab == 'look' && screens.isNotEmpty) {
             final idx = List.generate(screens.length, (i) => i);
             final (show, rest) = fit(idx, s.mon, room, 112, 0);
             String sn(int i) => tr(screens[i]['name'] as String);
