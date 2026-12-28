@@ -117,10 +117,13 @@ fn enabled(c: &Config, from: &str) -> bool {
         "codex" => c.tools.codex,
         "copilot" => c.tools.copilot,
         "antigravity" => c.tools.antigravity,
-        _ => c
-            .custom
-            .iter()
-            .any(|x| x.on && from == format!("custom-{}", x.id)),
+        _ => match from.strip_prefix("chat-") {
+            Some(id) => !c.chat_sources_off.iter().any(|x| x == id),
+            None => c
+                .custom
+                .iter()
+                .any(|x| x.on && from == format!("custom-{}", x.id)),
+        },
     }
 }
 
@@ -173,9 +176,27 @@ pub fn set(from: &str, act: Act) {
         .and_then(|()| fs::write(dir().join(format!("{from}.relay")), act.word()));
 }
 
+/// 給聊天視窗用：每個視窗各寫各的檔案（同時開好幾個也不會互相蓋掉）；None = 拿掉
+pub fn set_chat(source: &str, act: Option<Act>) {
+    let file = dir().join(format!("chat-{source}.{}", std::process::id()));
+    let _ = match act {
+        Some(a) => fs::create_dir_all(dir()).and_then(|()| fs::write(file, a.word())),
+        None => fs::remove_file(file),
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chat_sources_can_be_turned_off() {
+        let mut c = Config::default();
+        assert!(enabled(&c, "chat-ssh-1a"));
+        c.chat_sources_off.push("ssh-1a".into());
+        assert!(!enabled(&c, "chat-ssh-1a") && enabled(&c, "chat-api-2b"));
+        assert!(!enabled(&c, "custom-1"));
+    }
 
     #[test]
     fn finds_session_id_of_every_tool() {

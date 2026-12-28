@@ -19,7 +19,10 @@ pub mod prefs;
 pub mod remote;
 mod store;
 
-use crate::link;
+use crate::{
+    link,
+    sessions::{self, Act},
+};
 use clipboard::clip_files;
 use cmd::Cmd;
 use launch::{open_chat_window, open_in_chat, single};
@@ -31,6 +34,7 @@ use std::{
     process::{Child, ChildStdin, Command, Stdio},
     sync::mpsc,
     thread,
+    time::Instant,
 };
 
 /// 打開對話時先給最後幾則，往上捲再慢慢給，長對話也不會一次吃掉大量記憶體
@@ -202,6 +206,8 @@ struct Chat {
     leaving: bool,
     /// 結束時不要打開聊天視窗（快速提問點到外面關掉的）
     quiet: bool,
+    /// 上次跟桌面寵物說的：哪個來源在做什麼、什麼時候說的
+    told: Option<(String, Act, Instant)>,
 }
 
 fn home() -> String {
@@ -511,7 +517,42 @@ impl Chat {
         self.ui.call("history", &json!({"id": null, "cwd": self.cur.cwd, "source": "local-claude", "messages": []}));
     }
 
+    /// 跟自己加的來源聊天時，告訴桌面寵物現在在做什麼（內建的 Claude Code 等有自己的通知，不用重複說）
+    fn tell_pet(&mut self) {
+        let id = &self.cur.source;
+        let act = if !self.cur.answering || !self.prefs.added.iter().any(|a| &a.id == id) {
+            None
+        } else if !self.asks.is_empty() {
+            Some(Act::Ask)
+        } else if self.cur.live.last().is_some_and(|p| p["type"] == "tool" && p["ok"].is_null()) {
+            Some(Act::Tool)
+        } else {
+            Some(Act::Think)
+        };
+        match (act, &self.told) {
+            // 沒變就偶爾再寫一次，太久沒更新會被當成中斷
+            (Some(a), Some((s, b, t))) if a == *b && s == id && t.elapsed().as_secs() < 60 => {}
+            (Some(a), _) => {
+                sessions::set_chat(id, Some(a));
+                self.told = Some((id.clone(), a, Instant::now()));
+            }
+            (None, Some((s, ..))) => {
+                sessions::set_chat(s, Some(Act::Done));
+                self.told = None;
+            }
+            (None, None) => {}
+        }
+    }
+
+    /// 停掉或出錯：人物不用慶祝，直接當作沒在跑
+    fn untell_pet(&mut self) {
+        if let Some((s, ..)) = self.told.take() {
+            sessions::set_chat(&s, None);
+        }
+    }
+
     fn stop(&mut self) {
+        self.untell_pet();
         // 正在產生的回覆先存起來
         self.flush_live();
         self.cur.run = None; // 關掉程式
@@ -732,6 +773,9 @@ impl Chat {
                     _ => {}
                 }
                 if matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
+                    if self.cur.answering && !matches!(ev, claude::Ev::Done { error: None, .. }) {
+                        self.untell_pet();
+                    }
                     self.cur.answering = false;
                 }
                 if self.leaving && matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
@@ -1374,6 +1418,7 @@ pub fn run(mode: &str) {
         quick,
         leaving: false,
         quiet: false,
+        told: None,
     };
     // 設定視窗改了 chat.json（來源、預設模型…）就重新讀；每秒看一次
     let mut seen = std::fs::read(prefs::Prefs::file()).unwrap_or_default();
@@ -1381,11 +1426,13 @@ pub fn run(mode: &str) {
     loop {
         match rx.recv_timeout(std::time::Duration::from_secs(1)) {
             Ok(e) => {
-                if !chat.handle(e) {
+                let go = chat.handle(e);
+                chat.tell_pet();
+                if !go {
                     break;
                 }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Timeout) => chat.tell_pet(),
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
         // 快速提問按了放大、在等回答完：回答已經結束（或出錯）就結束這個小視窗

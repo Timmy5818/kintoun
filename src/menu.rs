@@ -134,18 +134,22 @@ impl AppMenu {
         let line = PredefinedMenuItem::separator;
         let (a, b, d, e) = (line(), line(), line(), line());
         let (has_pet, has_chat) = comps;
+        // 桌面寵物關掉時，它的選項都不顯示，只留「顯示桌面寵物」可以再打開
+        let pet_on = has_pet && c.pet;
         let mut items: Vec<&dyn IsMenuItem> = vec![];
-        if has_pet {
+        if pet_on {
             items.extend([&m.head as &dyn IsMenuItem, &a]);
         }
         if has_chat {
             items.extend([&chat as &dyn IsMenuItem, &hotkey]);
-            if has_pet {
-                items.push(&pet);
-            }
+        }
+        if has_pet && (has_chat || !pet_on) {
+            items.push(&pet);
+        }
+        if has_chat || (has_pet && !pet_on) {
             items.push(&e);
         }
-        if has_pet {
+        if pet_on {
             items.extend([
                 &level as &dyn IsMenuItem,
                 &size,
@@ -215,4 +219,36 @@ impl AppMenu {
 /// 選單裡的 & 是快速鍵記號，要寫兩個才會顯示
 fn escape(s: &str) -> String {
     s.replace('&', "&&")
+}
+
+// macOS 的選單只能在主執行緒建立，測試跑不了
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    fn has(m: &AppMenu, a: &Action) -> bool {
+        let id = m
+            .plain
+            .iter()
+            .map(|(i, x)| (i, x))
+            .chain(m.checks.iter().map(|(i, x)| (i.id(), x)))
+            .find(|(_, x)| *x == a)
+            .map(|(i, _)| i.clone());
+        m.menu.items().iter().any(|i| Some(i.id()) == id.as_ref())
+    }
+
+    #[test]
+    fn pet_items_hide_when_pet_is_off() {
+        let mut c = Config::default();
+        let build = |c: &Config, comps| AppMenu::new(c, Lang::pick("zh"), None, comps);
+        let pet = [Action::AutoRight, Action::Corner, Action::Follow, Action::Claude, Action::Talk];
+        let on = build(&c, (true, true));
+        assert!(pet.iter().chain([&Action::Pet]).all(|a| has(&on, a)));
+        c.pet = false;
+        for comps in [(true, true), (true, false)] {
+            let off = build(&c, comps);
+            assert!(!pet.iter().any(|a| has(&off, a)));
+            assert!([Action::Pet, Action::Settings, Action::Quit].iter().all(|a| has(&off, a)));
+        }
+    }
 }

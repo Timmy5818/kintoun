@@ -11,6 +11,12 @@ class Scheme {
   Color get line => ink.withValues(alpha: .14);
 }
 
+/// 沒選方案時的淺色、深色（顏色跟 chat/app.dart 的預設一樣，設定的預覽格子用）
+const plainLight = Scheme('', false, Color(0xffffffff), Color(0xff1d1d1f), Color(0xffefeff1), Color(0xfff5f5f7), Color(0xff0a84ff),
+    Color(0xffad3da4), Color(0xffd12f1b), Color(0xff272ad8), Color(0xff707f8c));
+const plainDark = Scheme('', true, Color(0xff1e1e1e), Color(0xffececee), Color(0xff2f2f31), Color(0xff161618), Color(0xff0a84ff),
+    Color(0xffff7ab2), Color(0xffff8170), Color(0xffd9c97c), Color(0xff7f8c98));
+
 /// 代碼 → 方案。空字串＝系統預設（跟著深淺色）
 const schemes = <String, Scheme>{
   'github': Scheme('GitHub Light', false, Color(0xffffffff), Color(0xff1f2328), Color(0xfff6f8fa), Color(0xfff6f8fa), Color(0xff0969da),

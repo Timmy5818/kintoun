@@ -142,6 +142,9 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
         child: Text(tr(chat.claude ? '選左邊的對話接著聊，或直接打字開始新的對話' : '找不到 Claude Code，請先安裝並登入'), style: _s(14, c: _C.dim)),
       );
 
+  /// 每個來源選過、但不在最近清單裡的位置：選了別的也要留著，不然按鈕會消失、其他的跟著移位，下一下就點錯
+  final _pickedDirs = <String, List<String>>{};
+
   /// 開新對話：先選 AI（大圖卡片），再選專案位置，下面直接打字送出
   Widget _picker() {
     final cur = chat.sources.firstWhere((x) => x['id'] == chat.source, orElse: () => chat.sources.isEmpty ? {} : chat.sources.first);
@@ -151,18 +154,29 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
     // Windows 的路徑不分大小寫、斜線方向也可能不同（C:\tool 和 c:/tool 是同一個）
     String key(String d) => Platform.isWindows && !remote ? d.replaceAll('/', '\\').replaceAll(RegExp(r'\\+$'), '').toLowerCase() : d;
     final dirs = <String>[];
-    void add(String d, {bool first = false}) {
-      if (d.isEmpty || dirs.any((x) => key(x) == key(d))) return;
-      first ? dirs.insert(0, d) : dirs.add(d);
+    void add(String d) {
+      if (d.isEmpty || dirs.length >= 5 || dirs.any((x) => key(x) == key(d))) return;
+      // 已經刪掉的資料夾不要列：管家不收，點了會跳回原本的位置，看起來像點不到
+      if (!remote && !Directory(d).existsSync()) return;
+      dirs.add(d);
     }
-    for (final d in (cur['recent'] as List? ?? [])) {
-      add('$d');
+    final picked = _pickedDirs.putIfAbsent('${cur['id']}', () => []);
+    void fill() {
+      dirs.clear();
+      picked.forEach(add);
+      for (final d in (cur['recent'] as List? ?? [])) {
+        add('$d');
+      }
+      for (final x in (cur['sessions'] as List? ?? []).cast<Map>()) {
+        add('${x['cwd'] ?? ''}');
+      }
     }
-    for (final x in (cur['sessions'] as List? ?? []).cast<Map>()) {
-      add('${x['cwd'] ?? ''}');
+
+    fill();
+    if (chat.cwd.isNotEmpty && !dirs.any((x) => key(x) == key(chat.cwd))) {
+      picked.insert(0, chat.cwd); // 現在選的一定要看得到
+      fill();
     }
-    add(chat.cwd, first: true);
-    if (dirs.length > 5) dirs.removeRange(5, dirs.length);
     // 名字一樣的資料夾：多顯示上一層，看得出差別
     String label(String d) {
       final b = _base(d);
@@ -187,10 +201,15 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
               height: 132,
               tint: x['id'] == chat.source ? _C.blue.withValues(alpha: .22) : null,
               onTap: (_) => pick('${x['id']}', ''),
-              child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: x['id'] == chat.source ? _C.blue : Colors.transparent, width: 2),
+              // 大小要寫死：玻璃按鈕會讓內容縮成文字的寬度，藍框就比卡片窄
+              child: Container(
+                  width: 150,
+                  height: 132,
+                  decoration: ShapeDecoration(
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(color: x['id'] == chat.source ? _C.blue : Colors.transparent, width: 2),
+                    ),
                   ),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     _bigLogo(x),

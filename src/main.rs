@@ -765,7 +765,7 @@ impl App {
             self.ui().surface.set_level(c.level);
         }
         self.draw();
-        if c.lang != old.lang || c.profiles != old.profiles || c.profile != old.profile {
+        if c.lang != old.lang || c.profiles != old.profiles || c.profile != old.profile || c.pet != old.pet {
             self.rebuild_menu();
         } else {
             self.sync_menu();

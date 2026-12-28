@@ -259,7 +259,7 @@ class HomePage extends StatelessWidget {
         Center(child: t('要設定哪一個？', style: body.copyWith(fontSize: 22, fontWeight: FontWeight.w700))),
         const SizedBox(height: 26),
         Row(children: [
-          _card('chat', '聊天', 'AI 來源、預設模型與權限、外觀與玻璃、快捷鍵與語音', 'chat', hasChat),
+          _card('chat', '聊天', 'AI 來源、預設模型與權限、外觀、快捷鍵與語音', 'chat', hasChat),
           const SizedBox(width: 16),
           _card('pet', '桌面寵物', '人物與狀態、外觀與位置、AI 連動、台詞', 'pet', hasPet),
         ]),
@@ -365,7 +365,7 @@ String? _renaming;
 class ChatSourcesPage extends StatelessWidget {
   const ChatSourcesPage({super.key});
 
-  Widget _logo(Map s) {
+  static Widget logo(Map s) {
     final img = s['image'];
     if (img is String && File(img).existsSync()) {
       return ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.file(File(img), width: 28, height: 28, fit: BoxFit.cover));
@@ -389,7 +389,7 @@ class ChatSourcesPage extends StatelessWidget {
     final id = '${s['id']}';
     final renaming = _renaming == id;
     return R([
-      _logo(s),
+      logo(s),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (renaming)
@@ -548,7 +548,94 @@ class ChatModelPage extends StatelessWidget {
       );
 }
 
-// ───────────────────────── 聊天：外觀與玻璃 ─────────────────────────
+// ───────────────────────── 聊天：外觀 ─────────────────────────
+
+/// 聊天視窗現在是不是深色：有選配色方案照方案，沒有就照淺色／深色／跟系統
+bool get _chatDark => schemes[C['chat_scheme']]?.dark ?? switch ('${C['chat_theme'] ?? 'system'}') { 'dark' => true, 'light' => false, _ => p.dark };
+
+/// 配色方案：一格一格，直接用那個方案的背景、文字、泡泡、程式碼顏色畫出來
+class _SchemeGrid extends StatelessWidget {
+  // ignore: prefer_const_constructors_in_immutables
+  _SchemeGrid();
+
+  Widget _sample(Scheme s) {
+    TextStyle st(Color c, [double size = 11.5]) => TextStyle(fontSize: size, color: c, height: 1.3, fontFamilyFallback: fonts);
+    return Container(
+      color: s.bg,
+      padding: const EdgeInsets.all(8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(color: s.bubble, borderRadius: BorderRadius.circular(8)),
+            child: Text(tr('你好'), style: st(s.ink), maxLines: 1),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(tr('文字預覽'), style: st(s.ink), maxLines: 1, overflow: TextOverflow.clip, softWrap: false),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(color: s.code, borderRadius: BorderRadius.circular(5)),
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: 'let ', style: TextStyle(color: s.kw)),
+              const TextSpan(text: 'x = '),
+              TextSpan(text: '"hi"', style: TextStyle(color: s.str)),
+            ]),
+            textDirection: TextDirection.ltr,
+            style: st(s.ink, 10.5),
+            maxLines: 1,
+            softWrap: false,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = schemes.containsKey(C['chat_scheme']) ? '${C['chat_scheme']}' : '';
+    final theme = '${C['chat_theme'] ?? 'system'}';
+    Widget cell(String name, bool on, Widget sample, VoidCallback pick) => Semantics(
+          button: true,
+          selected: on,
+          label: tr(name),
+          excludeSemantics: true,
+          child: Tap(
+            onTap: pick,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                height: 88,
+                padding: EdgeInsets.all(on ? 0 : 1), // 框變粗時裡面不要跟著縮
+                foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: on ? p.blue : p.edge, width: on ? 2.5 : 1)),
+                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: sample),
+              ),
+              const SizedBox(height: 4),
+              Text(tr(name), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: on ? boldS.copyWith(color: p.blue) : body),
+            ]),
+          ),
+        );
+    Widget base(String name, String key, Widget sample) => cell(name, scheme.isEmpty && theme == key, sample, () {
+          C['chat_scheme'] = '';
+          _set('chat_theme', key);
+        });
+    final cells = [
+      // 跟系統：左半淺色、右半深色
+      base('跟系統', 'system', Row(children: [Expanded(child: _sample(plainLight)), Expanded(child: _sample(plainDark))])),
+      base('淺色', 'light', _sample(plainLight)),
+      base('深色', 'dark', _sample(plainDark)),
+      for (final e in schemes.entries) cell(e.value.name, scheme == e.key, _sample(e.value), () => _set('chat_scheme', e.key)),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      const gap = 10.0;
+      final n = box.maxWidth >= 480 ? 4 : 3;
+      final w = ((box.maxWidth - gap * (n - 1)) / n).floorToDouble();
+      return Wrap(spacing: gap, runSpacing: 12, children: [for (final c in cells) SizedBox(width: w, child: c)]);
+    });
+  }
+}
 
 class ChatLookPage extends StatelessWidget {
   const ChatLookPage({super.key});
@@ -556,27 +643,18 @@ class ChatLookPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final font = (C['chat_font'] as num? ?? 14).toDouble();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Card2([
-        R([
-          gt('玻璃效果', C['glass'] == 'lite'
-              ? '霧面玻璃：不折射，比較省記憶體（聊天視窗約少 60 MB）。'
-              : '完整 Liquid Glass：玻璃會折射後面的畫面，比較吃記憶體。'),
-          Seg(const ['完整 Liquid Glass', '霧面玻璃'], C['glass'] == 'lite' ? 1 : 0, (i) => _set('glass', i == 0 ? 'full' : 'lite')),
-        ]),
-        dimRow('換玻璃效果後，要把聊天視窗和設定視窗關掉再打開才會套用。'),
-      ]),
       h2('聊天視窗'),
       Card2([
-        R([
-          gt('深淺色', C['chat_scheme'] != null && '${C['chat_scheme']}'.isNotEmpty ? '選了配色方案時，深淺照方案。' : null),
-          Seg(const ['跟系統', '淺色', '深色'], ['system', 'light', 'dark'].indexOf('${C['chat_theme'] ?? 'system'}').clamp(0, 2),
-              (i) => _set('chat_theme', ['system', 'light', 'dark'][i])),
-        ]),
-        R([
-          gt('配色方案', '文字、泡泡、程式碼和強調色一起換。'),
-          Pick([('', tr('系統預設'), true), for (final e in schemes.entries) (e.key, e.value.name, true)], '${C['chat_scheme'] ?? ''}',
-              (v) => _set('chat_scheme', v), width: 200),
-        ]),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            t('配色方案', style: boldS),
+            t('文字、泡泡、程式碼和強調色一起換。', style: dimS),
+            const SizedBox(height: 10),
+            // 不能 const：設定一改就要重畫
+            _SchemeGrid(),
+          ]),
+        ),
         slideRow('內容寬度', 'chat_width', 560, 1400, 760, step: 20, unit: ' pt'),
       ]),
       h2('文字'),
@@ -860,7 +938,7 @@ class _BgCard extends StatelessWidget {
 
   /// 預覽上的範例對話（跟聊天視窗一樣的顏色和字體）
   Widget _sample(double k) {
-    final dark = switch ('${C['chat_theme'] ?? 'system'}') { 'dark' => true, 'light' => false, _ => p.dark };
+    final dark = _chatDark;
     final ink = dark ? Colors.white : const Color(0xff1d1d1f);
     final fam = '${C['chat_font_family'] ?? ''}';
     final st = TextStyle(fontSize: 14 * k * ((C['chat_font'] as num? ?? 14) / 14), color: ink, height: 1.5, fontFamily: fam.isEmpty ? null : fam, fontFamilyFallback: fonts);
@@ -913,7 +991,7 @@ class _BgCard extends StatelessWidget {
                 height: h,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: p.dark ? const Color(0xff1e1e1f) : Colors.white,
+                  color: _chatDark ? const Color(0xff1e1e1f) : Colors.white,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: p.edge),
                 ),
@@ -1028,7 +1106,7 @@ class ChatMock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     double n(String k, num d) => (C[k] as num? ?? d).toDouble();
-    final dark = switch ('${C['chat_theme'] ?? 'system'}') { 'dark' => true, 'light' => false, _ => p.dark };
+    final dark = _chatDark;
     final ink = dark ? Colors.white : const Color(0xff1d1d1f);
     final bgPath = '${C['chat_bg'] ?? ''}';
     final hasBg = bgPath.isNotEmpty && File(bgPath).existsSync();

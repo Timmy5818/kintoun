@@ -106,6 +106,7 @@ bool FlutterWindow::OnCreate() {
     if (m == "setup" || m == "fit") {
       min_w_ = num("minW");
       min_h_ = num("minH");
+      pad_ = num("pad");
       if (m == "setup") title();
       // 有回答了：搬到螢幕中間偏上（跟 Siri 一樣），之後都留在那
       if (num("screen") > 0) quick_screen_ = true;
@@ -114,6 +115,12 @@ bool FlutterWindow::OnCreate() {
         Show();
         Front();
       }
+    } else if (m == "shape") {
+      // 快速提問每塊玻璃的位置：x, y, 寬, 高, 圓角, 不透明度（邏輯像素）
+      std::vector<double> g;
+      if (auto l = std::get_if<flutter::EncodableList>(call.arguments()))
+        for (const auto& v : *l) g.push_back(std::holds_alternative<double>(v) ? std::get<double>(v) : 0);
+      if (blur_) blur_->Shape(g, GetDpiForWindow(GetHandle()) / 96.0);
     } else if (m == "title") {
       title();
     } else if (m == "focus") {
@@ -158,6 +165,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  blur_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -214,6 +222,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         return HTCLIENT;
       }
       break;
+    case WM_WINDOWPOSCHANGED:
+      if (blur_) blur_->Follow(hwnd);  // 移動、改大小、顯示、隱藏：後面的模糊跟著走
+      break;
     case WM_SIZE:
       if (frame_ && channel_) channel_->InvokeMethod("maxState", std::make_unique<flutter::EncodableValue>(IsZoomed(hwnd) != 0));
       break;
@@ -234,29 +245,30 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
 }
 
-// 內容大小（邏輯像素）換成視窗大小；不超過螢幕的 90%×85%
-// 系統的壓克力（Windows 11 22H2 以後）；舊版用 Windows 10 的模糊（SetWindowCompositionAttribute）
+// 快速提問：視窗本身完全透明，只看得到 Flutter 畫的玻璃和影子。
+// 系統的壓克力會鋪滿整個長方形視窗（玻璃中間、圓角外面都看得到），所以模糊改放在後面另一個視窗，
+// 只鋪在玻璃底下（GlassBlur）
 void FlutterWindow::SetupQuick() {
   quick_ = true;
   HWND hwnd = GetHandle();
   SetWindowLongPtr(hwnd, GWL_STYLE, WS_POPUP | WS_CLIPCHILDREN);
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
-  BOOL dark = TRUE;
-  DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
-  int corner = 2;  // DWMWCP_ROUND
+  // 模糊範圍給空的：不會真的模糊，但視窗會照每個像素的透明度顯示
+  DWM_BLURBEHIND bb{};
+  bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
+  bb.fEnable = TRUE;
+  bb.hRgnBlur = CreateRectRgn(0, 0, -1, -1);
+  DwmEnableBlurBehindWindow(hwnd, &bb);
+  DeleteObject(bb.hRgnBlur);
+  int corner = 1;  // DWMWCP_DONOTROUND
   DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
-  MARGINS m{-1, -1, -1, -1};
-  DwmExtendFrameIntoClientArea(hwnd, &m);
-  int backdrop = 3;  // DWMSBT_TRANSIENTWINDOW（壓克力）
-  if (FAILED(DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop)))) {
-    struct Accent { int state, flags; unsigned int color; int anim; } accent{4 /* ACRYLICBLURBEHIND */, 2, 0x99202020u, 0};
-    struct Data { int attr; void* data; size_t size; } data{19 /* WCA_ACCENT_POLICY */, &accent, sizeof(accent)};
-    using Fn = BOOL(WINAPI*)(HWND, Data*);
-    if (auto fn = reinterpret_cast<Fn>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"))) fn(hwnd, &data);
-  }
+  COLORREF none = 0xFFFFFFFE;  // DWMWA_COLOR_NONE：不要系統的外框線
+  DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &none, sizeof(none));
+  blur_ = std::make_unique<GlassBlur>();
   SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
 }
 
+// 內容大小（邏輯像素）換成視窗大小；不超過螢幕的 90%×85%
 void FlutterWindow::Fit(double w, double h, bool center) {
   HWND hwnd = GetHandle();
   const double k = GetDpiForWindow(hwnd) / 96.0;
@@ -265,9 +277,12 @@ void FlutterWindow::Fit(double w, double h, bool center) {
   const RECT& work = mi.rcWork;
   if (quick_) {
     // 快速提問：第一次放在滑鼠（人物）旁邊；之後改大小時貼著人物那一邊不動
-    LONG ww = static_cast<LONG>(w * k), wh = static_cast<LONG>(h * k);
+    // 位置都用玻璃本身的大小算，最後再加回四周留給影子的空間
+    const LONG pad = static_cast<LONG>(pad_ * k);
+    LONG ww = static_cast<LONG>((w - pad_ * 2) * k), wh = static_cast<LONG>((h - pad_ * 2) * k);
     RECT now;
     GetWindowRect(hwnd, &now);
+    InflateRect(&now, -pad, -pad);
     LONG x, y;
     if (center) {
       POINT c;
@@ -307,7 +322,7 @@ void FlutterWindow::Fit(double w, double h, bool center) {
       x = std::clamp(x, work.left + 8, std::max(work.left + 8, work.right - ww - 8));
       y = std::clamp(y, work.top + 8, std::max(work.top + 8, work.bottom - wh - 8));
     }
-    SetWindowPos(hwnd, HWND_TOPMOST, x, y, ww, wh, SWP_NOACTIVATE);
+    SetWindowPos(hwnd, HWND_TOPMOST, x - pad, y - pad, ww + pad * 2, wh + pad * 2, SWP_NOACTIVATE);
     return;
   }
   RECT r{0, 0, static_cast<LONG>(w * k), static_cast<LONG>(h * k)};

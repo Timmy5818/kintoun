@@ -158,6 +158,8 @@ pub struct Config {
     pub ai_on: bool,
     pub tools: Tools,
     pub custom: Vec<Custom>,
+    /// 聊天裡自己加的 AI 來源，哪些不要讓桌面寵物跟著動（沒列出來的都會）
+    pub chat_sources_off: Vec<String>,
     pub next_id: u32,
     pub profile: String,
     pub profiles: Vec<Profile>,
@@ -379,6 +381,7 @@ impl Default for Config {
             chat_pet: false,
             chat_pet_corner: "br".into(),
             chat_pet_size: 96,
+            chat_sources_off: vec![],
             chat_mini_w: 460,
             chat_mini_h: 620,
         }
@@ -643,6 +646,8 @@ impl Config {
         {
             self.origin = None;
         }
+        self.chat_sources_off.retain(|s| is_key(s));
+        self.chat_sources_off.truncate(100);
         self.custom.truncate(20);
         let mut ids = HashSet::new();
         self.custom.retain(|c| c.id > 0 && ids.insert(c.id));

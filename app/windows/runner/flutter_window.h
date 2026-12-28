@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "glass_blur.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -34,9 +35,11 @@ class FlutterWindow : public Win32Window {
   // 設定視窗：大小、標題、叫到最前面（Dart 的 goku/win）
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   double min_w_ = 720, min_h_ = 480;
-  // 快速提問（KINTOUN_UI=quick）：沒邊框的壓克力半透明視窗，放在人物旁邊
+  // 快速提問（KINTOUN_UI=quick）：沒邊框的透明視窗，放在人物旁邊；模糊在後面另一個視窗（blur_）
   bool quick_ = false, quick_above_ = true, quick_center_ = false, quick_screen_ = false;
   void SetupQuick();
+  std::unique_ptr<GlassBlur> blur_;
+  double pad_ = 0;             // 玻璃四周留給影子的空間
   // 自己畫標題列（設定、聊天視窗）
   bool frame_ = false;
   void SetupFrame();

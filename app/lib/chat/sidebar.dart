@@ -37,10 +37,12 @@ class _Side extends StatefulWidget {
 
 class _SideState extends State<_Side> {
   final search = TextEditingController();
+  final searchFocus = FocusNode();
 
   @override
   void dispose() {
     search.dispose();
+    searchFocus.dispose();
     super.dispose();
   }
 
@@ -125,11 +127,11 @@ class _SideState extends State<_Side> {
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
+            padding: const EdgeInsets.fromLTRB(16, 9, 12, 7),
             child: Row(children: [
               _icon(src),
-              const SizedBox(width: 6),
-              Expanded(child: Text(tr('${src['name']}'), style: _s(11.5, c: _C.dim, w: FontWeight.w600, h: 1.2), overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 7),
+              Expanded(child: Text(tr('${src['name']}'), style: _s(13, c: _C.dim, w: FontWeight.w600, h: 1.2), overflow: TextOverflow.ellipsis)),
               Icon(shut ? Icons.chevron_right : Icons.expand_more, size: 14, color: _C.faint),
             ]),
           ),
@@ -137,13 +139,14 @@ class _SideState extends State<_Side> {
       ));
       if (shut) continue;
       final q = search.text.trim().toLowerCase();
-      for (final r in (src['rows'] as List).cast<Map>()) {
+      final list = (src['rows'] as List).cast<Map>().where((r) => r['group'] != null || q.isEmpty || '${r['title']}'.toLowerCase().contains(q)).toList();
+      for (final (n, r) in list.indexed) {
         if (r['group'] != null) {
-          rows.add(Padding(padding: const EdgeInsets.fromLTRB(12, 8, 10, 2), child: Text('${r['group']}', style: _s(11, c: _C.faint, w: FontWeight.w500, h: 1.2))));
+          rows.add(Padding(padding: const EdgeInsets.fromLTRB(26, 6, 12, 3), child: Text('${r['group']}', style: _s(11, c: _C.dim, w: FontWeight.w500, h: 1.2))));
           continue;
         }
-        if (q.isNotEmpty && !'${r['title']}'.toLowerCase().contains(q)) continue;
         final sel = r['key'] == chat.id;
+        final line = !sel && n + 1 < list.length && list[n + 1]['group'] == null; // 下一列也是對話才畫分隔線
         rows.add(GestureDetector(
           onTap: () {
             if (r['key'] != chat.id) Bridge.send({'cmd': 'open', 'id': r['key']});
@@ -152,68 +155,65 @@ class _SideState extends State<_Side> {
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              decoration: BoxDecoration(color: sel ? _C.blue : null, borderRadius: BorderRadius.circular(7)),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${r['title']}', style: _s(13, c: sel ? Colors.white : _C.ink, h: 1.3), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text('${r['date']}', style: _s(11, c: sel ? Colors.white70 : _C.dim, h: 1.3)),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              foregroundDecoration: line ? _RowLine(_C.line) : null,
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 1),
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                decoration: BoxDecoration(color: sel ? _C.ink.withValues(alpha: .08) : null, borderRadius: BorderRadius.circular(10)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    if (r['pinned'] == '1') Padding(padding: const EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.push_pin, size: 12, color: _C.ink)),
+                    Expanded(child: Text('${r['title']}', style: _s(13, c: sel ? _C.blue : null, w: FontWeight.w600, h: 1.3), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ]),
-                ),
-                if (r['pinned'] == '1') Icon(Icons.push_pin, size: 11, color: sel ? Colors.white70 : _C.faint),
-              ]),
+                  const SizedBox(height: 2),
+                  Text('${r['date']}', style: _s(11, c: _C.dim, h: 1.3)),
+                ]),
+              ),
             ),
           ),
         ));
       }
     }
+    // 浮在視窗上的圓角面板（跟 macOS 26 的側欄一樣），四周留 8
     return Container(
-      decoration: BoxDecoration(color: _C.d ? const Color(0xff202022) : const Color(0xfff3f3f5), border: Border(right: BorderSide(color: _C.line))),
+      margin: const EdgeInsets.fromLTRB(8, 8, 0, 8),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _C.d ? const Color(0xff28282a) : const Color(0xfff6f6f7),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: _C.d ? .35 : .10), blurRadius: 8, offset: const Offset(0, 1))],
+      ),
+      foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: _C.line, width: .5)),
       child: Column(children: [
         SizedBox(
-          height: 44,
-          child: WinDrag(child: Row(children: [
-            const SizedBox(width: 6),
-            _barBtn(Icons.view_sidebar_outlined, '收合側欄', () {
-              chat.sideHidden = true;
-              chat.notify();
-            }),
-            const Spacer(),
-            Builder(builder: (ctx) => _barBtn(Icons.create_new_folder_outlined, '新增來源', () {
-                  final b = ctx.findRenderObject() as RenderBox;
-                  _addSource(b.localToGlobal(Offset(0, b.size.height)));
-                })),
-            _barBtn(Icons.add, '新對話', () {
-              chat.picking = true;
-              Bridge.send({'cmd': 'new'});
-            }),
-            const SizedBox(width: 6),
-          ])),
+          height: _barH - 16, // 上面已經留 8：中線剛好跟右邊工具列一樣
+          child: WinDrag(child: Row(children: [const Spacer(), ..._sideBtns(), const SizedBox(width: 6)])),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(color: _C.d ? const Color(0xff2c2c2e) : const Color(0xffe6e6e9), borderRadius: BorderRadius.circular(8)),
-            child: Row(children: [
-              Icon(Icons.search, size: 15, color: _C.dim),
-              const SizedBox(width: 6),
-              Expanded(
-                child: TextField(
-                  controller: search,
-                  onChanged: (_) => setState(() {}),
-                  style: _s(13, h: 1.2),
-                  decoration: InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: tr('搜尋對話'), hintStyle: _s(13, c: _C.faint, h: 1.2)),
-                ),
-              ),
-            ]),
-          ),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          child: _SearchBox(controller: search, focus: searchFocus, hint: '搜尋對話', onChanged: (_) => setState(() {})),
         ),
         Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 12), children: rows)),
       ]),
     );
+  }
+}
+
+/// 對話之間的分隔線：左右縮進去，不佔高度
+class _RowLine extends Decoration {
+  final Color color;
+  const _RowLine(this.color);
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _RowLinePainter(color);
+}
+
+class _RowLinePainter extends BoxPainter {
+  final Color color;
+  _RowLinePainter(this.color);
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration cfg) {
+    final s = cfg.size!;
+    canvas.drawRect(Rect.fromLTWH(offset.dx + 14, offset.dy + s.height - 1, s.width - 28, 1), Paint()..color = color);
   }
 }

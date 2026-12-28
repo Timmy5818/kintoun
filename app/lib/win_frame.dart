@@ -27,7 +27,8 @@ class WinDrag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!Platform.isWindows) return child;
-    return Stack(children: [
+    // passthrough：把外面給的高度原樣傳進去，不然裡面的按鈕會縮成自己的高度、貼在最上面
+    return Stack(fit: StackFit.passthrough, children: [
       Positioned.fill(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,

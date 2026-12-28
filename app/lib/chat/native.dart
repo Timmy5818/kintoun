@@ -494,6 +494,12 @@ void startChat() {
     if (l != i18n.lang) {
       i18n.lang = l;
       if (nativeUi) _call('lang', l); // 系統畫的側欄、工具列、選單也跟著換
+      // 這些是翻好才存起來的，換語言要重翻，不然會留著舊語言
+      for (final src in chat.sources) {
+        if (src['id'] == chat.source) chat.sourceName = tr('${src['name']}');
+      }
+      _pushSidebar();
+      _pushTitle();
     }
     if (nativeUi) chatMenu();
     if (nativeUi) _call('font', chat.font); // 系統的側欄和標題也跟著放大縮小

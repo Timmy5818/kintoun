@@ -43,10 +43,10 @@ class ChatApp extends StatelessWidget {
           listenable: chat,
           builder: (context, _) => nativeUi
               ? const ChatBackdrop(child: _Pane())
-              : Row(children: [
-                  if (!chat.sideHidden) SizedBox(width: 272, child: _Side()),
+              : ColoredBox(color: _C.bg, child: Row(children: [
+                  if (!chat.sideHidden) SizedBox(width: 270, child: _Side()),
                   Expanded(child: Column(children: [_Bar(), const Expanded(child: ChatBackdrop(child: _Pane()))])),
-                ]),
+                ])),
         ),
       ),
     );

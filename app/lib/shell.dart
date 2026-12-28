@@ -58,16 +58,23 @@ class ShellState {
   void goArea(String a, {bool first = false}) {
     missing = '';
     area = '';
-    tab = switch (a) { 'chat' => 'c_sources', 'pet' => 'who', _ => 'misc' };
+    final to = switch (a) { 'chat' => 'c_sources', 'pet' => 'who', _ => 'misc' };
+    needPet = Side.petOff(to) ? to : null;
+    tab = needPet == null ? to : 'misc';
     sure = ask = '';
     if (body.hasClients) body.jumpTo(0);
     model.changed();
   }
 
+  /// 桌面寵物關著時點了它的頁面：跳提示，記住要去哪一頁
+  String? needPet;
+
   void go(String k) {
+    needPet = Side.petOff(k) ? k : null;
+    if (needPet != null) return model.changed();
     tab = k;
     // 聊天的設定可能在聊天視窗那邊被改過：每次打開都重新讀
-    if (k.startsWith('c_')) chatPrefs.loaded = false;
+    if (k.startsWith('c_') || k == 'ai') chatPrefs.loaded = false;
     sure = ask = '';
     if (body.hasClients) body.jumpTo(0);
     model.changed();
@@ -84,6 +91,10 @@ class ShellState {
   }
 
   void close() {
+    if (needPet != null) {
+      needPet = null;
+      return model.changed();
+    }
     if (child == null) return;
     model.flush();
     child = null;
@@ -133,6 +144,7 @@ class Shell extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final s = shell;
+    if (Side.petOff(s.tab)) s.tab = 'misc'; // 正在看桌面寵物的頁面時從選單把它關掉
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): s.close},
       child: Focus(
@@ -175,6 +187,10 @@ class Shell extends StatelessWidget {
                 Positioned.fill(child: GestureDetector(onTap: () {}, child: Container(color: p.dark ? const Color(0x6b000000) : const Color(0x29000000)))),
                 Positioned.fill(child: Center(child: ChildFrame(kind: s.child!))),
               ],
+              if (s.needPet case final to?) ...[
+                Positioned.fill(child: GestureDetector(onTap: s.close, child: Container(color: p.dark ? const Color(0x6b000000) : const Color(0x29000000)))),
+                Positioned.fill(child: Center(child: _NeedPet(to))),
+              ],
             ]),
           ),
         ),
@@ -193,7 +209,7 @@ class Side extends StatelessWidget {
   static const chatNav = [
     ('c_sources', 'AI 來源', 'source'),
     ('c_model', '模型與權限', 'model'),
-    ('c_look', '外觀與玻璃', 'look'),
+    ('c_look', '外觀', 'look'),
     ('c_pet', '聊天寵物', 'pet'),
     ('c_quick', '快速提問', 'quick'),
     ('c_keys', '快捷鍵與語音', 'keys'),
@@ -217,6 +233,9 @@ class Side extends StatelessWidget {
     return null;
   }
 
+  /// 有裝桌面寵物，但在「一般」關掉了：它的頁面不能用
+  static bool petOff(String k) => hasPet && model.c['pet'] == false && petNav.any((n) => n.$1 == k);
+
   @override
   Widget build(BuildContext context) => GestureDetector(
         onPanStart: (_) => Win.drag(),
@@ -239,7 +258,7 @@ class Side extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 12, 8, 6),
                         child: Opacity(
-                          opacity: Side.missingFor(k == '#chat' ? 'c_sources' : 'who') == null ? 1 : .45,
+                          opacity: Side.missingFor(k == '#chat' ? 'c_sources' : 'who') == null && !(k == '#pet' && Side.petOff('who')) ? 1 : .45,
                           child: t(n, style: dimS.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
                         ),
                       )
@@ -266,6 +285,38 @@ class Side extends StatelessWidget {
       );
 }
 
+/// 「要先開啟桌面寵物」的提示
+class _NeedPet extends StatelessWidget {
+  final String to;
+  const _NeedPet(this.to);
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 340,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: p.pane,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: p.edge),
+          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 30, offset: Offset(0, 10))],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          t('要先開啟桌面寵物', style: boldS.copyWith(fontSize: 15)),
+          const SizedBox(height: 6),
+          t('桌面寵物現在是關閉的，開啟後才能使用這些設定。', style: body),
+          const SizedBox(height: 18),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Btn('取消', shell.close),
+            const SizedBox(width: 8),
+            Btn('開啟桌面寵物', () {
+              model.c['pet'] = true;
+              model.save();
+              shell.go(to);
+            }, kind: BtnKind.main),
+          ]),
+        ]),
+      );
+}
+
 class NavItem extends StatefulWidget {
   final String k, n;
   final String? icon;
@@ -289,7 +340,7 @@ class _NavItemState extends State<NavItem> {
       padding: const EdgeInsets.only(bottom: 6),
       // 沒裝桌面寵物時「聊天寵物」反白（點進去會看到要安裝的提示）
       child: Opacity(
-        opacity: Side.missingFor(k) != null ? .4 : 1,
+        opacity: Side.missingFor(k) != null || Side.petOff(k) ? .4 : 1,
         child: MouseRegion(
           onEnter: (_) => setState(() => hover = true),
           onExit: (_) => setState(() => hover = false),

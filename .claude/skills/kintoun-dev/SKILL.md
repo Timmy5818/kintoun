@@ -168,7 +168,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - **mac 的快速提問視窗大小固定 720×720**（四邊留 50 給 Flutter 畫的陰影；陰影的模糊會擴到約 3 倍 sigma，**超出畫布會被切成一條硬邊**，改陰影時要算：往下移＋3×sigma ≤ 50，現在是 8＋36），玻璃（macOS 26 用系統的 `NSGlassEffectView` Liquid Glass、tint 黑 18%；舊系統或 `KINTOUN_QUICK_BLUR` 用 `NSVisualEffectView`）每一格照 Dart 的 `shape` 移動（`[x,y,w,h,圓角,透明度]`，`final` 時才重算影子）。兩個大坑：①**整個透明的視窗系統會當成被蓋住，Flutter 不畫任何東西**→ 視窗底色要用 `alpha 0.004` 的黑色。②**這個視窗裡 Flutter 的 Ticker 時間不會往前走**（AnimationController 一直停在 0），動畫改用自己的 `Stopwatch`＋`Timer.periodic` 去設 `_ctl.value`。
 - 實測：`KINTOUN_QUICK_AT=… KINTOUN_QUICK_ASK=問題 kintoun --chat quick` 自動送出；`ffmpeg -f avfoundation -pixel_format nv12 -i "0:none"` 錄螢幕看動畫（要先有螢幕錄製權限）。使用者同時在用電腦時，他的點擊會觸發「點到外面就關閉」，測試前先暫時關掉這個設定。
 - **macOS 半透明視窗的坑**：模糊是系統的 `NSVisualEffectView`（hudWindow、深色外觀），放在視窗內容的後面一層，形狀由 Dart 的 `shape` 給（左上原點，Swift 要換成左下）。**Flutter 一定要放在 `NSSplitViewController` 裡**：直接當 contentViewController 或自己包一層 View 的話，這個透明視窗裡 Flutter 完全收不到點擊（打字可以）；分割視窗的項目要設 `minimumThickness`，不然改大小時被擠成 0、Impeller 會當掉。`isMovableByWindowBackground` 不能開（透明的 Flutter 會讓每次點擊都變成拖視窗），改由 Dart 在空白處 `drag`。視窗要 `isRestorable = false`，不然下次打開的聊天視窗會被套用這個小視窗的位置和大小。
-- **Windows**：`flutter_window.cpp` 的 `SetupQuick()`：WS_POPUP、DWM 壓克力（`DWMWA_SYSTEMBACKDROP_TYPE`=3，舊版用 `SetWindowCompositionAttribute`）、圓角、最上層、不出現在工作列；第一次 `setup` 放到滑鼠旁邊，之後改大小貼著人物那一邊。
+- **Windows**：`flutter_window.cpp` 的 `SetupQuick()`：WS_POPUP、完全透明（`DwmEnableBlurBehindWindow` 給空範圍）、最上層、不出現在工作列。模糊在正後面另一個視窗（`glass_blur.cpp`，Windows.UI.Composition 的 `HostBackdropBrush`，每塊玻璃一個圓角），位置由 Dart 的 `shape` 每格送來。**不要改回 `DWMWA_SYSTEMBACKDROP_TYPE` 或 `SetWindowCompositionAttribute`**：它們一定鋪滿整個長方形，圓角外和兩塊玻璃中間都會霧霧的，`SetWindowRgn` 也切不掉。視窗比玻璃四周多 `_pad`（50）放影子，`Fit` 算位置時會扣掉。
 
 ### 文字外觀（像 Tabby）與分段按鈕（2026-12-27）
 
@@ -219,7 +219,7 @@ cargo run --release -- --snapshot out.webp happy 17 280 '{悟空|ごくう}！' 
 - 縮圖拖不動先看 `locked`（鎖定位置）是不是開著。
 - **聊天視窗裡的 Flutter 動畫（route 的淡入、AnimatedContainer）在 macOS 上有時會卡在第一格**：選單、對話框不要用淡入動畫（`Duration.zero`），否則會整個透明看不到但還擋著滑鼠。
 - 選單和對話框一律用 `glass_menu.dart` 的 `showGlassMenu`／`showGlassDialog`（半透明、跟 macOS 選單一樣），不要用 Material 的 `showMenu`／`AlertDialog`。有自動測試 `app/test/glass_menu_test.dart`。
-- Windows 的聊天工具列（`_Bar`）要跟 macOS 的 NSToolbar 保持一樣：標題置中、對話內搜尋、「⋯」選單。改 macOS 的工具列時，Windows 也要一起改。
+- Windows 的聊天工具列（`_Bar`）要跟 macOS 的 NSToolbar 保持一樣：標題置中、對話內搜尋、「⋯」選單。改 macOS 的工具列時，Windows 也要一起改。側欄（`_Side`）也照 macOS：浮起來的圓角面板、「收合側欄／新增來源」在側欄右上（收起來時移到工具列）、「新對話」在工具列最左邊、選到的對話是淡灰底藍字、對話之間有分隔線。兩邊按鈕共用同一條中線（`_barH`）。
 - 大面積的玻璃卡片用 `lite: true`（不折射），折射在大塊白底上會出現深淺不一的色帶。
 - `LiquidGlassSwitch` 要用 `layout: LiquidGlassSwitchLayout().scaled(…)` 等比例縮放；只給 width/height 圓鈕不會跟著縮。
 

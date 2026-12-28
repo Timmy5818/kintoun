@@ -76,7 +76,6 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   /// 這次快速提問從 chat.msgs 的第幾則開始（還沒送出 = -1）
   int start = -1;
   String _spokenBase = '';
-  bool _shown = false;
 
   // 畫布：macOS 是固定大小的透明視窗（玻璃在裡面變形）；Windows 視窗就是玻璃本身
   double cw = 720, ch = 720;
@@ -132,6 +131,8 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   Completer<List<String>>? _clipWait;
 
   /// 輸入框＋下面的卡片（目前對話、四個動作）總共多高
+  /// 玻璃四周留給影子的空間
+  static const _pad = 50.0;
   static const _idleH = 68.0 + 56 + 4 * 46 + 22;
 
   /// 這段時間內視窗失去焦點不算點到外面（選檔視窗、麥克風權限詢問）
@@ -227,12 +228,40 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _ready = true;
     // 打開：從小一點、透明開始彈出來
     try {
-      final g = _geo(_Q.idle);
-      _go(_Q.idle, from: [for (final x in g) x.scaled(.86, 0)], scale: true);
+      final g = _geo(_Q.idle), from = [for (final x in g) x.scaled(.86, 0)];
+      if (Platform.isWindows) {
+        // 第一次畫玻璃要半秒以上（準備著色器）。後面的模糊是另一個視窗、馬上就會出現，
+        // 所以先用幾乎看不見的玻璃畫一格（要大於 .01，不然影子和內容不會畫），畫好了才開始彈，不然會先看到一塊灰底
+        setState(() {
+          _from = [for (final x in from) x.withA(.012)];
+          _to = g;
+        });
+        await _winSetup(g.first.w + _pad * 2, _idleH + _pad * 2); // 視窗有了大小，內容才真的會畫
+        if (!mounted) return;
+        for (var i = 0; i < 2; i++) {
+          setState(() => _from = [for (final x in from) x.withA(.012 + i * .008)]); // 第二格也會慢一點，一起先畫掉
+          await _drawn().timeout(const Duration(seconds: 3), onTimeout: () {});
+          if (!mounted) return;
+        }
+        _born = DateTime.now();
+      }
+      // 等的時候可能已經送出問題、換成別的狀態了
+      if (state == _Q.idle && !_leaving) _go(_Q.idle, from: from, scale: true);
     } catch (e, st) {
       trace('go failed $e $st');
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
+  }
+
+  /// 等到現在的畫面真的畫好。畫圖的執行緒照順序做事：這一格交出去之後再請它畫一張 1×1 的圖，
+  /// 圖好了，前面那一格一定也好了（Flutter 自己的「第一格畫好」指的是前面的空白格，不準）
+  Future<void> _drawn() async {
+    await WidgetsBinding.instance.endOfFrame;
+    final r = ui.PictureRecorder();
+    Canvas(r).drawPaint(Paint());
+    final pic = r.endRecording();
+    (await pic.toImage(1, 1)).dispose();
+    pic.dispose();
   }
 
   @override
@@ -254,21 +283,21 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   /// 這個狀態要的玻璃（畫布座標）
   List<_G> _geo(_Q q) {
     final win = Platform.isWindows;
-    const m = 50.0; // 留給影子：影子最遠擴到玻璃外 44，畫布邊緣不能切到它，不然會出現一條硬邊
+    const m = _pad; // 留給影子：影子最遠擴到玻璃外 44，畫布邊緣不能切到它，不然會出現一條硬邊
     // 每個狀態的大小
     final (bw, bh) = switch (q) { _Q.idle => (620.0, _idleH), _Q.think => (210.0, 46.0), _Q.answer => (440.0, 600.0) };
-    // Windows：畫布就是這個狀態的大小
-    final W = win ? bw : cw, H = win ? bh : ch;
+    // Windows：畫布就是這個狀態的大小，四周加上影子的空間
+    final W = win ? bw + m * 2 : cw, H = win ? bh + m * 2 : ch;
     final x0 = (W - bw) / 2;
     // 貼著人物那一邊：在人物上面就貼底、在下面就貼頂
-    double top(double h) => win ? 0 : switch (anchor) { 'top' => m, 'center' => (H - h) / 2, _ => H - m - h };
+    double top(double h) => win ? m : switch (anchor) { 'top' => m, 'center' => (H - h) / 2, _ => H - m - h };
     switch (q) {
       case _Q.idle:
         final y = top(_idleH);
         return [_G(x0, y, 620, 56, 28), _G(x0, y + 68, 620, _idleH - 68, 30)];
       case _Q.think:
         // 小膠囊放在輸入框原本的位置
-        final y = win ? 0.0 : top(_idleH) + 5;
+        final y = win ? m : top(_idleH) + 5;
         return [_G((W - 210) / 2, y, 210, 46, 23)];
       case _Q.answer:
         return [_G((W - 440) / 2, top(600), 440, 600, 34)];
@@ -302,8 +331,13 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     setState(() {});
   }
 
-  /// 每一格：告訴 macOS 玻璃要擺哪
+  /// 每一格：告訴系統玻璃要擺哪（後面的模糊只能鋪在玻璃底下）
   void _tick() {
+    if (Platform.isWindows) {
+      final r = [for (final g in _cur) ...[g.x, g.y, g.w, g.h, math.min(g.r, math.min(g.w, g.h) / 2), g.a]];
+      const MethodChannel('goku/win').invokeMethod('shape', r).catchError((_) => null); // 剛開時 runner 可能還沒準備好
+      return;
+    }
     if (!Platform.isMacOS) return;
     if (_ctl.isCompleted) trace('shape ${_cur.map((g) => g.list.map((v) => v.round()).toList()).toList()}');
     final rects = [for (final g in _cur) g.list];
@@ -311,19 +345,17 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   }
 
   void _winFit(double w, double h, {bool screen = false}) {
-    if (!_shown) {
-      _shown = true;
-      _winSetup(w, h);
-      return;
-    }
-    const MethodChannel('goku/win').invokeMethod('fit', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'screen': screen ? 1.0 : 0.0});
+    w += _pad * 2;
+    h += _pad * 2;
+    const MethodChannel('goku/win').invokeMethod('fit', {'pad': _pad, 'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'screen': screen ? 1.0 : 0.0});
   }
 
   /// Windows：叫 runner 顯示視窗。程式剛開時 goku/win 可能還沒準備好，失敗就等一下再試
   Future<void> _winSetup(double w, double h, [int tries = 0]) async {
     try {
-      await const MethodChannel('goku/win').invokeMethod('setup', {'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
+      await const MethodChannel('goku/win').invokeMethod('setup', {'pad': _pad, 'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
       trace('setup ok');
+      _tick();
     } on MissingPluginException {
       trace('setup not ready ($tries)');
       if (tries < 50) {
@@ -515,7 +547,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       child: IgnorePointer(
         ignoring: _leaving,
         child: CustomPaint(
-          painter: _GlassPaint(g.r, g.a, Platform.isWindows, shadow: Platform.isMacOS),
+          painter: _GlassPaint(g.r, g.a, Platform.isWindows, shadow: true),
           foregroundPainter: _RimPaint(g.r, g.a),
           // 拖動視窗只在玻璃的空白處：放在內容「下面」，按鈕、輸入框會先接到點擊。
           // （以前整塊都拖得動，滑鼠按下時晃 2 像素就變成拖視窗，按鈕按不下去）
@@ -528,7 +560,8 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
               ClipRRect(
                     borderRadius: BorderRadius.circular(g.r),
                     child: Opacity(
-                      opacity: ca,
+                      // Windows 不要到 1：完全不透明會換一種畫法，要重新準備，畫面會停住快半秒
+                      opacity: Platform.isWindows ? math.min(ca, .996) : ca,
                       child: OverflowBox(
                         alignment: anchor == 'top' ? Alignment.topCenter : (_scaleMode ? Alignment.center : Alignment.bottomCenter),
                         minWidth: target!.w,

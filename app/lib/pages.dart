@@ -109,6 +109,15 @@ class MiscPage extends StatelessWidget {
       ]),
       Card2([
         R([
+          gt('玻璃效果', C['glass'] == 'lite'
+              ? '霧面玻璃：不折射，比較省記憶體（聊天視窗約少 60 MB）。'
+              : '完整 Liquid Glass：玻璃會折射後面的畫面，比較吃記憶體。'),
+          Seg(const ['完整 Liquid Glass', '霧面玻璃'], C['glass'] == 'lite' ? 1 : 0, (i) => _set('glass', i == 0 ? 'full' : 'lite')),
+        ]),
+        dimRow('換玻璃效果後，要把聊天視窗和設定視窗關掉再打開才會套用。'),
+      ]),
+      Card2([
+        R([
           gt('介面語言'),
           Pick<String>([for (final (k, n) in [('sys', '跟隨系統'), ...langNames]) (k, k == 'sys' ? tr(n) : n, true)], '${C['lang']}', (k) => _set('lang', k)),
         ]),
@@ -205,7 +214,12 @@ class AiPage extends StatelessWidget {
         h2('AI 工具'),
         Card2([
           for (final (k, n) in tools) _toolRow(k, n, busy),
-          dimRow(anyOn ? '其中一個在工作，人物就會跟著工作；全部做完才會慶祝。' : '一個都沒開：人物只會單純顯示，不會跟著任何 AI 切換。'),
+          ListenableBuilder(
+            listenable: chatPrefs, // 聊天來源晚一點才讀到
+            builder: (context, _) => dimRow(anyOn || (hasChat && chatPrefs.sources.any((s) => s['removable'] == true && !(C['chat_sources_off'] as List? ?? const []).contains(s['id'])))
+                ? '其中一個在工作，人物就會跟著工作；全部做完才會慶祝。'
+                : '一個都沒開：人物只會單純顯示，不會跟著任何 AI 切換。'),
+          ),
         ]),
         Details(
           id: 'what',
@@ -217,6 +231,7 @@ class AiPage extends StatelessWidget {
             'Google Antigravity：在 ~/.gemini/config/hooks.json 加上通知，App、IDE 和指令版共用。',
           ],
         ),
+        if (hasChat) ...[h2('聊天的 AI 來源'), _ChatSources(busy)],
         h2('自訂連動'),
         for (var i = 0; i < (C['custom'] as List).length; i++) CustomCard(i, busy),
         if ((C['custom'] as List).isEmpty) Card2([dimRow('還沒有自訂連動。其他 AI 軟體也能用這個方式通知人物。')]),
@@ -274,6 +289,39 @@ class AiPage extends StatelessWidget {
       }),
     ]);
   }
+}
+
+/// 在「聊天 > AI 來源」自己加的來源：用筋斗雲跟它聊天時，人物要不要跟著動（關掉的記在 chat_sources_off）
+class _ChatSources extends StatelessWidget {
+  final List busy;
+  const _ChatSources(this.busy);
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: chatPrefs,
+        builder: (context, _) {
+          if (!chatPrefs.loaded) Bridge.send({'cmd': 'chat_get'});
+          final list = chatPrefs.sources.where((s) => s['removable'] == true).toList();
+          final off = List<String>.from(C['chat_sources_off'] as List? ?? const []);
+          return Card2([
+            for (final s in list)
+              R([
+                ChatSourcesPage.logo(s),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${s['name']}', style: boldS),
+                    off.contains(s['id'])
+                        ? t('沒有連動', style: dimS)
+                        : busy.contains('chat-${s['id']}')
+                            ? t('正在工作', style: dimS.copyWith(color: p.link))
+                            : t('已連動', style: dimS.copyWith(color: p.ok)),
+                  ]),
+                ),
+                Sw(!off.contains(s['id']), (v) => _set('chat_sources_off', [for (final x in off) if (x != s['id']) x, if (!v) '${s['id']}'])),
+              ]),
+            dimRow(list.isEmpty ? '還沒有新增來源。在「聊天」的「AI 來源」新增後，這裡就能選。' : '用筋斗雲跟這些 AI 聊天時，人物會跟著動。在別的地方使用時不會知道。'),
+          ]);
+        },
+      );
 }
 
 /// 可以展開的說明（像網頁的 details）
