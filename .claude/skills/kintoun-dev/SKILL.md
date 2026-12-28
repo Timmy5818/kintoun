@@ -126,7 +126,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - 長對話：管家留全部訊息，畫面一次拿 30 則（`PAGE`），清單是倒過來的（一打開就在最下面）。
 - 會讀 `chat` 的 Flutter 元件不要 `const`（`_Pane`、`_Side`、`_Bar` 都踩過：資料變了畫面不動）。
 - 安裝的元件：Mac `/Library/Application Support/Kintoun/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。開發測試用 `KINTOUN_COMPONENTS=chat|pet|both` 假裝只裝了某一個（`config::components()`）。
-- 安裝檔：Windows `.exe`（`packaging/windows.nsi`，有中日文畫面）和 `.msi`（`packaging/windows.wxs`，WiX 5，畫面英文：MSI 字碼頁不能混中日文），兩個裝在同一個資料夾、擇一；Mac 兩個 `.pkg`（`tools/package.sh`）。三種都能勾元件，元件只是空的記號檔。msi 要 `-sval`（每人安裝的檔案在使用者資料夾，ICE38/64/91 會報錯）。
+- 安裝檔：Windows `.exe`（`packaging/windows.nsi`，有中日文畫面）和 `.msi`（`packaging/windows.wxs`，WiX 5，畫面英文：MSI 字碼頁不能混中日文），兩個裝在同一個資料夾、擇一；Mac 兩個 `.pkg`（`tools/package.sh`）。三種都能勾元件，元件只是空的記號檔。WiX 5 的 build 不做 ICE 檢查（`-sval` 不存在，加了會失敗）；不要另外跑 `wix msi validate`，每人安裝的檔案在使用者資料夾，ICE38/64/91 一定報錯。
 
 **聊天的開發用開關**（都只影響這次執行）
 - `KINTOUN_CHAT_TEST="[來源|]資料夾|訊息"`：開新對話並送出；`KINTOUN_CHAT_OPEN=來源/編號`：直接打開；`KINTOUN_CHAT_CWD=資料夾`：在那裡開新對話。

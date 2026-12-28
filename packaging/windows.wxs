@@ -6,10 +6,10 @@
   元件只放記號檔（components\chat、components\pet），程式依記號決定要顯示什麼。
   MSI 的字碼頁不支援混用中日文，所以安裝畫面用英文；要中文、日文安裝畫面請用 .exe。
 
-  wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext -sval
+  wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext
     -d Version=3.0.0 -d Exe=<kintoun.exe> -d UI=<Flutter 的 Release 資料夾> -d Marks=<放 chat、pet 兩個空檔案的資料夾>
     -d License=<license.rtf> -d Licenses=<THIRD_PARTY.md> -o Kintoun-3.0.0-Windows-x64.msi
-  -sval：裝在使用者資料夾的檔案，MSI 的檢查規則（ICE38/64/91）會當成錯誤，但每人安裝本來就是這樣。
+  不要跑 wix msi validate：裝在使用者資料夾的檔案，MSI 的檢查規則（ICE38/64/91）會當成錯誤，但每人安裝本來就是這樣。
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Kintoun" Manufacturer="Timmy5818" Version="$(Version)" Scope="perUser"

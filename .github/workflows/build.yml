@@ -44,7 +44,7 @@ jobs:
           New-Item -ItemType File "$M\chat","$M\pet" | Out-Null
           $L = (Get-Content LICENSE -Raw) -replace '\\','\\' -replace '\{','\{' -replace '\}','\}' -replace "`r?`n",'\par '
           Set-Content "$env:RUNNER_TEMP\license.rtf" ('{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 ' + $L + '}') -Encoding ascii
-          wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext -sval `
+          wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext `
             -d "Version=$V" -d "Exe=$PWD\target\release\kintoun.exe" -d "UI=$UI" -d "Marks=$M" `
             -d "License=$env:RUNNER_TEMP\license.rtf" -d "Licenses=$PWD\docs\THIRD_PARTY.md" `
             -o "dist\Kintoun-$V-Windows-x64.msi"
