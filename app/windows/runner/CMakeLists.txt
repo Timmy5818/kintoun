@@ -24,6 +24,10 @@ apply_standard_settings(${BINARY_NAME})
 # 原始碼有中文註解：沒指定的話，繁體中文 Windows 會用 Big5 讀而編譯失敗（C4819）
 target_compile_options(${BINARY_NAME} PRIVATE /utf-8)
 
+# glass_blur.cpp 用到 C++/WinRT：C++17 會拉進已淘汰的 <experimental/coroutine>，
+# 新版 Visual Studio（雲端打包用的 18）會直接編譯失敗（STL1011），所以這個程式用 C++20
+target_compile_features(${BINARY_NAME} PRIVATE cxx_std_20)
+
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")
