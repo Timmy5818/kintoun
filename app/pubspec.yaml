@@ -1,7 +1,7 @@
 name: kintoun_settings
 description: "筋斗雲的設定視窗"
 publish_to: 'none'
-version: 2.0.0+1
+version: 3.0.0+1
 
 environment:
   sdk: ^3.14.3

@@ -1,4 +1,4 @@
-# 雲端打包：Windows 安裝檔、免安裝版，以及 Mac 的兩個 dmg。
+# 雲端打包：Windows 安裝檔（.exe、.msi）、免安裝版，以及 Mac 的兩個 pkg。
 # 推上 v* 標籤或手動執行；做好的檔案在這次執行的 Artifacts 裡，確認後再放上 Releases。
 # action 一律鎖 commit SHA：標籤（@v4 這種）隨時會被改指向，安裝檔沒有付費簽章，不能再把信任交給可變標籤。
 name: build
@@ -36,6 +36,20 @@ jobs:
           $UI = "$PWD\app\build\windows\x64\runner\Release"
           & $NSIS -V2 -INPUTCHARSET UTF8 "-DVERSION=$V" "-DEXE=$PWD\target\release\kintoun.exe" "-DUI=$UI" "-DOUT=$PWD\dist\Kintoun-$V-Windows-x64-Setup.exe" packaging\windows.nsi
           if ($LASTEXITCODE) { exit 1 }
+          # .msi（WiX 5）：跟 .exe 一樣可以勾選元件；元件只是兩個空的記號檔
+          dotnet tool install --global wix --version 5.0.2 | Out-Null
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE) { exit 1 }
+          $M = "$env:RUNNER_TEMP\marks"; New-Item -ItemType Directory $M | Out-Null
+          New-Item -ItemType File "$M\chat","$M\pet" | Out-Null
+          $L = (Get-Content LICENSE -Raw) -replace '\\','\\' -replace '\{','\{' -replace '\}','\}' -replace "`r?`n",'\par '
+          Set-Content "$env:RUNNER_TEMP\license.rtf" ('{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 ' + $L + '}') -Encoding ascii
+          wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext -sval `
+            -d "Version=$V" -d "Exe=$PWD\target\release\kintoun.exe" -d "UI=$UI" -d "Marks=$M" `
+            -d "License=$env:RUNNER_TEMP\license.rtf" -d "Licenses=$PWD\docs\THIRD_PARTY.md" `
+            -o "dist\Kintoun-$V-Windows-x64.msi"
+          if ($LASTEXITCODE) { exit 1 }
+          Remove-Item dist\*.wixpdb -ErrorAction SilentlyContinue
           $Z = "$env:RUNNER_TEMP\portable"; New-Item -ItemType Directory $Z | Out-Null
           Copy-Item target\release\kintoun.exe $Z
           Copy-Item -Recurse $UI "$Z\settings"

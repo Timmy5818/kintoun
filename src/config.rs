@@ -391,6 +391,14 @@ impl Default for Config {
 /// 安裝時勾選的元件：(桌面寵物, AI 聊天)。
 /// 安裝檔會在固定的地方放記號；沒有記號（自己編譯、舊版安裝）就兩個都有。
 pub fn components() -> (bool, bool) {
+    // 開發測試用：KINTOUN_COMPONENTS=chat｜pet｜both，假裝只裝了某一個
+    if let Ok(v) = std::env::var("KINTOUN_COMPONENTS") {
+        return match v.as_str() {
+            "chat" => (false, true),
+            "pet" => (true, false),
+            _ => (true, true),
+        };
+    }
     let dir = if cfg!(target_os = "macos") {
         Some(PathBuf::from(
             "/Library/Application Support/Kintoun/components",

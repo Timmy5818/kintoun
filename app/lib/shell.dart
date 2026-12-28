@@ -58,7 +58,7 @@ class ShellState {
   void goArea(String a, {bool first = false}) {
     missing = '';
     area = '';
-    final to = switch (a) { 'chat' => 'c_sources', 'pet' => 'who', _ => 'misc' };
+    final to = switch (a) { 'chat' => 'c_sources', 'pet' => hasPet ? 'who' : 'p_get', _ => 'misc' };
     needPet = Side.petOff(to) ? to : null;
     tab = needPet == null ? to : 'misc';
     sure = ask = '';
@@ -70,6 +70,7 @@ class ShellState {
   String? needPet;
 
   void go(String k) {
+    if (Side.missingFor(k) == '桌面寵物') k = 'p_get'; // 沒裝桌面寵物：它的頁面都換成「安裝桌面寵物」
     needPet = Side.petOff(k) ? k : null;
     if (needPet != null) return model.changed();
     tab = k;
@@ -216,12 +217,14 @@ class Side extends StatelessWidget {
     ('c_general', '聊天備份', 'save'),
   ];
   static const petNav = [('ai', 'AI 連動', 'ai'), ('who', '人物與狀態', 'who'), ('look', '外觀與位置', 'look')];
+  /// 沒裝桌面寵物：它的設定（含聊天視窗角落的人物）全部不出現，只留一個「安裝桌面寵物」（到 GitHub 下載）
   static List<(String, String, String)> get nav => [
         ('misc', '一般', 'misc'),
         ('#chat', '聊天', ''),
-        ...chatNav,
+        for (final n in chatNav)
+          if (hasPet || n.$1 != 'c_pet') n,
         ('#pet', '桌面寵物', ''),
-        ...petNav,
+        if (hasPet) ...petNav else ('p_get', '安裝桌面寵物', 'pet'),
         ('#', '', ''),
         ('about', '關於', 'about'),
       ];
@@ -229,7 +232,7 @@ class Side extends StatelessWidget {
   /// 這一頁屬於哪個沒裝的部分（沒裝聊天＝'聊天'，沒裝桌面寵物＝'桌面寵物'，都有裝＝null）
   static String? missingFor(String k) {
     if (k.startsWith('c_') && !hasChat) return '聊天';
-    if ((petNav.any((n) => n.$1 == k) || k == 'c_pet' || k == 'c_quick') && !hasPet) return '桌面寵物';
+    if ((petNav.any((n) => n.$1 == k) || k == 'c_pet') && !hasPet) return '桌面寵物';
     return null;
   }
 
@@ -258,7 +261,7 @@ class Side extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 12, 8, 6),
                         child: Opacity(
-                          opacity: Side.missingFor(k == '#chat' ? 'c_sources' : 'who') == null && !(k == '#pet' && Side.petOff('who')) ? 1 : .45,
+                          opacity: (k == '#pet' || Side.missingFor('c_sources') == null) && !(k == '#pet' && Side.petOff('who')) ? 1 : .45,
                           child: t(n, style: dimS.copyWith(fontSize: 12, fontWeight: FontWeight.w600)),
                         ),
                       )

@@ -1,5 +1,5 @@
 ; 筋斗雲 Windows 安裝檔。只裝給目前的使用者，不需要系統管理員權限。
-; makensis -DVERSION=2.0.0 -DEXE=... -DUI=<Flutter 的 Release 資料夾> -DOUT=... packaging/windows.nsi
+; makensis -DVERSION=3.0.0 -DEXE=... -DUI=<Flutter 的 Release 資料夾> -DOUT=... packaging/windows.nsi
 Unicode true
 !include "MUI2.nsh"
 Name "筋斗雲"

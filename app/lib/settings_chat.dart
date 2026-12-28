@@ -270,6 +270,29 @@ class HomePage extends StatelessWidget {
       ]);
 }
 
+/// 沒裝桌面寵物時，側欄「桌面寵物」底下唯一的一頁：說明＋到 GitHub 下載安裝檔
+class PetGetPage extends StatelessWidget {
+  const PetGetPage({super.key});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const SizedBox(height: 30),
+        Center(child: ico('pet', 56, p.blue, width: 1.5)),
+        const SizedBox(height: 16),
+        Center(child: t('沒有安裝桌面寵物', style: body.copyWith(fontSize: 20, fontWeight: FontWeight.w700))),
+        const SizedBox(height: 10),
+        Center(
+          child: SizedBox(
+            width: 420,
+            child: t('桌面寵物會待在桌面上，跟著 AI 的狀態動：工作中、等你回答、做完了。也可以點它叫出快速提問。\n\n'
+                '要用的話，從 GitHub 下載安裝檔，執行時勾選「桌面寵物」；聊天紀錄和設定都會留著。',
+                style: dimS.copyWith(height: 1.5), align: TextAlign.center),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Center(child: Btn('從 GitHub 下載安裝檔', () => Bridge.send({'cmd': 'link', 'to': 'release'}), kind: BtnKind.main)),
+      ]);
+}
+
 /// 「要安裝○○才能用」的提示
 Widget needInstall(String what) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -757,23 +780,19 @@ class ChatQuickPage extends StatelessWidget {
         const _QuickCard(),
         h2('視窗'),
         Card2([
-          R([
-            gt('出現的位置'),
-            Seg(const ['人物上方', '螢幕中間'], C['quick_place'] == 'center' ? 1 : 0, (i) => _set('quick_place', i == 1 ? 'center' : 'pet')),
-          ]),
+          // 沒裝桌面寵物：快速提問只能從選單列／工作列圖示叫出來，一定在螢幕中間
+          if (hasPet)
+            R([
+              gt('出現的位置'),
+              Seg(const ['人物上方', '螢幕中間'], C['quick_place'] == 'center' ? 1 : 0, (i) => _set('quick_place', i == 1 ? 'center' : 'pet')),
+            ]),
           R([gt('點到外面就關閉', 'AI 還在回答時關掉也沒關係，回答會存在對話紀錄裡。'), Sw(C['quick_autoclose'] != false, (v) => _set('quick_autoclose', v))]),
           R([gt('彈出動畫', '打開、思考中、展開成回答面板的動畫。'), Sw(C['quick_anim'] != false, (v) => _set('quick_anim', v))]),
         ]),
       ];
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!hasPet) ...[needInstall('桌面寵物'), const SizedBox(height: 10)],
-        IgnorePointer(
-          ignoring: !hasPet,
-          child: Opacity(opacity: hasPet ? 1 : .4, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows())),
-        ),
-      ]);
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _rows());
 }
 
 /// 快速提問的示意圖：桌面上的人物，頭上（或螢幕中間）浮著輸入框和提示卡
@@ -781,7 +800,7 @@ class _QuickMock extends StatelessWidget {
   const _QuickMock();
   @override
   Widget build(BuildContext context) {
-    final center = C['quick_place'] == 'center';
+    final center = !hasPet || C['quick_place'] == 'center'; // 沒裝桌面寵物：只能從選單列叫出來，在螢幕中間
     Widget glass(double w, double h, double r, Widget child) => Container(
           width: w,
           height: h,
@@ -817,7 +836,7 @@ class _QuickMock extends StatelessWidget {
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff6b7fa8), Color(0xffb59a7a)]),
           ),
           child: Stack(children: [
-            Positioned(right: 30, bottom: 12, child: pet),
+            if (hasPet) Positioned(right: 30, bottom: 12, child: pet),
             if (center) Center(child: bar) else Positioned(right: 14, bottom: 12 + 56 + 6, child: bar),
           ]),
         ),
@@ -886,7 +905,7 @@ class _QuickCard extends StatelessWidget {
         String short(String d) => d.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? d;
         return Card2([
           R([
-            gt('問題送去哪裡', '點桌面寵物會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。'),
+            gt('問題送去哪裡', hasPet ? '點桌面寵物會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。' : '點選單列（Windows 是工作列）的筋斗雲圖示會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。'),
           ]),
           R([
             gt('方式'),

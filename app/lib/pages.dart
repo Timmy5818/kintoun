@@ -14,7 +14,9 @@ import 'win.dart';
 Widget page() {
   // 沒裝的那一區：只顯示要安裝的提示（聊天寵物、快速提問的頁面自己會說明）
   final miss = Side.missingFor(shell.tab);
-  if (miss != null && shell.tab != 'c_pet' && shell.tab != 'c_quick') {
+  // 沒裝桌面寵物時它的頁面都不在側欄裡；萬一跳到了（例如記得的上一頁），改顯示「安裝桌面寵物」
+  if (miss == '桌面寵物' || shell.tab == 'p_get') return const PetGetPage();
+  if (miss != null) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [needInstall(miss)]);
   }
   return _page();
@@ -105,7 +107,7 @@ class MiscPage extends StatelessWidget {
             Win.fit();
           }),
         ]),
-        dimRow('只會改變設定視窗的文字和按鈕大小。人物的大小在「外觀與位置」調整。'),
+        dimRow(hasPet ? '只會改變設定視窗的文字和按鈕大小。人物的大小在「外觀與位置」調整。' : '只會改變設定視窗的文字和按鈕大小。'),
       ]),
       Card2([
         R([
@@ -121,11 +123,11 @@ class MiscPage extends StatelessWidget {
           gt('介面語言'),
           Pick<String>([for (final (k, n) in [('sys', '跟隨系統'), ...langNames]) (k, k == 'sys' ? tr(n) : n, true)], '${C['lang']}', (k) => _set('lang', k)),
         ]),
-        R([gt('漢字標示假名', '打開後，編輯台詞時才能加假名；關掉時只顯示漢字。'), Sw(C['kana'] == true, (v) => _set('kana', v))]),
+        if (hasPet) R([gt('漢字標示假名', '打開後，編輯台詞時才能加假名；關掉時只顯示漢字。'), Sw(C['kana'] == true, (v) => _set('kana', v))]),
       ]),
       h2('全部設定'),
       Card2([
-        R([gt('匯出全部設定', '把設定、人物和台詞存成一個檔案，換電腦或備份時用。'), Btn('匯出…', () => shell.open('transfer', 'export'))]),
+        R([gt('匯出全部設定', hasPet ? '把設定、人物和台詞存成一個檔案，換電腦或備份時用。' : '把設定存成一個檔案，換電腦或備份時用。'), Btn('匯出…', () => shell.open('transfer', 'export'))]),
         R([gt('匯入全部設定', '從備份檔恢復，可以只挑需要的部分。'), Btn('匯入…', () => shell.open('transfer', 'import'))]),
         if (model.canUndo) R([gt('復原上一次匯入', '回到匯入之前的設定。'), Btn('復原', () => Bridge.send({'cmd': 'undo'}))]),
       ]),
