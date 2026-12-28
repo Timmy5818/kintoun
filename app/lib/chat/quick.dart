@@ -141,8 +141,37 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   /// 玻璃四周留給影子的空間
   static const _pad = 50.0;
 
+  /// 上面輸入框的高度：字多會換行，最多 [_inputLines] 行，再多就在框裡捲（跟 Siri 一樣往上長）
+  double _inputH = 56;
+  static const _inputLines = 5, _inputFont = 19.0, _inputLineH = _inputFont * 1.3;
+  int _lines = 1;
+  final _fieldKey = GlobalKey();
+  final _fieldScroll = ScrollController();
+
   /// 輸入框＋下面的卡片（目前對話、幾個動作）總共多高
-  double get _idleH => 68.0 + 56 + _acts.length * 46 + 22;
+  double get _idleH => _inputH + 12 + 56 + _acts.length * 46 + 22;
+
+  /// 字改了：算現在幾行（用輸入框真正的寬度），行數變了就讓玻璃長高／變矮
+  void _measureInput() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || box == null || !box.hasSize) return;
+      final t = input.text;
+      final tp = TextPainter(
+        text: TextSpan(text: t.endsWith('\n') || t.isEmpty ? '$t ' : t, style: _s(_inputFont, h: 1.3)),
+        textDirection: Directionality.of(context),
+      )..layout(maxWidth: math.max(1, box.size.width - 4));
+      final n = tp.computeLineMetrics().length;
+      tp.dispose();
+      // 多行時上下多留一點，第一行不要貼著玻璃邊
+      final h = 56 + (n.clamp(1, _inputLines) - 1) * _inputLineH + (n > 1 ? 14 : 0);
+      if (n == _lines && (h - _inputH).abs() < .5) return;
+      setState(() => _lines = n);
+      if ((h - _inputH).abs() < .5) return;
+      _inputH = h;
+      if (_ready && state == _Q.idle && !_leaving) _go(_Q.idle, d: const Duration(milliseconds: 260));
+    });
+  }
 
   /// 現在點到外面要不要關：設定有開，而且不是「思考中、還沒等太久」
   bool get _autoClose {
@@ -185,6 +214,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       });
     }
     chat.heard.addListener(_heard);
+    input.addListener(_measureInput);
     chat.addListener(_changed);
     quickBlur = _blur;
     quickOutside = () {
@@ -304,6 +334,8 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _spinTimer?.cancel();
     _ctl.dispose();
     _spin.dispose();
+    input.removeListener(_measureInput);
+    _fieldScroll.dispose();
     super.dispose();
   }
 
@@ -323,7 +355,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     switch (q) {
       case _Q.idle:
         final y = top(_idleH);
-        return [_G(x0, y, 620, 56, 28), _G(x0, y + 68, 620, _idleH - 68, 30)];
+        return [_G(x0, y, 620, _inputH, 28), _G(x0, y + _inputH + 12, 620, _idleH - _inputH - 12, 30)];
       case _Q.think:
         // 小膠囊放在輸入框原本的位置
         final y = win ? m : top(_idleH) + 5;
@@ -866,25 +898,58 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     ]);
   }
 
-  Widget _field({required bool big}) => Row(children: [
+  Widget _field({required bool big}) {
+    final field = TextField(
+      key: big ? _fieldKey : null,
+      controller: input,
+      focusNode: focus,
+      autofocus: true,
+      // 大輸入框可以多行（最多 5 行，再多在框裡捲）；Enter 送出、Shift+Enter 換行，由外面的 Focus 處理
+      minLines: 1,
+      maxLines: big ? _inputLines : 1,
+      scrollController: big ? _fieldScroll : null,
+      style: _s(big ? _inputFont : 14, h: 1.3),
+      cursorColor: Colors.white,
+      decoration: InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        hintText: tr(open ? '繼續問…' : '問點什麼…'),
+        hintStyle: _s(big ? _inputFont : 14, c: Colors.white.withValues(alpha: .45), h: 1.3),
+      ),
+      onSubmitted: (_) {
+        _send();
+        focus.requestFocus();
+      },
+    );
+    return Row(children: [
         Expanded(
-          child: TextField(
-            controller: input,
-            focusNode: focus,
-            autofocus: true,
-            style: _s(big ? 19 : 14, h: 1.3),
-            cursorColor: Colors.white,
-            decoration: InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              hintText: tr(open ? '繼續問…' : '問點什麼…'),
-              hintStyle: _s(big ? 19 : 14, c: Colors.white.withValues(alpha: .45), h: 1.3),
-            ),
-            onSubmitted: (_) {
-              _send();
-              focus.requestFocus();
-            },
-          ),
+          child: !big
+              ? field
+              : Focus(
+                  onKeyEvent: (n, e) {
+                    // 送出鍵照設定：Enter 送出（Shift+Enter 換行），或 ⌘／Ctrl+Enter 送出；輸入法選字時不送
+                    final kb = HardwareKeyboard.instance;
+                    final want = chat.sendKey == 'mod_enter' ? (kb.isMetaPressed || kb.isControlPressed) : !kb.isShiftPressed;
+                    if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.enter && want && !input.value.composing.isValid) {
+                      _send();
+                      focus.requestFocus();
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: ScrollbarTheme(
+                    data: ScrollbarThemeData(
+                      thumbColor: WidgetStatePropertyAll(Colors.white.withValues(alpha: .35)),
+                      thickness: const WidgetStatePropertyAll(4),
+                      radius: const Radius.circular(2),
+                    ),
+                    child: Scrollbar(
+                      controller: _fieldScroll,
+                      thumbVisibility: _lines > _inputLines,
+                      child: Padding(padding: EdgeInsetsDirectional.only(end: _lines > _inputLines ? 10 : 0), child: field),
+                    ),
+                  ),
+                ),
         ),
         if (chat.files.isNotEmpty && !big) // 大輸入框左邊已經有縮圖了
           Padding(
@@ -901,6 +966,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
             _call('dictate', chat.speechLang);
           }, small: !big, active: chat.listening, plain: big),
       ]);
+  }
 
   Future<void> _attach({bool images = false}) async {
     _hold(const Duration(minutes: 10)); // 選檔視窗會搶走焦點，這時候不要自動關掉
