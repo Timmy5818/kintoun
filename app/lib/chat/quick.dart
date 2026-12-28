@@ -87,7 +87,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   bool _scaleMode = true; // 打開／關閉：整塊一起縮放；換狀態：玻璃變形、內容裁切
   late final AnimationController _ctl = AnimationController(vsync: this, duration: const Duration(milliseconds: 460))
     ..addListener(_tick);
-  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final AnimationController _spin = AnimationController(vsync: this, duration: _dotsLoop);
   // 這個透明小視窗裡 Flutter 的動畫計時拿到的時間不會往前走，所以用自己的碼錶推動畫
   Timer? _timer, _spinTimer;
   Completer<void>? _done;
@@ -121,7 +121,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     _spinTimer = null;
     if (!on) return;
     final sw = Stopwatch()..start();
-    _spinTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _spin.value = sw.elapsedMilliseconds / 1100 % 1);
+    _spinTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _spin.value = sw.elapsedMilliseconds / _dotsLoop.inMilliseconds % 1);
   }
   bool _leaving = false;
   bool _picking = false;
@@ -129,11 +129,27 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   bool? _scrimOn;
   bool _moved = false;
   Completer<List<String>>? _clipWait;
+  /// 剪貼簿裡有可以當附件的圖片或檔案：才顯示「貼上」那一列（打開時問一次）
+  bool _clipHas = false;
+  /// 送出問題的時間：還沒有回答（思考中）時點外面不關，除非等太久
+  DateTime? _askedAt;
+  static const _thinkLock = Duration(seconds: 60);
 
-  /// 輸入框＋下面的卡片（目前對話、四個動作）總共多高
+  /// 卡片上的動作（顯示的順序）：0 圖片、1 檔案、2 貼上、3 在聊天視窗打開
+  List<int> get _acts => [0, 1, if (_clipHas) 2, 3];
+
   /// 玻璃四周留給影子的空間
   static const _pad = 50.0;
-  static const _idleH = 68.0 + 56 + 4 * 46 + 22;
+
+  /// 輸入框＋下面的卡片（目前對話、幾個動作）總共多高
+  double get _idleH => 68.0 + 56 + _acts.length * 46 + 22;
+
+  /// 現在點到外面要不要關：設定有開，而且不是「思考中、還沒等太久」
+  bool get _autoClose {
+    if (!chat.quickAutoClose) return false;
+    final t = _askedAt;
+    return !(state == _Q.think && chat.busy && t != null && DateTime.now().difference(t) < _thinkLock);
+  }
 
   /// 這段時間內視窗失去焦點不算點到外面（選檔視窗、麥克風權限詢問）
   void _hold([Duration d = const Duration(seconds: 20)]) {
@@ -172,7 +188,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     chat.addListener(_changed);
     quickBlur = _blur;
     quickOutside = () {
-      if (chat.quickAutoClose && !_leaving) _dismiss();
+      if (_autoClose && !_leaving) _dismiss();
     };
     Bridge.on('clipFiles', (a) {
       final c = _clipWait;
@@ -184,6 +200,19 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
         if (c.method == 'blur') _blur();
       });
     }
+    // 剪貼簿有沒有圖片或檔案：有才加上「貼上」那一列。管家剛打開時要先讀對話清單，回得比較慢，
+    // 所以不等它：卡片先出來，知道有的話那一列再長出來
+    Bridge.on('clipHas', (a) {
+      final has = a == true;
+      if (has == _clipHas || !mounted) return;
+      _clipHas = has;
+      if (_ready && state == _Q.idle && !_leaving) {
+        _go(_Q.idle);
+      } else {
+        setState(() {});
+      }
+    });
+    Bridge.send({'cmd': 'clipHas'});
     Bridge.on('hide', (_) => _hideWin());
     Bridge.on('reshow', (_) => _reshow());
     // 開發用：KINTOUN_HOVER_AT=x,y;x,y…（畫面座標）打開 5 秒後依序把滑鼠移過去，記下系統的游標
@@ -377,7 +406,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   }
 
   void _changed() {
-    if (!mounted || !_ready || _leaving) return;
+    if (!mounted || !_ready || _leaving || _jumping) return;
     // 轉圈的點點：AI 在想的時候才轉
     _spinning(chat.busy);
     // 點到外面就關：鋪一層接點擊的透明視窗，免得點到桌面（macOS 會把視窗都推開）
@@ -394,7 +423,10 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       if (want == _Q.answer && !_moved) {
         _moved = true;
         anchor = 'center';
-        if (Platform.isMacOS) _call('quickScreen');
+        if (Platform.isMacOS) {
+          _jump();
+          return;
+        }
       }
       _go(want, d: want == _Q.answer ? const Duration(milliseconds: 520) : const Duration(milliseconds: 380));
       if (want == _Q.answer) WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
@@ -410,6 +442,32 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   }
 
   bool _wasListening = false;
+  bool _jumping = false;
+
+  /// macOS 第一次有回答：思考的小膠囊先收起來，視窗一次搬到螢幕中間偏上，回答面板再彈出來。
+  /// 不用系統動畫一路滑過去：視窗邊移動邊畫圖，畫圖引擎會拿不到畫布而當掉
+  Future<void> _jump() async {
+    _jumping = true;
+    try {
+      final cur = _cur;
+      _from = cur;
+      _to = [for (final g in cur) g.scaled(.9, 0)];
+      _scaleMode = true;
+      await _run(_anim ? const Duration(milliseconds: 140) : Duration.zero);
+      if (!mounted || _leaving) return;
+      await _call('quickScreen');
+      await _drawn().timeout(const Duration(seconds: 1), onTimeout: () {});
+    } catch (e) {
+      trace('jump failed $e');
+    } finally {
+      _jumping = false;
+    }
+    if (!mounted || _leaving) return;
+    final g = _geo(_Q.answer);
+    _go(_Q.answer, from: [for (final x in g) x.scaled(.86, 0)], scale: true, d: const Duration(milliseconds: 520));
+    WidgetsBinding.instance.addPostFrameCallback((_) => focus.requestFocus());
+    _changed();
+  }
 
   void _heard() {
     final t = chat.heard.value;
@@ -423,6 +481,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     final t = input.text.trim();
     if ((t.isEmpty && chat.files.isEmpty) || chat.busy) return;
     start = start < 0 ? chat.msgs.length : start;
+    _askedAt = DateTime.now();
     input.clear();
     send(t);
     _changed();
@@ -453,7 +512,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       });
 
   void _blur() {
-    if (!chat.quickAutoClose || _picking || _leaving) return;
+    if (!_autoClose || _picking || _leaving) return;
     if (DateTime.now().difference(_born) < const Duration(milliseconds: 800)) return; // 剛打開時系統切換焦點，不算
     _dismiss();
   }
@@ -520,7 +579,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
                 behavior: HitTestBehavior.translucent,
                 // 點到玻璃外面（透明的地方）：關掉
                 onTapUp: (d) {
-                  if (chat.quickAutoClose && !cur.any((g) => g.rect.contains(d.localPosition))) _dismiss();
+                  if (_autoClose && !cur.any((g) => g.rect.contains(d.localPosition))) _dismiss();
                 },
                 child: Stack(clipBehavior: Clip.none, children: [
                   for (var i = 0; i < cur.length; i++) _glass(cur[i], i < _to.length ? _to[i] : null, i, t),
@@ -627,12 +686,13 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   Widget _card() {
     final (title, sub) = _target;
     final key = Platform.isMacOS ? '⌘' : 'Ctrl+';
-    final acts = [
+    const all = [
       (Icons.photo_outlined, '圖片'),
       (Icons.folder_outlined, '檔案'),
       (Icons.content_paste_rounded, '貼上剪貼簿的圖片或檔案'),
       (Icons.open_in_full_rounded, '在聊天視窗打開'),
     ];
+    final acts = [for (final a in _acts) all[a]];
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -674,9 +734,10 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
         ]),
       );
 
-  void _action(int i) {
-    if (_leaving) return;
-    switch (i) {
+  /// 第 n 列（⌘1…）：照現在顯示的列換成哪個動作
+  void _action(int n) {
+    if (_leaving || n >= _acts.length) return;
+    switch (_acts[n]) {
       case 0:
         _attach(images: true);
       case 1:
@@ -716,9 +777,9 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
 
   // ── 送出後、還沒有回答：小膠囊＋轉圈的點點 ──
   Widget _thinking() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        SizedBox(width: 18, height: 18, child: CustomPaint(painter: _SpinPaint(_spin.value))),
+        SizedBox(width: 20, height: 20, child: CustomPaint(painter: _DotsPaint(_spin.value, Colors.white))),
         const SizedBox(width: 9),
-        Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: .85), h: 1.2)),
+        Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: _DotsPaint.textAlpha(_spin.value)), h: 1.2)),
       ]);
 
   // ── 有回答了：直立的面板 ──
@@ -767,9 +828,9 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Row(children: [
-                      SizedBox(width: 16, height: 16, child: CustomPaint(painter: _SpinPaint(_spin.value))),
+                      SizedBox(width: 18, height: 18, child: CustomPaint(painter: _DotsPaint(_spin.value, Colors.white))),
                       const SizedBox(width: 8),
-                      Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: .7))),
+                      Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: _DotsPaint.textAlpha(_spin.value)))),
                     ]),
                   ),
               ],
@@ -1012,27 +1073,4 @@ class _RimPaint extends CustomPainter {
 
   @override
   bool shouldRepaint(_RimPaint o) => o.r != r || o.a != a;
-}
-
-/// 轉圈的點點（Siri 思考中的樣子）：一圈 8 個點，亮的那個一直轉
-class _SpinPaint extends CustomPainter {
-  final double t;
-  _SpinPaint(this.t);
-  @override
-  void paint(Canvas c, Size s) {
-    final cx = s.width / 2, cy = s.height / 2, rad = s.width * .36;
-    for (var i = 0; i < 8; i++) {
-      final ang = i / 8 * 2 * math.pi;
-      final lead = (t * 8 - i) % 8; // 0 = 現在最亮的
-      final k = 1 - lead / 8;
-      c.drawCircle(
-        Offset(cx + rad * math.cos(ang - math.pi / 2), cy + rad * math.sin(ang - math.pi / 2)),
-        s.width * (.07 + .05 * k),
-        Paint()..color = Colors.white.withValues(alpha: .25 + .75 * k),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_SpinPaint o) => o.t != t;
 }

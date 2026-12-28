@@ -186,7 +186,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     w.orderFront(nil)
   }
 
-  /// 有回答了：視窗滑到螢幕中間偏上（跟 Siri 一樣）
+  /// 有回答了：視窗搬到螢幕中間偏上（跟 Siri 一樣）
   private func quickToScreen() {
     guard let w = window, let scr = w.screen ?? NSScreen.main else { return }
     let vis = scr.visibleFrame, size = w.frame.size
@@ -196,11 +196,9 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     o.x = min(max(o.x, vis.minX), vis.maxX - size.width)
     o.y = min(max(o.y, vis.minY - pad + 8), vis.maxY - size.height + pad - 8)
     quickAnchor = "center"
-    NSAnimationContext.runAnimationGroup { c in
-      c.duration = 0.45
-      c.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.0, 0.3, 1)
-      w.animator().setFrame(NSRect(origin: o, size: size), display: true)
-    }
+    // 一次搬過去、不用系統動畫：動畫途中 Flutter 邊畫邊移動，畫圖引擎拿不到畫布會當掉
+    //（2026-12-28 的當機報告）。搬家的動畫由 Dart 做：先收起來、搬好再彈出來
+    w.setFrameOrigin(o)
   }
 
   private var blurs: [NSView] = []

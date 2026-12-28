@@ -23,7 +23,7 @@ use crate::{
     link,
     sessions::{self, Act},
 };
-use clipboard::clip_files;
+use clipboard::{clip_files, clip_has_files};
 use cmd::Cmd;
 use launch::{open_chat_window, open_in_chat, single};
 use serde_json::{Value, json};
@@ -1111,6 +1111,9 @@ impl Chat {
             Cmd::Clip => {
                 let files = clip_files();
                 self.ui.call("clipFiles", &json!(files));
+            }
+            Cmd::ClipHas => {
+                self.ui.call("clipHas", &json!(clip_has_files()));
             }
             Cmd::Older { before } => {
                 let end = before.min(self.cur.msgs.len());

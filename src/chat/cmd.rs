@@ -18,6 +18,8 @@ pub(super) enum Cmd {
     Dismiss,
     /// 貼上（⌘V／Ctrl+V）：剪貼簿裡有檔案或圖片就當附件，回 clipFiles（空的＝照一般文字貼上）
     Clip,
+    /// 快速提問打開時問：剪貼簿裡有沒有可以當附件的圖片或檔案（沒有就不顯示「貼上」那一列），回 clipHas
+    ClipHas,
     /// 選單「放大／縮小文字」
     Font {
         size: u32,

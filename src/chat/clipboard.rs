@@ -40,6 +40,20 @@ pub(super) fn clip_files() -> Vec<String> {
     if ok { vec![path.to_string_lossy().into_owned()] } else { vec![] }
 }
 
+/// 剪貼簿裡有沒有 clip_files 會拿去當附件的東西（只看、不存檔）：檔案，或沒有文字的圖片
+pub(super) fn clip_has_files() -> bool {
+    let Ok(mut cb) = arboard::Clipboard::new() else {
+        return false;
+    };
+    if cb.get().file_list().is_ok_and(|l| !l.is_empty()) {
+        return true;
+    }
+    if cb.get_text().is_ok_and(|t| !t.trim().is_empty()) {
+        return false;
+    }
+    cb.get_image().is_ok()
+}
+
 #[cfg(test)]
 mod clip_test {
     /// 手動測：先把圖片放進剪貼簿，再跑 `cargo test clip_reads -- --ignored --nocapture`
