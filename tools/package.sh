@@ -46,7 +46,18 @@ pkg() { # App 晶片 檔名
   plutil -replace 0.BundleIsRelocatable -bool NO $R/comp.plist
   # 3.0.0 以前叫筋斗雲：關掉舊程式、刪掉舊的 App 和記號（設定資料夾留著，新版第一次打開會搬過去）
   printf '#!/bin/sh\npkill -x kumohane 2>/dev/null; pkill -x KumohaneSettings 2>/dev/null; pkill -x kintoun 2>/dev/null; pkill -x KintounSettings 2>/dev/null\nrm -rf "/Applications/筋斗雲.app" "/Library/Application Support/Kintoun"; exit 0\n' > $R/s-app/preinstall
-  printf '#!/bin/sh\nrm -rf "%s"; mkdir -p "%s"; exit 0\n' "$C" "$C" > $R/s-app/postinstall
+  # 3.0.0 以前叫筋斗雲：舊的開機啟動（Kintoun.plist）指向已經刪掉的程式，換成新的，不必等使用者先打開一次
+  cat > $R/s-app/postinstall <<SH
+#!/bin/sh
+rm -rf "$C"; mkdir -p "$C"
+U=\$(stat -f %Su /dev/console); H=\$(dscl . -read "/Users/\$U" NFSHomeDirectory 2>/dev/null | awk '{print \$2}')
+if [ -n "\$H" ] && [ -f "\$H/Library/LaunchAgents/Kintoun.plist" ]; then
+  P="\$H/Library/LaunchAgents/KumohaneAI.plist"
+  printf '%s\\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' '<key>Label</key><string>KumohaneAI</string>' '<key>ProgramArguments</key><array><string>/Applications/Kumohane AI.app/Contents/MacOS/kumohane</string><string>--login</string></array>' '<key>RunAtLoad</key><true/>' '</dict></plist>' > "\$P"
+  chown "\$U" "\$P"; rm -f "\$H/Library/LaunchAgents/Kintoun.plist"
+fi
+exit 0
+SH
   for c in chat pet; do printf '#!/bin/sh\nmkdir -p "%s"; touch "%s/%s"; exit 0\n' "$C" "$C" $c > $R/s-$c/postinstall; done
   chmod +x $R/s-*/*
   pkgbuild --quiet --root $R/root --component-plist $R/comp.plist --install-location /Applications \
