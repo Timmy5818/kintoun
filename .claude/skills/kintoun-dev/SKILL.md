@@ -262,6 +262,8 @@ Flutter 放在 `.tools/flutter`（官方壓縮檔，不用 brew），版本要�
 
 發布前確認：
 - [ ] `Cargo.toml` 版本改了，README 的版本與下載連結也對
+- [ ] 改版本後跑 `tools/make_res.sh` 重做 `assets/windows.res`，不然 Windows 的 kintoun.exe 內容還是舊版本號（3.0.0 時就漏過）
+- [ ] `app/pubspec.yaml` 的版本也跟著改（Mac 的 Info.plist 會自動帶入）
 - [ ] 有加減套件就重跑 `tools/licenses.py`
 - [ ] Windows 的安裝檔與免安裝版都有 `settings\` 資料夾（Flutter 的畫面）；Mac 的 App 裡有 `Contents/Resources/KintounSettings.app`
 - [ ] `cargo test`、`cargo clippy` 都過
