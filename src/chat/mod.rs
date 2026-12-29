@@ -27,6 +27,7 @@ use crate::{
 };
 use clipboard::{clip_files, clip_has_files};
 use cmd::Cmd;
+pub use launch::restart_window;
 use launch::{open_chat_window, open_in_chat, single};
 use serde_json::{Value, json};
 use std::{
@@ -56,6 +57,8 @@ enum Event {
     Focus(bool),
     /// 快速提問按了放大：打開這段對話（來源/編號）
     OpenKey(String),
+    /// 換了玻璃效果：關掉重開，回到同一段對話
+    Restart,
 }
 
 struct Ui {
@@ -228,6 +231,8 @@ struct Chat {
     names: BTreeSet<(String, String)>,
     synced_at: Instant,
     asked: BTreeSet<String>,
+    /// 設定視窗換了玻璃效果，要重開
+    restart: bool,
 }
 
 fn home() -> String {
@@ -977,6 +982,7 @@ impl Chat {
                 self.ui.call("focus", &json!(null));
                 self.open(&k);
             }
+            Event::Restart => self.restart = true,
             Event::Focus(mini) => {
                 self.ui.call("focus", &json!(null));
                 if mini {
@@ -1648,6 +1654,7 @@ pub fn run(mode: &str) {
         names: BTreeSet::new(),
         synced_at: Instant::now(),
         asked: BTreeSet::new(),
+        restart: false,
     };
     // 設定視窗改了 chat.json（來源、預設模型…）就重新讀；每秒看一次
     let mut seen = std::fs::read(prefs::Prefs::file()).unwrap_or_default();
@@ -1667,6 +1674,14 @@ pub fn run(mode: &str) {
                 chat.tell_running();
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+        // 換了玻璃效果：先讓出單一視窗的位置（拿掉埠檔、關掉畫面），再開新的回到同一段對話
+        if chat.restart && !quick {
+            let k = chat.key();
+            let _ = std::fs::remove_file(crate::config::dir().join("chat.port"));
+            drop(chat);
+            open_chat_window(k.as_deref());
+            return;
         }
         // 快速提問按了放大、在等回答完：回答已經結束（或出錯）就結束這個小視窗
         if chat.leaving && !chat.cur.answering {

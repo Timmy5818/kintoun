@@ -47,6 +47,9 @@ pub(super) fn single(tx: &mpsc::Sender<Event>, mini: bool, port_file: &str) -> b
             if l == "kintoun-focus" || l == "kintoun-focus mini" {
                 let _ = writeln!(&s, "ok");
                 let _ = tx.send(Event::Focus(l.ends_with("mini")));
+            } else if l == "kintoun-restart" {
+                let _ = writeln!(&s, "ok");
+                let _ = tx.send(Event::Restart);
             } else if let Some(k) = l.strip_prefix("kintoun-open ") {
                 let _ = writeln!(&s, "ok");
                 let _ = tx.send(Event::OpenKey(k.to_string()));
@@ -72,6 +75,21 @@ pub(super) fn open_in_chat(key: &str) {
         }
     }
     open_chat_window(Some(key));
+}
+
+/// 請開著的聊天視窗重開（換了玻璃效果）；沒開就什麼都不做
+pub fn restart_window() {
+    use std::io::{BufRead, BufReader};
+    use std::net::{Ipv4Addr, TcpStream};
+    let file = crate::config::dir().join("chat.port");
+    if let Some(port) = std::fs::read_to_string(&file).ok().and_then(|p| p.trim().parse::<u16>().ok())
+        && let Ok(mut s) = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, port).into(), std::time::Duration::from_secs(1))
+    {
+        let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+        let _ = writeln!(s, "kintoun-restart");
+        let mut r = String::new();
+        let _ = BufReader::new(s).read_line(&mut r);
+    }
 }
 
 pub(super) fn open_chat_window(key: Option<&str>) {

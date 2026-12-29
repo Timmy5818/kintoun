@@ -270,6 +270,25 @@ Rect anchorOf(BuildContext ctx) {
 }
 
 /// 半透明的小對話框（和選單同一套外觀）：標題、內容、右下角按鈕
+/// 問一個問題，回傳按了第幾個按鈕（第一個是主要的；關掉或按外面＝最後一個）。
+/// macOS 用系統的提示框，Windows 用自己畫的對話框
+Future<int> askChoice(BuildContext context, {required bool dark, required String title, required String info, required List<String> buttons}) async {
+  final ch = nativeMenuChannel;
+  if (ch != null) {
+    final r = await ch.invokeMethod<int>('alert', {'title': title, 'info': info, 'buttons': buttons});
+    return r ?? buttons.length - 1;
+  }
+  if (!context.mounted) return buttons.length - 1;
+  final r = await showGlassDialog<int>(
+    context: context,
+    dark: dark,
+    title: title,
+    body: (_) => Text(info),
+    actions: [for (var i = buttons.length - 1; i >= 0; i--) (buttons[i], () => i, i == 0, false)],
+  );
+  return r ?? buttons.length - 1;
+}
+
 Future<T?> showGlassDialog<T>({
   required BuildContext context,
   required bool dark,

@@ -8,6 +8,23 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 /// 設定裡選「霧面玻璃」時 KINTOUN_GLASS=lite
 bool get glassLite => Platform.environment['KINTOUN_GLASS'] == 'lite';
 
+/// macOS 的霧面玻璃：照系統原生按鈕的樣子畫（實心、細框、淡影子），不透明也不模糊。Windows 的霧面維持模糊玻璃
+bool get nativeLook => glassLite && Platform.isMacOS;
+
+/// 原生樣子的底色：淺色白、深色灰；有指定顏色時疊在上面，一樣不透明
+Color _solid(bool dark, Color? tint, {bool down = false}) {
+  final base = dark ? (down ? const Color(0xff4a4a4d) : const Color(0xff3a3a3c)) : (down ? const Color(0xffe3e3e6) : Colors.white);
+  return tint == null ? base : Color.alphaBlend(tint.withValues(alpha: tint.a < .5 ? 0 : tint.a), base);
+}
+
+/// 原生按鈕的細框和影子
+BoxDecoration _nativeBox(bool dark, double r, Color fill, {Color? outline, bool shadow = true}) => BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(r),
+      border: Border.all(color: outline ?? (dark ? const Color(0x24ffffff) : const Color(0x26000000)), width: .6),
+      boxShadow: shadow ? [BoxShadow(color: Colors.black.withValues(alpha: dark ? .35 : .10), blurRadius: 1.5, offset: const Offset(0, .6))] : null,
+    );
+
 /// main() 一開始呼叫（在 WidgetsFlutterBinding.ensureInitialized() 之後）：先把玻璃的特效準備好，第一個畫面就不會閃
 Future<void> initGlass() async {
   if (Platform.environment['KINTOUN_DEBUG_RENDER'] != null) {
@@ -62,6 +79,12 @@ class Glass extends StatelessWidget {
         final short = [c.maxWidth, c.maxHeight].where((v) => v.isFinite).fold<double>(double.infinity, (a, b) => a < b ? a : b);
         if (short.isFinite && r > short / 2) r = short / 2;
         if (!short.isFinite && r > 40) r = 20;
+        if (nativeLook) {
+          return DecoratedBox(
+            decoration: _nativeBox(dark, r, _solid(dark, tint), outline: outline, shadow: false),
+            child: Padding(padding: padding, child: child),
+          );
+        }
         return lgw.GlassContainer(
           shape: lgw.LiquidRoundedSuperellipse(borderRadius: r),
           useOwnLayer: true,
@@ -118,6 +141,45 @@ class GlassTap extends StatefulWidget {
 class _GlassTapState extends State<GlassTap> {
   bool _hover = false, _down = false;
 
+  /// macOS 霧面：系統原生按鈕的樣子。按下去變暗（不縮放），沒有滑過去的亮光，和系統按鈕一樣
+  Widget _native() {
+    final wd = widget;
+    final r = wd.radius;
+    Widget w = LayoutBuilder(builder: (context, c) {
+      final short = [c.maxWidth, c.maxHeight, wd.width ?? double.infinity, wd.height ?? double.infinity]
+          .where((v) => v.isFinite)
+          .fold<double>(double.infinity, (a, b) => a < b ? a : b);
+      final rr = short.isFinite && r > short / 2 ? short / 2 : (r > 40 && !short.isFinite ? 20.0 : r);
+      return Container(
+        width: wd.width,
+        height: wd.height,
+        padding: wd.padding,
+        decoration: _nativeBox(wd.dark, rr, _solid(wd.dark, wd.tint, down: _down && wd.enabled), outline: wd.outline),
+        child: wd.child,
+      );
+    });
+    w = Opacity(
+      opacity: wd.enabled ? 1 : .45,
+      child: MouseRegion(
+        cursor: wd.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: wd.enabled ? (_) => setState(() => _down = true) : null,
+          onTapCancel: () => setState(() => _down = false),
+          onTapUp: wd.enabled
+              ? (_) {
+                  setState(() => _down = false);
+                  wd.onTap?.call(_below());
+                }
+              : null,
+          child: w,
+        ),
+      ),
+    );
+    final tip = wd.tip;
+    return tip == null || tip.isEmpty ? w : Tooltip(message: tip, child: w);
+  }
+
   Offset _below() {
     final box = context.findRenderObject() as RenderBox?;
     return box == null ? Offset.zero : box.localToGlobal(Offset(0, box.size.height + 4));
@@ -157,6 +219,7 @@ class _GlassTapState extends State<GlassTap> {
       final tip = widget.tip;
       return tip == null || tip.isEmpty ? g : Tooltip(message: tip, child: g);
     }
+    if (nativeLook) return _native();
     Widget w = AnimatedScale(
       scale: _down ? .94 : 1,
       duration: const Duration(milliseconds: 120),
@@ -217,12 +280,24 @@ class GlassIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = color ?? (dark ? const Color(0xffececee) : const Color(0xff1d1d1f));
+    if (nativeLook) {
+      return GlassTap(
+        dark: dark,
+        tint: tint,
+        width: size,
+        height: size,
+        tip: tip,
+        onTap: onTap,
+        child: Center(child: Icon(icon, size: size * .5, color: ink)),
+      );
+    }
     {
       return Tooltip(
         message: tip,
         child: Builder(
           builder: (ctx) => lgw.GlassIconButton(
-            icon: Icon(icon, size: size * .5, color: color ?? (dark ? const Color(0xffececee) : const Color(0xff1d1d1f))),
+            icon: Icon(icon, size: size * .5, color: ink),
             size: size,
             iconSize: size * .5,
             tintColor: tint,

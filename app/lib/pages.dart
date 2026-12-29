@@ -1,9 +1,11 @@
 // 設定視窗的五個分頁：一般、AI 連動、人物與狀態、外觀與位置、關於。
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'bridge.dart';
+import 'glass_menu.dart';
 import 'i18n.dart';
 import 'model.dart';
 import 'shell.dart';
@@ -114,9 +116,11 @@ class MiscPage extends StatelessWidget {
           gt('玻璃效果', C['glass'] == 'lite'
               ? '霧面玻璃：不折射，比較省記憶體（聊天視窗約少 60 MB）。'
               : '完整 Liquid Glass：玻璃會折射後面的畫面，比較吃記憶體。'),
-          Seg(const ['完整 Liquid Glass', '霧面玻璃'], C['glass'] == 'lite' ? 1 : 0, (i) => _set('glass', i == 0 ? 'full' : 'lite')),
+          Seg(const ['完整 Liquid Glass', '霧面玻璃'], C['glass'] == 'lite' ? 1 : 0, (i) => _changeGlass(context, i == 0 ? 'full' : 'lite')),
         ]),
-        dimRow('換玻璃效果後，要把聊天視窗和設定視窗關掉再打開才會套用。'),
+        dimRow(Platform.isMacOS
+            ? '換玻璃效果要重開聊天視窗和設定視窗。macOS 的霧面玻璃用系統原生的按鈕樣式，不透明。'
+            : '換玻璃效果要重開聊天視窗和設定視窗。'),
       ]),
       Card2([
         R([
@@ -153,6 +157,21 @@ class MiscPage extends StatelessWidget {
       ]),
     ]);
   }
+}
+
+/// 換玻璃效果：要重開視窗才會套用，先問（AI 正在回答會被打斷）
+Future<void> _changeGlass(BuildContext context, String v) async {
+  if (C['glass'] == v) return;
+  final r = await askChoice(
+    context,
+    dark: p.dark,
+    title: tr('要重開聊天視窗和設定視窗嗎？'),
+    info: tr('換玻璃效果要重開視窗才會套用。聊天視窗裡正在回答的 AI 會被中斷，對話紀錄不會不見。'),
+    buttons: [tr('現在重開'), tr('下次打開時再套用'), tr('取消')],
+  );
+  if (r == 2) return;
+  _set('glass', v);
+  if (r == 0) Bridge.send({'cmd': 'relaunch'});
 }
 
 void _set(String k, dynamic v) {

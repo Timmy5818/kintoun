@@ -72,6 +72,14 @@ class MainFlutterWindow: NSWindow {
         AppMenu.shared.build(call.arguments as? [[String: Any]] ?? [])
       case "drag":
         if let e = NSApp.currentEvent { self.performDrag(with: e) }
+      case "alert":
+        // 系統的提示框（掛在設定視窗上）；回傳按了第幾個按鈕
+        let al = NSAlert()
+        al.messageText = a["title"] as? String ?? ""
+        al.informativeText = a["info"] as? String ?? ""
+        for b in a["buttons"] as? [String] ?? [] { al.addButton(withTitle: b) }
+        al.beginSheetModal(for: self) { r in result(r.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue) }
+        return
       default:
         return result(FlutterMethodNotImplemented)
       }

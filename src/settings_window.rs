@@ -170,6 +170,8 @@ enum Cmd {
     ChatBg {
         path: Option<PathBuf>,
     },
+    /// 換了玻璃效果：聊天視窗和設定視窗都重開才會套用（畫面已經先問過使用者）
+    Relaunch,
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize, Debug)]
@@ -225,11 +227,12 @@ struct Ui {
 }
 
 impl Ui {
-    fn open(tx: mpsc::Sender<Event>) -> std::io::Result<Self> {
+    /// `c`：用這份設定的玻璃效果與語言開（連著寵物時檔案可能還沒存好，所以不從檔案讀）
+    fn open(tx: mpsc::Sender<Event>, c: &Config) -> std::io::Result<Self> {
         let exe = ui_exe().ok_or_else(|| std::io::Error::other("找不到設定畫面的程式"))?;
         let mut child = Command::new(exe)
-            .envs(crate::config::Config::load().0.glass_env())
-            .args(crate::config::Config::load().0.ui_args())
+            .envs(c.glass_env())
+            .args(c.ui_args())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(if cfg!(debug_assertions) {
@@ -284,6 +287,8 @@ struct Settings {
     /// 正開著的小視窗與它的參數
     child: Option<(Kind, String)>,
     backup: Option<Backup>,
+    /// 正在重開畫面：舊畫面關掉時送來的「畫面關了」不是要結束
+    relaunching: bool,
 }
 
 impl Settings {
@@ -315,7 +320,7 @@ impl Settings {
 
     /// 打開畫面；打不開就說明原因並結束
     fn show(&mut self) -> bool {
-        match Ui::open(self.tx.clone()) {
+        match Ui::open(self.tx.clone(), &self.config) {
             Ok(u) => {
                 self.ui = Some(u);
                 true
@@ -433,6 +438,15 @@ impl Settings {
     /// false = 該結束了
     fn command(&mut self, cmd: Cmd) -> bool {
         match cmd {
+            Cmd::Relaunch => {
+                crate::chat::restart_window();
+                self.relaunching = true;
+                self.ui = None;
+                self.start.clear();
+                if !self.show() {
+                    return false;
+                }
+            }
             Cmd::Ready => {
                 let i = self.init();
                 self.call("init", &i);
@@ -654,6 +668,7 @@ impl Settings {
     /// false = 該結束了
     fn handle(&mut self, e: Event) -> bool {
         match e {
+            Event::Ui(None) if self.relaunching => self.relaunching = false,
             Event::Pet(None) | Event::Ui(None) => return false,
             Event::Pet(Some(ToSettings::Config(c))) => {
                 self.config = *c;
@@ -759,6 +774,7 @@ pub fn run(linked: bool, start: &str) {
         ui: None,
         child: None,
         backup: None,
+        relaunching: false,
     };
     if !linked {
         app.status.found = hooks::Tool::ALL
