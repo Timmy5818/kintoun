@@ -156,11 +156,24 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final box = _fieldKey.currentContext?.findRenderObject() as RenderBox?;
       if (!mounted || box == null || !box.hasSize) return;
+      // 用輸入框裡真正排字的那一層：字型要含主題補上的（只用 _s 量會比實際窄，換行了框卻沒長高）
+      RenderEditable? ed;
+      void find(RenderObject o) {
+        if (ed != null) return;
+        if (o is RenderEditable) {
+          ed = o;
+          return;
+        }
+        o.visitChildren(find);
+      }
+      find(box);
+      final e = ed;
       final t = input.text;
       final tp = TextPainter(
-        text: TextSpan(text: t.endsWith('\n') || t.isEmpty ? '$t ' : t, style: _s(_inputFont, h: 1.3)),
+        text: TextSpan(text: t.endsWith('\n') || t.isEmpty ? '$t ' : t, style: e?.text?.style ?? _s(_inputFont, h: 1.3)),
         textDirection: Directionality.of(context),
-      )..layout(maxWidth: math.max(1, box.size.width - 4));
+        textScaler: e?.textScaler ?? TextScaler.noScaling,
+      )..layout(maxWidth: math.max(1, (e != null && e.hasSize ? e.size.width : box.size.width) - 4));
       final n = tp.computeLineMetrics().length;
       tp.dispose();
       // 多行時上下多留一點，第一行不要貼著玻璃邊
