@@ -1,319 +1,358 @@
 <div align="center">
 
-<img src="assets/icon.png" width="128" alt="筋斗雲">
+<img src="docs/logo.png" width="128" alt="Kumohane AI">
 
-# 筋斗雲
+# Kumohane AI
 
-**在桌面上跟你的 AI 工具聊天：Claude Code、GitHub Copilot、Google Antigravity、SSH 遠端主機，一個視窗全部搞定。**
-**想要的話，再加一個住在桌面角落、跟著 AI 一起工作的小夥伴。**
+**One Siri AI–style window for all your AI tools.**<br>
+Claude Code, GitHub Copilot, Google Antigravity, AI tools on your servers over SSH, and any OpenAI-compatible API, in a native app for Windows and macOS.
 
-[![Release](https://img.shields.io/github/v/release/Timmy5818/kintoun?label=下載)](https://github.com/Timmy5818/kintoun/releases/latest)
-![平台](https://img.shields.io/badge/平台-Windows%20x64%20%7C%20macOS%20Intel%20%7C%20macOS%20Apple%20晶片-blue)
-![Rust](https://img.shields.io/badge/Rust-2024-orange)
-![Flutter](https://img.shields.io/badge/畫面-Flutter-02569B)
+<p>
+  <a href="https://github.com/Timmy5818/kumohane-ai/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Timmy5818/kumohane-ai?label=DOWNLOAD&logo=github&style=for-the-badge"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/Windows%20%7C%20macOS-x64%20%26%20Apple%20silicon-0A84FF?style=for-the-badge">
+  <img alt="Languages" src="https://img.shields.io/badge/UI-21%20languages-BF5AF2?style=for-the-badge">
+</p>
 
-<img src="packs/goku/preview/working.webp" width="220" alt="工作中"> <img src="packs/goku/preview/happy.webp" width="220" alt="開心"> <img src="packs/goku/preview/sleeping.webp" width="220" alt="睡著">
+<p>
+This README is also available in:
+<a href="./README.zh-TW.md">🇹🇼 繁體中文</a> ·
+<a href="./README.zh-CN.md">🇨🇳 简体中文</a> ·
+<a href="./README.ja-JP.md">🇯🇵 日本語</a> ·
+<a href="./README.ko-KR.md">🇰🇷 한국어</a> ·
+<a href="./README.es-ES.md">🇪🇸 Español</a> ·
+<a href="./README.fr-FR.md">🇫🇷 Français</a> ·
+<a href="./README.de-DE.md">🇩🇪 Deutsch</a> ·
+<a href="./README.pt-BR.md">🇧🇷 Português</a> ·
+<a href="./README.ru-RU.md">🇷🇺 Русский</a>
+</p>
 
-*A native AI chat app for Windows and macOS that talks to Claude Code, GitHub Copilot, Google Antigravity, SSH servers and OpenAI-compatible APIs, plus an optional desktop pet that reacts to what your AI is doing. Written in Rust and Flutter. Available in 21 languages.*
+<img src="docs/screenshots/chat.png" width="860" alt="The Kumohane AI chat window">
 
 </div>
 
-## 特色
+---
 
-**AI 聊天**
+**Kumohane AI** (雲羽, *"cloud feather"*) is a desktop app that connects to the AI tools you already use and puts them behind one clean interface **modelled on the look and feel of Siri AI**: a translucent Liquid Glass window, a Quick Ask bar that pops up anywhere, and native macOS controls.
 
-- 💬 **一個視窗接所有 AI**：Claude Code、GitHub Copilot、Google Antigravity、SSH 遠端主機上的工具、OpenAI 相容的 API 網址，都在左邊側欄切換；**以前在終端機聊的對話也會列出來**，點開就能看、接著聊
-- ⚡ **快速提問**：按一下選單列（工作列）圖示或點桌面寵物，跳出像 Siri 一樣的半透明輸入框，問完就關
-- 🧠 **跟桌面版 AI App 一樣好用**：逐字顯示、Markdown、表格、程式碼一鍵複製、圖片和檔案、斜線指令、換模型與思考強度、AI 要改檔案時跳出確認卡片
-- 🗂️ **對話管理**：依專案分組、釘選、重新命名、刪除、搜尋、在新視窗打開、對話內搜尋
-- 🌿 **Git 面板**：看變更、差異、提交、切分支、拉取與推送
-- 🎨 **外觀隨你調**：12 種配色、字型與行高、背景圖、Liquid Glass 玻璃效果（macOS 用系統原生元件）
+It doesn't replace your AI tools or need a new account. It runs the `claude`, `copilot` and `agy` command-line tools you already have, on this computer or **on a remote machine over SSH**, and shows the conversations, including the ones you started in a terminal.
 
-**桌面寵物（安裝時可以不裝）**
+* 💬 **All your AIs in one sidebar**: Claude Code, GitHub Copilot, Google Antigravity, SSH servers, OpenAI-compatible URLs
+* 🌐 **SSH remote**: chat with Claude Code running on your VPS without opening a terminal
+* ⚡ **Quick Ask**: a Siri-style floating input bar from the menu bar, a hotkey or the desktop pet
+* 🧠 **Everything a desktop AI app does**: streaming replies, Markdown, tables, code copy, images and files, slash commands, model and thinking switches, permission cards
+* 🗂️ **Conversation management**: grouped by project, pin, rename, delete, search, open in a new window, search inside a chat
+* 🌿 **Git panel**: changes, diffs, commit, branches, pull and push
+* 🎨 **Make it yours**: 12 color schemes, fonts and line height, background images, full Liquid Glass or frosted glass
+* 🐾 **Optional desktop pet** that reacts to what your AI is doing; you can leave it out at install time
+* 🪶 **Light**: no embedded browser; written in Rust and Flutter
 
-- 🤖 **跟著 AI 換動作**：AI 在想、在用工具、在等你、做完了，人物都會換動作
-- 🧩 **可以換成自己的角色**：匯入動態 WebP、APNG、GIF，自己決定什麼時候出現
-- ⏰ **不用 AI 也能玩**：照排程、開啟某個程式、電腦沒人用時換動作；點一下會說話
+> [!NOTE]
+> Kumohane AI is an independent project. It is **not affiliated with Apple**; "Siri AI" is mentioned only to describe the visual style. It is also not affiliated with Anthropic, GitHub, Google or OpenAI. Their names and logos belong to their owners.
 
-**共通**
+# Contents <!-- omit in toc -->
 
-- 🖥️ **Windows 和 macOS 都能用**，不需要另外安裝任何東西
-- 🌏 **21 種介面語言**：繁體中文、简体中文、日本語、한국어、English、Español、Français、Deutsch、Português、Русский、Tiếng Việt、Bahasa Indonesia、Bahasa Melayu、Filipino、ไทย、ខ្មែរ、မြန်မာ、हिन्दी、বাংলা、العربية、اردو
-- 🪶 **省資源**：沒有內嵌瀏覽器；只開聊天時桌面寵物的程式完全不跑
+- [Download](#download)
+- [Chat window](#chat-window)
+- [Supported AI tools](#supported-ai-tools)
+- [SSH remote: chat with AI on your server](#ssh-remote)
+- [Quick Ask](#quick-ask)
+- [Settings](#settings)
+- [Desktop pet (optional)](#desktop-pet)
+- [Upgrading from 筋斗雲 / Kintoun](#upgrading)
+- [Building from source](#building)
+- [FAQ](#faq)
+- [License](#license)
 
-## 下載與安裝
+<a name="download"></a>
 
-目前最新版：**3.0.0**。安裝時可以**勾選要裝「AI 聊天視窗」「桌面寵物」或兩個都裝**，之後也能再加裝或移除。
+# Download
 
-| 你的電腦 | 檔案 |
+Latest version: **3.0.0** · [All releases](https://github.com/Timmy5818/kumohane-ai/releases)
+
+| Your computer | File |
 |---|---|
-| Windows 10／11（64 位元） | **[Kintoun-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kintoun/releases/download/v3.0.0/Kintoun-3.0.0-Windows-x64-Setup.exe)**（安裝檔，有中文、日文畫面） |
-| Windows，公司電腦用 MSI 派送 | **[Kintoun-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kintoun/releases/download/v3.0.0/Kintoun-3.0.0-Windows-x64.msi)**（安裝畫面是英文） |
-| Windows，不想安裝 | **[Kintoun-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kintoun/releases/download/v3.0.0/Kintoun-3.0.0-Windows-x64-Portable.zip)**（解壓縮就能用，兩個功能都有） |
-| Mac，Apple 晶片（M1 之後） | **[Kintoun-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kintoun/releases/download/v3.0.0/Kintoun-3.0.0-macOS-AppleSilicon.pkg)** |
-| Mac，Intel | **[Kintoun-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kintoun/releases/download/v3.0.0/Kintoun-3.0.0-macOS-Intel.pkg)** |
+| Windows 10 / 11 (64-bit) | **[KumohaneAI-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Setup.exe)** (installer) |
+| Windows, deployed with MSI | **[KumohaneAI-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64.msi)** |
+| Windows, no install | **[KumohaneAI-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Portable.zip)** |
+| Mac with Apple silicon (M1 and later) | **[KumohaneAI-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-AppleSilicon.pkg)** |
+| Mac with Intel | **[KumohaneAI-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-Intel.pkg)** |
 
-> Mac 不確定是哪一種？左上角蘋果選單 → 關於這台 Mac，看「晶片」或「處理器」。需要 macOS 11 以上。
-> `.exe` 和 `.msi` 裝在同一個地方，選一種就好，不要兩種都裝。
+Requires macOS 11 or later. Not sure which Mac you have? Apple menu → About This Mac → look at "Chip" or "Processor". Use either the `.exe` or the `.msi` on Windows, not both: they install to the same place.
 
-### 選擇要裝什麼
+### Choose what to install
 
-| 安裝檔 | 怎麼選 | 之後想改 |
+The installer lets you pick **AI chat window**, **Desktop pet**, or both. You can add or remove either one later.
+
+| Installer | How to choose | To change later |
 |---|---|---|
-| `.exe` | 「選擇元件」那一頁勾選 | 再執行一次安裝檔 |
-| `.msi` | 「Custom Setup」那一頁，不要的元件選「Entire feature will be unavailable」 | 設定 → 應用程式 → Kintoun → 修改 |
-| `.pkg` | 「安裝類型」按「**自訂**」，勾選要的項目 | 再執行一次 pkg |
+| `.exe` | The "Choose Components" page | Run the installer again |
+| `.msi` | "Custom Setup": set the part you don't want to "Entire feature will be unavailable" | Settings → Apps → Kumohane AI → Modify |
+| `.pkg` | "Installation Type" → **Customize** | Run the pkg again |
 
-**只裝聊天視窗時**，選單和設定裡完全不會出現桌面寵物的東西，設定側欄只留一個「安裝桌面寵物」，按下去會打開這裡的下載頁：
+If you install only the chat window, nothing about the pet appears in menus or settings. The settings sidebar keeps one "Install desktop pet" entry that links back to the download page.
 
-<img src="docs/settings-no-pet.png" width="560" alt="沒裝桌面寵物時的設定">
+### First launch warnings
 
-### 第一次打開時的警告
-
-程式沒有購買付費的開發者簽章，所以**第一次安裝或打開時系統會警告**：
+The app isn't signed with a paid developer certificate, so the system warns you the first time.
 
 <details>
-<summary><b>Windows：「Windows 已保護您的電腦」</b></summary>
+<summary><b>Windows: "Windows protected your PC"</b></summary>
 
-按「**其他資訊**」→「**仍要執行**」。安裝不需要系統管理員權限，只裝給目前的使用者。
+Click **More info** → **Run anyway**. It installs for the current user only and doesn't need administrator rights.
 </details>
 
 <details>
-<summary><b>macOS：「無法打開」或「無法驗證開發者」</b></summary>
+<summary><b>macOS: "can't be opened" or "unidentified developer"</b></summary>
 
-1. 在 pkg 上按右鍵 →「**打開**」→ 再按一次「打開」
-2. 還是被擋的話：到「系統設定 → 隱私權與安全性」，往下找到這個安裝檔，按「**強制打開**」
+1. Right-click the pkg → **Open** → **Open** again.
+2. Still blocked? System Settings → Privacy & Security, scroll down to the installer and click **Open Anyway**.
 
-裝好之後如果程式打不開，在終端機輸入：
+If the installed app won't open, run this in Terminal:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/筋斗雲.app"
+xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 ```
 </details>
 
 <details>
-<summary><b>確認下載的檔案沒有被換掉</b></summary>
+<summary><b>Verify the download</b></summary>
 
-想確認下載的檔案是完整的，可以比對 Release 裡的 `SHA256SUMS.txt`（由雲端打包時產生）。
-
-要進一步確認「這個檔案真的是這份原始碼在 GitHub 上編出來的、中途沒有被換掉」，
-裝了 [GitHub CLI](https://cli.github.com) 之後執行：
+Every release includes `SHA256SUMS.txt`, created by the cloud build. To check that a file was really built from this source code on GitHub and not swapped afterwards, install the [GitHub CLI](https://cli.github.com) and run:
 
 ```bash
-gh attestation verify Kintoun-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kintoun
+gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
-
-雜湊檔和安裝檔放在同一個地方，所以雜湊只擋得住「下載壞掉」；上面這個指令核對的是 GitHub 簽發的建置來源證明，才擋得住「被人換掉」。
 </details>
 
-## AI 聊天
+<a name="chat-window"></a>
 
-### 打開聊天
+# Chat window
 
-| 方式 | 效果 |
+<img src="docs/screenshots/chat-dark.png" width="860" alt="Chat window in dark mode">
+
+| Open it by | What happens |
 |---|---|
-| 點程式圖示，或程式已經在跑時再打開一次 | 打開聊天視窗 |
-| 全域快捷鍵 **⌥Space**（Windows：**Alt+Space**） | 在任何程式裡叫出聊天視窗，按鍵可以自己改 |
-| 左鍵點選單列（工作列）的筋斗雲圖示 | 在螢幕中間跳出**快速提問** |
-| 點桌面寵物 | 在人物頭上跳出**快速提問** |
+| Clicking the app icon, or opening the app again while it's running | Opens the chat window |
+| The global shortcut **⌥Space** (Windows: **Alt+Space**) | Brings up the chat window from any app; you can change the keys |
+| Left-clicking the Kumohane AI icon in the menu bar (taskbar) | Opens **Quick Ask** in the middle of the screen |
+| Clicking the desktop pet | Opens **Quick Ask** above the character |
 
-### 可以接的 AI
+* **Typing**: multi-line input that can be expanded, images and files (＋ button, drag and drop, paste), slash commands (pick with ↑↓), voice input
+* **Replies**: streaming text, Markdown, tables, syntax-highlighted code with a copy button, the tools the AI is using, a stop button. Every reply can be **copied** as Markdown, **regenerated** or **read aloud**, and you can **edit** your own message and resend it
+* **Permissions**: when the AI wants to edit a file or run a command, a card asks you to **Allow**, **Deny** or **Allow for this chat**. You can also follow Claude Code's own permission settings
+* **Conversations**: grouped by project, pinned chats on top, rename, delete (with a confirmation), search, open in a new window, search inside a chat. A chat opens at the latest message and loads older ones as you scroll up
+* **Status line** above the input: how much context is used, project folder, current model and how long this turn took
+* **Project folders**: a new chat uses the last folder and remembers the five most recent
+* **Git panel**: changed files, staging, diffs, commit, branches, pull and push (local folders)
 
-在「設定 → AI 來源」新增、改名字、換圖示；左邊側欄可以收合、依來源分組；正在跑的對話右邊會轉圈圈（在終端機裡用 Claude Code、Copilot、Antigravity 時也會），連點兩下用新視窗打開。
+<img src="docs/screenshots/new-chat.png" width="860" alt="Starting a new chat: choose an AI and a project folder">
 
-| 來源 | 需要 | 以前的對話 | 備註 |
+<a name="supported-ai-tools"></a>
+
+# Supported AI tools
+
+Add sources, rename them and change their icons in **Settings → AI sources**. The sidebar groups chats by source. A spinner shows next to chats that are running, including ones running in a terminal. Double-click a chat to open it in a new window.
+
+| Source | You need | Earlier chats | Notes |
 |---|---|:---:|---|
-| Claude Code | 本機裝好 `claude` 指令 | ✅ | 可以換模型、思考強度、權限模式 |
-| GitHub Copilot | 本機裝好 Copilot CLI 並登入 | ✅ | |
-| Google Antigravity | 本機裝好 `agy` 並登入 | ✅ | |
-| SSH 遠端 | 主機名稱、帳號（用你電腦上的 SSH 設定） | ✅ | 直接跑遠端主機上的 Claude Code 等工具，改的是遠端的檔案；不用再開終端機連進去 |
-| AI 網址 | OpenAI 相容的網址與金鑰 | 只有用筋斗雲聊的 | 自己架的模型或其他服務 |
-| 其他指令 | 支援 ACP 的指令版工具 | 看工具支不支援 | |
+| Claude Code | The `claude` command installed | ✅ | Switch model, thinking effort and permission mode |
+| GitHub Copilot | Copilot CLI installed and signed in | ✅ | |
+| Google Antigravity | `agy` installed and signed in | ✅ | |
+| **SSH remote** | A host name and user (uses your SSH setup) | ✅ | Runs Claude Code and other tools **on the remote machine** ([details](#ssh-remote)) |
+| AI URL | An OpenAI-compatible URL and API key | Chats started in Kumohane AI | Self-hosted models (Ollama, LM Studio…) or other services |
+| Other command | Any command-line tool that speaks [ACP](https://agentclientprotocol.com) | Depends on the tool | |
 
-- Copilot 和 Antigravity 的舊對話是直接請工具列出來的：打開聊天視窗時讀一次；之後在終端機開的新對話，AI 回答時會自己出現，沒看到就在側欄的來源名稱上按右鍵 →「**重新整理**」。
-- 這些對話存在工具自己那邊，筋斗雲不會另外存一份；釘選只在筋斗雲裡有效。
-- **改名字兩邊會一起改**：在筋斗雲改，Claude Code（含 SSH 遠端）、Copilot、Antigravity 那邊也會改；在工具裡用 `/rename` 改，筋斗雲幾秒內會跟著變（SSH 遠端要按「重新整理」）。自己加的其他 ACP 工具沒有這個功能，改名只有筋斗雲看得到。
-- 刪除會把 Antigravity、Copilot 那邊的紀錄移到資源回收筒（垃圾桶），那個工具裡也不會再看到；自己加的其他 ACP 工具要到那個工具裡刪。
-- 各工具的**登入、登出、安裝**都在「設定 → AI 來源」，會打開真正的終端機讓你操作。
-- 金鑰存在系統的鑰匙圈（Windows 認證管理員），不會寫在設定檔裡。
+* **Your old chats show up too.** Conversations you had in a terminal are listed; open one and continue where you left off. Copilot and Antigravity chats are read from the tools themselves; right-click a source → **Refresh** if a new one doesn't appear.
+* **Renames stay in sync.** Renaming a chat in Kumohane AI renames it in Claude Code (including SSH remotes), Copilot and Antigravity, and `/rename` in those tools shows up here within seconds.
+* **Deleting** moves Antigravity and Copilot records to the Recycle Bin / Trash.
+* **Sign in, sign out and install** each tool from Settings → AI sources. A real Terminal window opens so you go through the tool's own sign-in; Kumohane AI never sees your password.
+* **API keys** are kept in the system keychain (Windows Credential Manager), never in the settings file.
 
-### 聊天視窗能做什麼
+<a name="ssh-remote"></a>
 
-- **輸入**：多行輸入、可放大的輸入框、圖片和檔案（＋按鈕、拖放、貼上）、斜線指令（上下鍵選）、語音輸入
-- **回覆**：逐字顯示、Markdown、表格、程式碼一鍵複製、看 AI 正在用什麼工具、停止產生；每則回覆可以**複製**（Markdown 格式）、**重新產生**、**朗讀**，自己的問題可以**編輯**再送
-- **權限**：AI 要改檔案或執行指令時，跳出卡片讓你按「允許」「拒絕」或「這次對話都允許」；也可以改成照 Claude Code 自己的設定
-- **對話**：依專案分組、釘選（同一專案的釘選排在最上面）、重新命名、刪除（會先問）、搜尋、在新視窗打開、對話內搜尋；打開對話直接顯示最新內容，往上捲才讀更早的紀錄
-- **輸入框上方的狀態列**：上下文用了多少、專案位置、目前模型、本輪花費時間
-- **專案位置**：新對話預設用上次的資料夾，記住最近 5 個
-- **Git 面板**：變更清單、勾選、差異、提交、分支、拉取與推送（本機資料夾）
+# SSH remote: chat with AI on your server
 
-### 快速提問
+If you run Claude Code on a VPS or a dev server, you can chat with it from your desktop. You don't need a slow terminal session or a web UI on the server.
 
-點選單列圖示或桌面寵物，跳出 Siri 風格的半透明輸入框：
+<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="AI sources with an SSH remote">
 
-- 輸入框字多會自動換行，最多 5 行，再多就在框裡捲動
-- 下面一行寫著「接下來跟哪段對話聊、用哪個 AI」，可以在設定裡固定成某段對話，或每次開新的對話（指定 AI 與專案位置）
-- 可以放圖片、檔案；剪貼簿有圖片或檔案時才會出現「貼上」
-- 回答出來後面板移到螢幕中間偏上，按右上角的放大就在完整的聊天視窗接著聊
-- 點到外面就關（AI 還在想的時候不會關）；AI 要權限時會自己再跳出來
+**Set it up**
 
-### 聊天的設定
+1. Make sure you can already connect from a terminal, e.g. `ssh dev@my-vps`. Key-based login is recommended; Kumohane AI uses your normal SSH setup (`~/.ssh/config`, keys, agent) and never asks for or stores passwords.
+2. On the server, install the AI tool (for example `claude`) and sign in once.
+3. In Kumohane AI, open **Settings → AI sources → Add → SSH remote**. Enter the host (`user@host`, or a `Host` alias from your SSH config). If you need a **jump host**, fill in that field too.
+4. The server appears in the sidebar with its own chats. New chats let you pick a project folder **on the server**.
 
-| 外觀 | 模型與權限 | 快速提問 |
-|:---:|:---:|:---:|
-| <img src="docs/settings-chat-look.png" width="280" alt="外觀"> | <img src="docs/settings-chat-model.png" width="280" alt="模型與權限"> | <img src="docs/settings-quick.png" width="280" alt="快速提問"> |
-| 12 種配色（聊天和設定視窗一起換）、字型、行高、內容寬度、背景圖（裁切、透明度、位置） | 預設模型、思考強度、權限模式 | 問題送去哪裡、出現的位置、動畫 |
+**What you get**
 
-其他還有「快捷鍵與語音」（打開聊天的按鍵、Enter 或 ⌘Enter 送出、語音輸入的語言）、「聊天備份」（全部聊天設定的匯出匯入，**包含 API 金鑰**，檔案請自己保管好）。
+* The AI runs **on the server** and edits files **there**, as if you had SSH'd in and started `claude` yourself.
+* Your earlier chats on that server are listed, and you can rename and continue them.
+* Permission cards, model switching, attachments and Quick Ask all work the same as with a local tool.
+* Signing in to the tool on the server can be started from Settings → AI sources; it opens a Terminal with the SSH session for you.
+* If the connection fails, the source shows the SSH error so you know what to fix.
 
-## 桌面寵物
+<a name="quick-ask"></a>
 
-### 使用方式
+# Quick Ask
 
-| 動作 | 效果 |
+<img src="docs/screenshots/quick-ask.png" width="520" alt="Quick Ask">
+
+Click the menu bar (taskbar) icon or the desktop pet and a Siri-style translucent input bar pops up:
+
+* Long questions wrap automatically, up to five lines, then scroll inside the box
+* A line under the box shows which AI and which chat the question goes to. In settings you can pin it to one conversation, or start a new chat each time with a chosen AI and project folder
+* Attach images or files; "Paste" appears only when the clipboard has an image or a file
+* When the answer arrives, the panel moves to the upper middle of the screen. Click the expand button to continue in the full chat window
+* Clicking outside closes it, except while the AI is still thinking. If the AI needs permission, it pops back up
+
+<a name="settings"></a>
+
+# Settings
+
+Everything lives in one sidebar: **General** at the top, then the **Chat** and **Desktop pet** sections, then **About**.
+
+| General | Appearance |
+|:---:|:---:|
+| <img src="docs/screenshots/settings-general.png" width="420" alt="General"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="Appearance"> |
+| Start at login, open chat at login, interface size, glass effect, language, export and import all settings | 12 color schemes shared by every window, chat width, fonts, line height, background image |
+| **Model & permissions** | **Quick Ask** |
+| <img src="docs/screenshots/settings-model.png" width="420" alt="Model and permissions"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="Quick Ask settings"> |
+| Default model, thinking effort, permission mode | Where questions go, where the panel appears, animation |
+| **Shortcuts & voice** | **Chat backup** |
+| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="Shortcuts and voice"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="Chat backup"> |
+| Hotkey to open chat, Enter or ⌘Enter to send, voice input language | Export and import all chat settings, **optionally including API keys** (keep that file safe) |
+
+**Glass effect**: *Full Liquid Glass* refracts what's behind it, like Siri AI. *Frosted glass* only blurs it and uses less memory; on macOS it switches to the system's native, opaque controls. Changing it asks before reopening the windows, so a running answer isn't cut off.
+
+On macOS, switches, menus and pop-ups are the system's own controls. On Windows the same layout is drawn by the app, with a title bar in the style of the new Notepad and File Explorer:
+
+<img src="docs/screenshots/windows-settings.png" width="640" alt="Settings on Windows">
+
+**Languages**: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
+
+<a name="desktop-pet"></a>
+
+# Desktop pet (optional)
+
+> [!TIP]
+> The desktop pet is an **optional component**. Untick "Desktop pet" when installing and the app is a pure AI chat app. You can add the pet later by running the installer again.
+
+A small character lives in the corner of your desktop and changes what it's doing with your AI: working while the AI is thinking or using tools, happy when it's done, asleep when nobody's around.
+
+<div align="center">
+<img src="packs/goku/preview/working.webp" width="200" alt="Working"> <img src="packs/goku/preview/happy.webp" width="200" alt="Happy"> <img src="packs/goku/preview/sleeping.webp" width="200" alt="Asleep">
+</div>
+
+| Action | Result |
 |---|---|
-| 左鍵點人物 | 跳出快速提問（只裝桌面寵物時：說一句話） |
-| 按住拖曳 | 移動位置（勾了「自動置右」時，放開會靠回右邊） |
-| 右鍵點人物，或點系統圖示 | 打開選單 |
+| Left-click the character | Opens Quick Ask (pet only: says a line) |
+| Drag | Moves it (with "snap right" on, it returns to the right edge) |
+| Right-click, or click the tray icon | Opens the menu |
 
-<img src="docs/windows-menu.png" width="420" alt="Windows 上的右鍵選單">
-
-### 五種動作
-
-| 工作中 | 開心 | 睡著 | 等待 | 閒置 |
+| Working | Happy | Asleep | Waiting | Idle |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="packs/goku/preview/working.webp" width="150"> | <img src="packs/goku/preview/happy.webp" width="150"> | <img src="packs/goku/preview/sleeping.webp" width="150"> | <img src="packs/goku/preview/waiting.webp" width="150"> | <img src="packs/goku/preview/idle.webp" width="150"> |
-| AI 正在跑 | 平常、剛做完 | 30 分鐘沒用 AI，或 15 分鐘沒動電腦 | AI 等你回覆 | 手動指定 |
+| <img src="packs/goku/preview/working.webp" width="130"> | <img src="packs/goku/preview/happy.webp" width="130"> | <img src="packs/goku/preview/sleeping.webp" width="130"> | <img src="packs/goku/preview/waiting.webp" width="130"> | <img src="packs/goku/preview/idle.webp" width="130"> |
+| The AI is running | Normal, or just finished | No AI for 30 min, or no input for 15 min | The AI is waiting for you | Set by hand |
 
-這是預設值，全部可以在「顯示時機」修改，也能新增自己的狀態。預設附的角色是**悟空**（`packs/goku/`），程式本身不綁定任何角色。
+These are defaults; change them under "When to show", or add your own states. The bundled character is **Goku** (`packs/goku/`); the app itself isn't tied to any character.
 
-### 連動 AI 工具
+**Connect your AI tools** in Settings → AI connections. The pet reacts to Claude Code, GitHub Copilot and Google Antigravity, including chats in the Kumohane AI window.
 
-在「設定 → AI 連動」打開要用的工具，再重新打開那個工具就會生效。用筋斗雲的聊天視窗聊天時，人物也會跟著動。
-
-| 工具 | 通知寫在哪裡 | 注意 |
+| Tool | Where the notification is added | Notes |
 |---|---|---|
 | Claude Code | `~/.claude/settings.json` | |
-| GitHub Copilot | `~/.copilot/hooks/kintoun.json` | 支援 Copilot CLI |
-| Google Antigravity | `~/.gemini/config/hooks.json` | App、IDE、指令版共用；沒有「等你回覆」的通知 |
+| GitHub Copilot | `~/.copilot/hooks/kintoun.json` | Copilot CLI |
+| Google Antigravity | `~/.gemini/config/hooks.json` | App, IDE and CLI; no "waiting for you" event |
 
-- 只會記下「思考中」「做完」這類一個單字，**不會讀取你的對話內容**
-- 原本的設定都保留，修改前會備份；格式看不懂時完全不動
-- 關掉就會移除。**刪除 macOS 版之前請先關掉 AI 連動**；Windows 解除安裝時會自動移除
+Only a single word such as "thinking" or "done" is recorded. **Your conversations are never read.** Existing settings are kept and backed up before any change. Turning it off removes the notifications (turn it off before deleting the macOS app; the Windows uninstaller does it for you).
 
-「自訂連動」還可以用 **AI API 轉接**（把聊天軟體的 API 網址改成 `http://127.0.0.1:47821/…`，只在你的電腦裡轉送，不記錄內容和金鑰）或**執行指令**（任何程式在開始和結束時各執行一行）。
+**Use your own character**: replace one state, or import a whole set from a folder or ZIP in Settings → Character & states. Animated WebP, APNG, GIF or still PNG with a transparent background; square, 256–1024 px; 1–8 s. The import window includes steps, prompts and sample files for making animations with AI.
 
-### 換成自己的角色
+### Screenshots of the pet
 
-「設定 → 人物與狀態」可以換掉單一狀態，或用一個資料夾／ZIP 匯入整套。
-
-| 項目 | 可以接受 | 建議 |
-|---|---|---|
-| 格式 | 動態 WebP、APNG、GIF、靜態 PNG | 動態 WebP |
-| 背景 | 必須透明 | 透明 |
-| 尺寸 | 正方形，256～1024 | 800×800 |
-| 長度 | 1～8 秒，最多 120 格，每秒 8～30 格 | 3～4 秒，每秒 12～16 格 |
-| 檔案大小 | 30 MB 以內 | 約 10 MB |
-
-不符合會擋下來並說明怎麼改。匯入視窗裡有 AI 產生動畫的步驟、提示詞和範例檔。
-
-### 桌面寵物的設定
-
-| 人物與狀態 | 外觀與位置 |
+| Character & states | Appearance & position |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="400" alt="人物與狀態"> | <img src="docs/settings-position.png" width="400" alt="外觀與位置"> |
-| 設定檔、每個狀態用哪個角色、整套匯入匯出 | 直接拖曳縮圖上的人物；大小、透明度、層級、鎖定 |
-| **顯示時機** | **台詞** |
-| <img src="docs/settings-when.png" width="400" alt="顯示時機"> | <img src="docs/settings-lines.png" width="400" alt="編輯台詞"> |
-| 排程、開啟程式、電腦沒人用、AI 的各種動作 | Markdown、假名、字型、大小、顏色 |
+| <img src="docs/settings-characters.png" width="420" alt="Character and states"> | <img src="docs/settings-position.png" width="420" alt="Appearance and position"> |
+| **When to show** | **Lines** |
+| <img src="docs/settings-when.png" width="420" alt="When to show"> | <img src="docs/settings-lines.png" width="420" alt="Lines"> |
 
-## 設定視窗
+| On macOS | On Windows | Menu |
+|:---:|:---:|:---:|
+| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Right-click menu"> |
 
-全部設定在同一條側欄：最上面是兩邊共用的「一般」，接著「聊天」「桌面寵物」兩區，最後是「關於」。「聊天寵物」（在聊天視窗角落放一個跟著 AI 動的小人物）也在桌面寵物那區，桌面寵物關著時不能用。
+*(The pet screenshots above are from the Traditional Chinese interface.)*
 
-| 一般 | AI 連動 |
-|:---:|:---:|
-| <img src="docs/settings-general.png" width="400" alt="一般"> | <img src="docs/settings-ai.png" width="400" alt="AI 連動"> |
-| 開機啟動、開機時要不要打開聊天、介面大小、玻璃效果、語言、全部設定的匯出匯入 | 要連動哪些 AI 工具 |
+<a name="upgrading"></a>
 
-macOS 上的開關、下拉選單直接用系統元件，按鈕有 Liquid Glass 的按壓動畫。Windows 上用自己畫的同一套版面，標題列是新版 Windows（像記事本、檔案總管）的樣式：
+# Upgrading from 筋斗雲 / Kintoun
 
-<img src="docs/windows-settings.png" width="640" alt="Windows 上的設定視窗">
+Kumohane AI used to be called **筋斗雲 (Kintoun)**. Install the new version over it:
 
-## 資源用量
+* The old app is removed automatically (Windows uninstalls it; the Mac pkg deletes `筋斗雲.app`).
+* Your settings, chats, characters and lines move to the new folder the first time you open it.
+* "Start at login" is carried over.
+* Old download links and the old repository URL redirect here.
 
-| | CPU（單一核心） | 記憶體 |
-|---|---|---|
-| 桌面寵物，Windows 11 | 約 0.5～1.2% | 私有 5～10 MB |
-| 桌面寵物，macOS（Intel） | 約 2～6% | 15～30 MB |
+<a name="building"></a>
 
-大小 200～360、畫面縮放 100% 時的實測。人物越大、螢幕縮放越高，用量會多一些。
+# Building from source
 
-聊天視窗、快速提問、設定視窗都是獨立的程式，**關掉就全部歸還**。只裝聊天時，桌面寵物的程式完全不會執行。
-
-## 自己編譯
-
-需要 [Rust](https://rustup.rs) 1.92 以上和 [Flutter](https://docs.flutter.dev/get-started/install) 3.50：
+You need [Rust](https://rustup.rs) 1.92+ and [Flutter](https://docs.flutter.dev/get-started/install) 3.50:
 
 ```bash
-git clone https://github.com/Timmy5818/kintoun.git
-cd kintoun
-(cd app && flutter build macos --release)   # Windows 改成 flutter build windows --release
+git clone https://github.com/Timmy5818/kumohane-ai.git
+cd kumohane-ai
+(cd app && flutter build macos --release)   # on Windows: flutter build windows --release
 cargo run --release
 ```
 
-正式的安裝檔由 GitHub 雲端打包（`.github/workflows/build.yml`）：Windows 的 `.exe`（NSIS）、`.msi`（WiX 5）、免安裝版，Mac 的兩個 `.pkg`。在 Mac 上自己做 pkg：`tools/setup-mac.sh`（第一次）→ `tools/package.sh`。
+Release installers are built in the cloud by `.github/workflows/build.yml`: the Windows `.exe` (NSIS), `.msi` (WiX 5) and portable zip, and the two Mac `.pkg` files. To make a pkg on your own Mac: `tools/setup-mac.sh` (first time), then `tools/package.sh`.
 
 <details>
-<summary><b>程式架構</b></summary>
+<summary><b>Project layout</b></summary>
 
 ```
-src/main.rs             本體：事件迴圈、選單、快捷鍵，把各部分接起來
-src/chat/               聊天管家（獨立程序）：各家 AI 的連接、對話紀錄、權限、Git、備份
-  claude.rs acp.rs        Claude Code；Copilot、Antigravity 等 ACP 工具（含列出它們自己的舊對話）
-  remote.rs api.rs        SSH 遠端；OpenAI 相容網址
-  auth.rs launch.rs       登入狀態、安裝與登入；啟動 AI 工具
-src/engine.rs           桌面寵物現在該顯示哪個狀態（純規則）
-src/sessions.rs         各個 AI 正在做什麼
-src/hooks.rs            在 AI 工具裡加上、移除通知
-src/relay.rs            AI API 轉接
-src/config.rs           設定檔、檢查、安裝了哪些元件
-src/library.rs          人物、整套匯入匯出、備份
-src/anim.rs  clip.rs    解開動畫、檢查規格、播放
-src/text.rs  canvas.rs  台詞排版、畫人物和泡泡
-src/settings_window.rs  設定視窗的資料與檢查（獨立程序）
-app/lib/                設定視窗的畫面（Flutter）
-app/lib/chat/           聊天視窗與快速提問的畫面
-app/macos/ app/windows/ 兩個平台的視窗外框（macOS 原生元件、Windows 自繪標題列與模糊玻璃）
-src/platform/           Windows 與 macOS 各自的部分
-packaging/  tools/      安裝檔（NSIS、WiX、pkg）；做素材、打包
+src/main.rs             Main process: event loop, menus, hotkeys
+src/chat/               Chat host (separate process): AI connections, history, permissions, Git, backup
+  claude.rs acp.rs        Claude Code; Copilot, Antigravity and other ACP tools
+  remote.rs api.rs        SSH remote; OpenAI-compatible URLs
+  auth.rs launch.rs       Sign-in status, install and sign-in; starting AI tools
+src/engine.rs           Which state the pet shows (pure rules)
+src/sessions.rs         What each AI is doing
+src/hooks.rs            Adding and removing notifications in AI tools
+src/config.rs           Settings file and installed components
+src/library.rs          Characters, import/export, backup
+src/settings_window.rs  Settings window data (separate process)
+app/lib/                Settings window UI (Flutter)
+app/lib/chat/           Chat window and Quick Ask UI
+app/macos/ app/windows/ Window frames (native macOS controls; Windows title bar and blur)
+src/platform/           Windows- and macOS-specific code
+packaging/  tools/      Installers (NSIS, WiX, pkg); logo, icons and packaging
 ```
 
-要修改的話，請先看 [開發指南](.claude/skills/kintoun-dev/SKILL.md)，用 Claude Code 開發時會自動讀取。
+The logo is drawn by `tools/make_logo.swift`; `tools/make_icon.py` makes every icon size from it. If you work on the code with Claude Code, it reads the [developer guide](.claude/skills/kintoun-dev/SKILL.md) automatically.
 </details>
 
-## 常見問題
+<a name="faq"></a>
 
-**聊天說找不到 Claude Code？** 先在終端機確認 `claude` 指令能用、已經登入；也可以在「設定 → AI 來源」看狀態、按登入。
+# FAQ
 
-**人物不見了？** 系統圖示 → 回到右下角。還是看不到，把「顯示層級」改成「最上層」。
+**The chat says Claude Code isn't found.** Check in a terminal that `claude` works and you're signed in. Settings → AI sources also shows the status and has a Sign in button.
 
-**設定和聊天存在哪裡？** Windows：`%APPDATA%\Kintoun`；macOS：`~/Library/Application Support/Kintoun`。各工具自己的對話紀錄（例如 `~/.claude`）留在原處，筋斗雲只讀取。
+**Where are settings and chats stored?** Windows: `%APPDATA%\KumohaneAI`. macOS: `~/Library/Application Support/KumohaneAI`. Each tool's own history (for example `~/.claude`) stays where it is; Kumohane AI only reads it.
 
-**後來想加裝桌面寵物？** 下載同一版的安裝檔再執行一次，勾選「桌面寵物」（`.msi` 用「應用程式 → 修改」）。聊天紀錄和設定都會留著。
+**I want to add the desktop pet later.** Run the same version's installer again and tick "Desktop pet" (`.msi`: Settings → Apps → Modify). Your chats and settings stay.
 
-**怎麼移除？** Windows：設定 → 應用程式 → 解除安裝。macOS：先在設定裡關掉「使用 AI 連動」和「開機自動啟動」，再把程式丟到垃圾桶。
+**How do I uninstall?** Windows: Settings → Apps → Uninstall. macOS: turn off "AI connections" and "Start at login" in settings, then move the app to the Trash.
 
-## 聲明
+**The pet disappeared.** Tray icon → Back to bottom right. If you still can't see it, set the layer to "Always on top".
 
-這是**非官方、非營利的粉絲作品**，與鳥山明、Bird Studio、集英社、東映動畫沒有任何關係，也沒有經過授權。《七龍珠》與孫悟空的權利屬於原權利人；角色動畫由 AI 產生。素材集中在 `packs/goku/`，與程式本身分開。請勿用於商業用途。權利人若有疑慮，請開 [Issue](https://github.com/Timmy5818/kintoun/issues)，會盡快處理。
+<a name="license"></a>
 
-本專案也與 Anthropic、OpenAI、GitHub、Google 無關，各工具的名稱與標誌屬於各公司。
+# License
 
-## 授權
+The code (`src/`, `app/`, `tools/`, `packaging/`) and the app icon (`assets/`) are **MIT**: [LICENSE](LICENSE).
 
-程式碼（`src/`、`app/`、`tools/`、`packaging/`）採用 **MIT**：[LICENSE](LICENSE)。
+The character animations in `packs/goku/` are an **unofficial, non-commercial fan work** and are **not covered by the MIT license**. Dragon Ball and Son Goku belong to their rights holders, and this project has no connection with Akira Toriyama, Bird Studio, Shueisha or Toei Animation. The animations were generated with AI and are kept separate from the app. See [NOTICE.md](NOTICE.md). Rights holders with concerns, please [open an issue](https://github.com/Timmy5818/kumohane-ai/issues).
 
-程式圖示（`assets/`）也是 MIT；`packs/goku/` 裡的角色動畫**不在 MIT 範圍內，保留一切權利**，詳見 [NOTICE.md](NOTICE.md)。
-
-使用的開源軟體與授權：[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。接下來的計畫：[docs/PLAN.md](docs/PLAN.md)。
+Open-source software used: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md). Roadmap: [docs/PLAN.md](docs/PLAN.md).

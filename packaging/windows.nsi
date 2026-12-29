@@ -71,12 +71,16 @@ LangString SEC_PET ${LANG_JAPANESE} "デスクトップペット"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "GokuPet"
   DeleteRegKey HKCU "${OLDKEY}"
   Delete "$SMPROGRAMS\悟空桌面寵物.lnk"
-  ; 筋斗雲：舊的解除安裝程式靜音執行時會留下設定，程式第一次啟動再搬過來
+  ; 筋斗雲：舊的解除安裝程式靜音執行時會留下設定，程式第一次啟動再搬過來。
+  ; 開機啟動要先記下來，舊的解除安裝會把它刪掉
+  ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Kintoun"
   ReadRegStr $0 HKCU "${OLDKEY2}" "UninstallString"
   StrCmp $0 "" +3 0
     ExecWait '$0 /S'
     Sleep 3000
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Kintoun"
+  StrCmp $1 "" +2 0
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KumohaneAI" '"$INSTDIR\kumohane.exe" --login'
   DeleteRegKey HKCU "${OLDKEY2}"
   Delete "$SMPROGRAMS\筋斗雲.lnk"
   RMDir /r "$LOCALAPPDATA\Programs\Kintoun\settings"
