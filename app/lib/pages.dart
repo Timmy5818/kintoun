@@ -162,7 +162,7 @@ void _set(String k, dynamic v) {
 
 // ───────────────────────── AI 連動 ─────────────────────────
 
-const tools = [('claude', 'Claude Code'), ('codex', 'Codex'), ('copilot', 'GitHub Copilot'), ('antigravity', 'Google Antigravity')];
+const tools = [('claude', 'Claude Code'), ('copilot', 'GitHub Copilot'), ('antigravity', 'Google Antigravity')];
 
 /// 關掉 AI 後還剩下的反應
 List<(String, List)> remain() => [
@@ -228,7 +228,6 @@ class AiPage extends StatelessWidget {
           summary: '連動會改動什麼…',
           lines: const [
             'Claude Code：在 ~/.claude/settings.json 加上通知，原本的設定都保留，修改前先備份。',
-            'Codex：在 ~/.codex/hooks.json 加上通知。第一次要在 Codex 輸入 /hooks 按信任。',
             'GitHub Copilot：在 ~/.copilot/hooks 放一個獨立檔案。目前支援 Copilot CLI。',
             'Google Antigravity：在 ~/.gemini/config/hooks.json 加上通知，App、IDE 和指令版共用。',
           ],
@@ -281,7 +280,6 @@ class AiPage extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(n, style: boldS),
           status,
-          if (on && k == 'codex') t('第一次要在 Codex 輸入 /hooks 按信任，這是 Codex 的安全規定。', style: dimS),
           if (on && k == 'claude') t('已經開著的 Claude Code 要重新打開才會生效。', style: dimS),
         ]),
       ),

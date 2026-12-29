@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 /// 除了繁體中文以外的語言，順序跟 i18n.json 裡每一列的譯文一樣
-const langs = ['ja', 'en', 'ko', 'cn', 'es', 'ar', 'th'];
+const langs = ['ja', 'en', 'ko', 'cn', 'es', 'ar', 'th', 'vi', 'id', 'ms', 'fil', 'km', 'my', 'hi', 'fr', 'bn', 'pt', 'ru', 'ur', 'de'];
 
 /// 語言選單：代碼、用那個語言寫的名字
 const langNames = [
@@ -15,8 +15,21 @@ const langNames = [
   ('ko', '한국어'),
   ('en', 'English'),
   ('es', 'Español'),
+  ('fr', 'Français'),
+  ('de', 'Deutsch'),
+  ('pt', 'Português'),
+  ('ru', 'Русский'),
+  ('vi', 'Tiếng Việt'),
+  ('id', 'Bahasa Indonesia'),
+  ('ms', 'Bahasa Melayu'),
+  ('fil', 'Filipino'),
   ('th', 'ไทย'),
+  ('km', 'ខ្មែរ'),
+  ('my', 'မြန်မာ'),
+  ('hi', 'हिन्दी'),
+  ('bn', 'বাংলা'),
   ('ar', 'العربية'),
+  ('ur', 'اردو'),
 ];
 
 String lang = 'zh';
@@ -25,8 +38,8 @@ Map<String, List<String>> _dict = {};
 List<(RegExp, List<String>)> _rules = [];
 final _cjk = RegExp(r'[　-鿿＀-￯]');
 
-/// 阿拉伯文是從右到左
-bool get rtl => lang == 'ar';
+/// 阿拉伯文、烏爾都文是從右到左
+bool get rtl => const {'ar', 'ur'}.contains(lang);
 
 Future<void> loadI18n() async {
   final j = jsonDecode(await rootBundle.loadString('assets/i18n.json'));
@@ -76,14 +89,16 @@ String tr(String s) {
 bool get spaced => !const {'zh', 'cn', 'ja'}.contains(lang);
 
 /// 清單的分隔符號與冒號
-String get sep => switch (lang) { 'zh' || 'cn' || 'ja' => '、', 'ar' => '، ', _ => ', ' };
-String get colon => spaced ? ': ' : '：';
-String get semi => spaced ? '; ' : '；';
+String get sep => switch (lang) { 'zh' || 'cn' || 'ja' => '、', 'ar' || 'ur' => '، ', 'my' => '၊ ', _ => ', ' };
+String get colon => !spaced ? '：' : lang == 'fr' ? '\u00a0: ' : ': ';
+String get semi => !spaced ? '；' : lang == 'fr' ? '\u00a0; ' : '; ';
 
 /// 月日（聊天清單用）
 String monthDay(int m, int d) => switch (lang) {
       'zh' || 'cn' || 'ja' => '$m月$d日',
       'ko' => '$m월 $d일',
-      'en' => '$m/$d',
+      'en' || 'fil' => '$m/$d',
+      'de' => '$d.$m.',
+      'ru' => '$d.$m',
       _ => '$d/$m',
     };

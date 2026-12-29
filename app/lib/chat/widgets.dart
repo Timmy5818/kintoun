@@ -65,32 +65,95 @@ String _fileInfo(String f) {
   }
 }
 
-/// 思考中的轉圈（仿 Siri）：8 顆發光的點排成一圈慢慢轉，每轉一陣子就散開、攪成一團，再收回成一圈。
-/// 一個循環 [_dotsLoop]；t 是循環裡的位置（0～1），所有動作都是 t 的整數倍頻率，接回 0 時不會跳
+/// 快速提問剛問完的小膠囊用的（仿 Siri，見 [_DotsPaint]）：一個循環的時間；t 是循環裡的位置（0～1），
+/// 所有動作都是 t 的整數倍頻率，接回 0 時不會跳
 const _dotsLoop = Duration(milliseconds: 4400);
 
+/// 聊天視窗、側欄、快速提問面板裡的「正在跑」：照 Siri 回答前的轉圈（[_SiriPaint]）。
+/// 自己計時、每秒 30 格（跟快速提問一樣）：對話一跑就很久，每秒 60 格會一直佔掉一整顆 CPU 核心；
+/// macOS 聊天視窗的動畫計時也會卡住不動。[label]＝旁邊加「思考中…」
 class _Dots extends StatefulWidget {
   final Color color;
-  const _Dots({required this.color});
+  final double size;
+  final bool label;
+  const _Dots({required this.color, this.size = 22, this.label = false});
   @override
   State<_Dots> createState() => _DotsState();
 }
 
-class _DotsState extends State<_Dots> with SingleTickerProviderStateMixin {
-  late final c = AnimationController(vsync: this, duration: _dotsLoop)..repeat();
+class _DotsState extends State<_Dots> {
+  // 畫面上全部的轉圈圈共用一個計時：各自計時的話格子錯開，整個視窗會多畫好幾倍
+  static final _clock = Stopwatch()..start();
+  static final _all = <_DotsState>{};
+  static Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    _all.add(this);
+    _timer ??= Timer.periodic(const Duration(milliseconds: 33), (_) {
+      for (final d in _all) {
+        d.setState(() {});
+      }
+    });
+  }
+
   @override
   void dispose() {
-    c.dispose();
+    _all.remove(this);
+    if (_all.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
+    }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: c,
-        builder: (_, _) => CustomPaint(size: const Size(22, 22), painter: _DotsPaint(c.value, widget.color)),
-      );
+  Widget build(BuildContext context) {
+    final sec = _clock.elapsedMicroseconds / 1e6;
+    return RepaintBoundary(
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        CustomPaint(size: Size.square(widget.size), painter: _SiriPaint(sec, widget.color)),
+        if (widget.label) ...[
+          const SizedBox(width: 8),
+          Text(tr('思考中…'), style: _s(14, c: widget.color.withValues(alpha: _DotsPaint.textAlpha(sec * 1000 / _dotsLoop.inMilliseconds)))),
+        ],
+      ]),
+    );
+  }
 }
 
+/// Siri 聊天視窗的轉圈，數字是從實際錄影量的：6 顆點慢慢往前走（一圈 8 秒），
+/// 「變大變亮」沿著圈圈跑得比較快（1.2 秒一圈），最大是最小的 1.8 倍。
+/// macOS 側欄的 `DotsView` 是同一個算法，改一邊時兩邊一起改
+class _SiriPaint extends CustomPainter {
+  final double sec;
+  final Color color;
+  _SiriPaint(this.sec, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 6, tau = 2 * math.pi;
+    final u = size.width, peak = sec / 1.2 * tau;
+    // 深色佈景是發光；淺色佈景的深色點只留淡淡的，不然會糊成一團灰
+    final glow = color.computeLuminance() > .25 ? .5 : .16;
+    for (var i = 0; i < n; i++) {
+      final a = (sec / 8 + i / n) * tau;
+      final k = .5 + .5 * math.cos(a - peak); // 0＝最小、1＝最大
+      final p = size.center(Offset.fromDirection(a, u * .36));
+      final r = u * (.055 + .043 * k);
+      // 光暈用幾層半透明的圓疊出來：用模糊的話每格都要重算，CPU 多一倍以上
+      for (var g = 1; g <= 4; g++) {
+        canvas.drawCircle(p, r * (1 + g * .38), Paint()..color = color.withValues(alpha: glow * k * .3));
+      }
+      canvas.drawCircle(p, r, Paint()..color = color.withValues(alpha: .78 + .22 * k));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SiriPaint o) => o.sec != sec || o.color != color;
+}
+
+/// 快速提問小膠囊的「思考中」：8 顆發光的點排成一圈慢慢轉，每轉一陣子就散開、攪成一團，再收回成一圈
 class _DotsPaint extends CustomPainter {
   final double t;
   final Color color;

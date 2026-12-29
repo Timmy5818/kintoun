@@ -6,6 +6,8 @@ import 'package:kintoun_settings/glass_menu.dart';
 final navKey = GlobalKey<NavigatorState>();
 
 void main() {
+  // macOS 平常叫系統原生的選單，測試裡沒有；這裡測的是自己畫的那個
+  setUp(() => nativeMenuChannel = null);
   testWidgets('從 navigatorKey 的 context 打開選單（聊天視窗的做法）', (t) async {
     String? got;
     await t.pumpWidget(MaterialApp(

@@ -10,38 +10,47 @@ import 'glass.dart';
 import 'glass_menu.dart';
 import 'i18n.dart';
 import 'model.dart';
+import 'schemes.dart';
 
-/// 顏色：亮色、暗色各一組
+/// 顏色：亮色、暗色各一組；選了配色方案就從它的背景和文字色調出來
 class Pal {
   final bool dark;
-  const Pal(this.dark);
-  Color _(int l, int d) => Color(dark ? d : l);
-  Color get pane => _(0xffffffff, 0xff1e1f22);
-  Color get card => _(0xfff6f6f7, 0xff2a2b2f);
-  Color get edge => _(0xffe6e6e8, 0xff38393e);
-  Color get ink => _(0xff1d1d1f, 0xffececee);
-  Color get dim => _(0xff6c6c72, 0xffa2a2a9);
-  Color get blue => _(0xff0a7aff, 0xff2b8cff);
-  Color get link => _(0xff0063d6, 0xff69aeff);
-  Color get btn => _(0xffe6e6e8, 0xff3c3d43);
-  Color get field => _(0xffffffff, 0xff1b1c1f);
-  Color get bar => _(0xffececef, 0xff27282c);
-  Color get side => _(0xfff9fafc, 0xff2c2d32);
-  Color get sideEdge => _(0xffdddee2, 0xff3d3e44);
-  Color get sel => _(0xffdcdde1, 0xff45464d);
-  Color get ok => _(0xff1f7a3d, 0xff63cf85);
-  Color get bad => _(0xffc0271f, 0xffff8d85);
-  Color get warn => _(0xff9a5b00, 0xfff2b35a);
-  Color get track => _(0xffdcdce0, 0xff4a4b52);
-  Color get swOff => _(0xffd5d5d9, 0xff55565d);
-  Color get circle => _(0xffdcdce0, 0xff3a3b41);
-  Color get segOn => _(0xffffffff, 0xff64656d);
-  Color get sub => _(0xfffafafb, 0xff25262a);
-  Color get na => _(0xff9a9aa1, 0xff77787f);
-  Color get stageA => _(0xffeef1f5, 0xff303238);
-  Color get stageB => _(0xffdfe4ea, 0xff26272b);
-  Color get dropEdge => _(0xffb9b9c0, 0xff5b5c64);
-  Color get scroll => _(0xffc3c3c9, 0xff55565d);
+  final Scheme? sc;
+  const Pal(this.dark, [this.sc]);
+  /// 亮色、暗色，以及用配色方案時「背景往文字色靠多少」
+  Color _(int l, int d, double mix) => sc == null ? Color(dark ? d : l) : Color.lerp(sc!.bg, sc!.ink, mix)!;
+  Color get pane => _(0xffffffff, 0xff1e1f22, 0);
+  Color get card => _(0xfff6f6f7, 0xff2a2b2f, .05);
+  Color get edge => _(0xffe6e6e8, 0xff38393e, .14);
+  Color get ink => sc?.ink ?? Color(dark ? 0xffececee : 0xff1d1d1f);
+  Color get dim => _(0xff6c6c72, 0xffa2a2a9, .72);
+  Color get blue => sc?.accent ?? Color(dark ? 0xff2b8cff : 0xff0a7aff);
+  Color get link => sc?.accent ?? Color(dark ? 0xff69aeff : 0xff0063d6);
+  Color get btn => _(0xffe6e6e8, 0xff3c3d43, .13);
+  Color get field => sc == null ? Color(dark ? 0xff1b1c1f : 0xffffffff) : Color.lerp(sc!.bg, dark ? Colors.black : Colors.white, dark ? .2 : .6)!;
+  Color get bar => _(0xffececef, 0xff27282c, .07);
+  Color get side => _(0xfff9fafc, 0xff2c2d32, .05);
+  Color get sideEdge => _(0xffdddee2, 0xff3d3e44, .16);
+  Color get sel => _(0xffdcdde1, 0xff45464d, .18);
+  Color get ok => Color(dark ? 0xff63cf85 : 0xff1f7a3d);
+  Color get bad => Color(dark ? 0xffff8d85 : 0xffc0271f);
+  Color get warn => Color(dark ? 0xfff2b35a : 0xff9a5b00);
+  Color get track => _(0xffdcdce0, 0xff4a4b52, .2);
+  Color get swOff => _(0xffd5d5d9, 0xff55565d, .25);
+  Color get circle => _(0xffdcdce0, 0xff3a3b41, .16);
+  Color get segOn => sc != null && !dark ? Colors.white : _(0xffffffff, 0xff64656d, .3);
+  Color get sub => _(0xfffafafb, 0xff25262a, .03);
+  Color get na => _(0xff9a9aa1, 0xff77787f, .5);
+  Color get stageA => _(0xffeef1f5, 0xff303238, .08);
+  Color get stageB => _(0xffdfe4ea, 0xff26272b, .04);
+  Color get dropEdge => _(0xffb9b9c0, 0xff5b5c64, .3);
+  Color get scroll => _(0xffc3c3c9, 0xff55565d, .28);
+
+  /// 「外觀」選的顏色，聊天視窗和設定視窗共用；沒選方案時看淺色／深色／跟系統
+  static Pal pick(String scheme, String theme, bool systemDark) {
+    final s = schemes[scheme];
+    return Pal(s?.dark ?? switch (theme) { 'dark' => true, 'light' => false, _ => systemDark }, s);
+  }
 }
 
 Pal p = const Pal(false);
@@ -53,7 +62,11 @@ List<String> get fonts => switch (lang) {
       'cn' => ['PingFang SC', 'Microsoft YaHei UI'],
       'ko' => ['Apple SD Gothic Neo', 'Malgun Gothic', 'PingFang TC'],
       'th' => ['Thonburi', 'Leelawadee UI', 'PingFang TC'],
-      'ar' => ['SF Arabic', 'Geeza Pro', 'Segoe UI', 'PingFang TC'],
+      'ar' || 'ur' => ['SF Arabic', 'Geeza Pro', 'Segoe UI', 'PingFang TC'],
+      'hi' => ['Kohinoor Devanagari', 'Nirmala UI', 'PingFang TC'],
+      'bn' => ['Kohinoor Bangla', 'Nirmala UI', 'PingFang TC'],
+      'km' => ['Khmer Sangam MN', 'Leelawadee UI', 'PingFang TC'],
+      'my' => ['Myanmar Sangam MN', 'Myanmar Text', 'PingFang TC'],
       'zh' => ['PingFang TC', 'Microsoft JhengHei UI'],
       _ => ['Segoe UI Variable Text', 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei UI'],
     };
@@ -211,7 +224,7 @@ class _SwState extends State<Sw> {
   Widget build(BuildContext context) {
     // 測試：KINTOUN_FLUTTER_SIDEBAR 時在 Mac 上也畫 Windows 的開關
     if (isMac && Platform.environment['KINTOUN_FLUTTER_SIDEBAR'] == null) return _MacSw(widget.value, widget.onChanged);
-    return GlassSwitch(value: widget.value, onChanged: widget.onChanged, active: p.blue);
+    return GlassSwitch(value: widget.value, onChanged: widget.onChanged, active: p.blue, off: p.swOff);
   }
 
 }
@@ -396,7 +409,7 @@ class _BtnState extends State<Btn> {
   @override
   Widget build(BuildContext context) {
     final bg = switch (widget.kind) { BtnKind.main => p.blue, BtnKind.bad => p.bad, _ => p.btn };
-    final fg = switch (widget.kind) { BtnKind.main => Colors.white, BtnKind.bad => p.dark ? const Color(0xff1d1d1f) : Colors.white, _ => p.ink };
+    final fg = switch (widget.kind) { BtnKind.main => p.blue.computeLuminance() > .36 ? const Color(0xff1d1d1f) : Colors.white, BtnKind.bad => p.dark ? const Color(0xff1d1d1f) : Colors.white, _ => p.ink };
     final off = widget.onTap == null;
     // Liquid Glass 膠囊：一般按鈕是透明玻璃，主要／危險按鈕是有顏色的玻璃
     return GlassTap(
@@ -542,6 +555,7 @@ class Pick<T> extends StatelessWidget {
             anchor: at,
             dark: p.dark,
             minWidth: at.width,
+            maxHeight: 560, // 語言選單 22 項要一次看得完
             items: [for (final (v, n, ok) in items) GlassMenuItem<T>(v, n, enabled: ok, checked: v == value)],
           );
           if (v != null) onPick(v);

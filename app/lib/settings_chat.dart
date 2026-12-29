@@ -132,13 +132,13 @@ class AuthState extends ChangeNotifier {
 
 final authState = AuthState();
 
-const _toolNames = {'claude': 'Claude Code', 'agy': 'Antigravity', 'codex': 'Codex', 'copilot': 'GitHub Copilot'};
+const _toolNames = {'claude': 'Claude Code', 'agy': 'Antigravity', 'copilot': 'GitHub Copilot'};
 
 class _Accounts extends StatelessWidget {
   const _Accounts();
 
   Widget _logo(String tool) {
-    final asset = {'claude': 'claude', 'agy': 'antigravity', 'copilot': 'copilot', 'codex': 'codex'}[tool];
+    final asset = {'claude': 'claude', 'agy': 'antigravity', 'copilot': 'copilot'}[tool];
     if (asset == null) return Icon(Icons.memory, size: 26, color: p.dim);
     return Image.asset('assets/ai/$asset.png', width: 28, height: 28, color: tool == 'copilot' ? p.ink : null);
   }
@@ -161,7 +161,6 @@ class _Accounts extends StatelessWidget {
       parts.add(tr('還沒登入'));
     }
     if (ver != null) parts.add(ver);
-    if (tool == 'codex' && v['chat'] == false) parts.add(tr('聊天還要裝 codex-acp'));
     return parts.join(' · ');
   }
 
@@ -172,7 +171,7 @@ class _Accounts extends StatelessWidget {
     final installed = v['installed'] == true;
     final signed = v['signedIn'] == true;
     final remote = !key.startsWith('local:');
-    final ok = installed && signed && !(tool == 'codex' && v['chat'] == false);
+    final ok = installed && signed;
     return R([
       _logo(tool),
       Expanded(
@@ -190,7 +189,6 @@ class _Accounts extends StatelessWidget {
         Btn('不等了', () => authState.cancel(key))
       else if (!busy) ...[
         if (v['installed'] == false && !(remote && tool == 'agy')) Btn(tool == 'agy' ? '下載…' : '安裝…', () => authState.act(key, 'install')),
-        if (installed && tool == 'codex' && v['chat'] == false) Btn('安裝 codex-acp…', () => authState.act(key, 'install')),
         if (installed && v['old'] == true) Btn('更新…', () => authState.act(key, 'update'), kind: BtnKind.main),
         if (installed && !signed && v['old'] != true) Btn('登入…', () => authState.act(key, 'login'), kind: BtnKind.main),
         if (installed && signed) Btn('重新登入…', () => authState.act(key, 'login')),
@@ -459,8 +457,8 @@ class ChatSourcesPage extends StatelessWidget {
             _field('name', '顯示名稱（可不填）', ''),
           ],
         'acp' => [
-            dimRow('支援 ACP 的 AI 指令，例如 codex-acp。'),
-            _field('command', '指令', '例如 codex-acp'),
+            dimRow('支援 ACP 的 AI 指令，例如 agy acp。'),
+            _field('command', '指令', '例如 agy acp'),
             _field('name', '顯示名稱（可不填）', ''),
           ],
         _ => [],
@@ -571,7 +569,7 @@ class ChatModelPage extends StatelessWidget {
       );
 }
 
-// ───────────────────────── 聊天：外觀 ─────────────────────────
+// ───────────────────────── 外觀（顏色全部視窗共用，其他是聊天視窗的） ─────────────────────────
 
 /// 聊天視窗現在是不是深色：有選配色方案照方案，沒有就照淺色／深色／跟系統
 bool get _chatDark => schemes[C['chat_scheme']]?.dark ?? switch ('${C['chat_theme'] ?? 'system'}') { 'dark' => true, 'light' => false, _ => p.dark };
@@ -666,18 +664,25 @@ class ChatLookPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final font = (C['chat_font'] as num? ?? 14).toDouble();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      h2('聊天視窗'),
+      h2('配色方案'),
       Card2([
         Padding(
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            t('配色方案', style: boldS),
-            t('文字、泡泡、程式碼和強調色一起換。', style: dimS),
+            t('聊天視窗和設定視窗的顏色會一起換。', style: dimS),
             const SizedBox(height: 10),
             // 不能 const：設定一改就要重畫
             _SchemeGrid(),
           ]),
         ),
+      ]),
+      if (hasChat) ..._chatRows(font),
+    ]);
+  }
+
+  List<Widget> _chatRows(double font) => [
+      h2('聊天視窗'),
+      Card2([
         slideRow('內容寬度', 'chat_width', 560, 1400, 760, step: 20, unit: ' pt'),
       ]),
       h2('文字'),
@@ -732,8 +737,7 @@ class ChatLookPage extends StatelessWidget {
       _TextPreview(),
       h2('背景圖'),
       _BgCard(),
-    ]);
-  }
+    ];
 }
 
 // ───────────────────────── 聊天：聊天寵物（要裝桌面寵物） ─────────────────────────

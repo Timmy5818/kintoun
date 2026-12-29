@@ -1,7 +1,7 @@
 //! AI 工具的帳號：有沒有安裝、有沒有登入，以及打開終端機跑登入、登出、安裝的指令。
 //!
 //! 做法參考 claudecodeui：狀態用各工具自己的指令查（`claude auth status`、`agy login --status`、
-//! `codex login status`），登入則在真正的終端機視窗裡跑工具自己的登入指令，
+//! `agy login --status`），登入則在真正的終端機視窗裡跑工具自己的登入指令，
 //! 所以瀏覽器登入、貼授權碼這些步驟都照工具原本的流程走，筋斗雲不碰帳號密碼。
 //! SSH 來源一樣：用 `ssh -t` 在那台主機上跑。
 
@@ -15,13 +15,12 @@ use std::{
 };
 
 /// 支援登入的工具
-pub const TOOLS: [&str; 4] = ["claude", "agy", "codex", "copilot"];
+pub const TOOLS: [&str; 3] = ["claude", "agy", "copilot"];
 
 pub fn name(tool: &str) -> &'static str {
     match tool {
         "claude" => "Claude Code",
         "agy" => "Antigravity",
-        "codex" => "Codex",
         "copilot" => "GitHub Copilot",
         _ => "?",
     }
@@ -41,7 +40,7 @@ fn local_runner(path: Option<&str>) -> impl Fn(&[&str]) -> Result<(i32, String),
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         if let Some(p) = path {
-            c.env("PATH", p); // 用 node 寫的工具（codex、copilot）要找得到 node
+            c.env("PATH", p); // 用 node 寫的工具（copilot）要找得到 node
         }
         #[cfg(windows)]
         {
@@ -191,18 +190,6 @@ fn check(tool: &str, run: &Runner, local: bool, path: Option<&str>) -> Result<Va
                 }
             }
         }
-        "codex" => {
-            let (code, out) = run(&["codex", "login", "status"])?;
-            let l = first_line(&out);
-            let yes = code == 0 && !l.to_lowercase().contains("not logged in");
-            v["signedIn"] = json!(yes);
-            if yes {
-                v["how"] = json!(l.trim_start_matches("Logged in using ").trim_start_matches("Logged in "));
-            }
-            // 聊天要經過 codex-acp（ACP 轉接器）
-            let (c2, _) = run(&["codex-acp", "--help"])?;
-            v["chat"] = json!(c2 != 127);
-        }
         "copilot" => {
             // Copilot 沒有查狀態的指令：照官方文件的順序看環境變數、存好的登入、GitHub CLI 的登入
             let (signed, how, acc) = if local {
@@ -281,10 +268,6 @@ pub fn command(tool: &str, action: &str, remote: bool) -> Option<String> {
             ("agy", "logout") => "agy logout",
             ("agy", "update") => "agy update",
             ("claude", "update") => "claude update",
-            ("codex", "login") if remote => "codex login --device-auth",
-            ("codex", "login") => "codex login",
-            ("codex", "logout") => "codex logout",
-            ("codex", "install") => "npm install -g @openai/codex @zed-industries/codex-acp",
             ("copilot", "login") => "copilot login",
             ("copilot", "install") => "npm install -g @github/copilot",
             _ => return None,
@@ -382,7 +365,6 @@ mod tests {
     #[test]
     fn commands_per_tool() {
         assert_eq!(command("claude", "login", false).as_deref(), Some("claude auth login"));
-        assert_eq!(command("codex", "login", true).as_deref(), Some("codex login --device-auth"));
         assert_eq!(command("agy", "login", true).as_deref(), Some("agy login --no-browser"));
         assert!(command("agy", "install", false).is_none());
         assert!(command("copilot", "logout", false).is_none());
@@ -401,12 +383,12 @@ mod tests {
         let run = |a: &[&str]| -> Result<(i32, String), String> {
             Ok(match a[0] {
                 "claude" => (0, "2.1.358 (Claude Code)\n".into()),
-                "codex" => (0, "codex-cli 0.80.0".into()),
+                "copilot" => (0, "GitHub Copilot CLI 1.0.98.".into()),
                 _ => (127, String::new()),
             })
         };
         assert_eq!(version(&run, "claude").unwrap().as_deref(), Some("2.1.358"));
-        assert_eq!(version(&run, "codex").unwrap().as_deref(), Some("0.80.0"));
+        assert_eq!(version(&run, "copilot").unwrap().as_deref(), Some("1.0.98"));
         assert_eq!(version(&run, "agy").unwrap(), None);
     }
 }

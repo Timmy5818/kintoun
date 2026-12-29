@@ -88,10 +88,11 @@ void _onEv(Map e) {
       _assistant().parts.add(Part.ask(e['id'] as int, '${e['tool']}', e['input']));
     case 'done':
       chat.busy = false;
+      chat.loadingOlder = false;
       chat.doneAt = DateTime.now();
       _stopTicker();
       _expireAsks();
-      if (e['error'] != null) _assistant().parts.add(Part.text('⚠️ ${e['error']}'));
+      if (e['error'] != null) _assistant().parts.add(Part.text('⚠️ ${tr('${e['error']}')}'));
     case 'exited':
       chat.busy = false;
       _stopTicker();

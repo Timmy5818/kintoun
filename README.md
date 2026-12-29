@@ -4,7 +4,7 @@
 
 # 筋斗雲
 
-**在桌面上跟你的 AI 工具聊天：Claude Code、Codex、GitHub Copilot、Google Antigravity、SSH 遠端主機，一個視窗全部搞定。**
+**在桌面上跟你的 AI 工具聊天：Claude Code、GitHub Copilot、Google Antigravity、SSH 遠端主機，一個視窗全部搞定。**
 **想要的話，再加一個住在桌面角落、跟著 AI 一起工作的小夥伴。**
 
 [![Release](https://img.shields.io/github/v/release/Timmy5818/kintoun?label=下載)](https://github.com/Timmy5818/kintoun/releases/latest)
@@ -14,7 +14,7 @@
 
 <img src="packs/goku/preview/working.webp" width="220" alt="工作中"> <img src="packs/goku/preview/happy.webp" width="220" alt="開心"> <img src="packs/goku/preview/sleeping.webp" width="220" alt="睡著">
 
-*A native AI chat app for Windows and macOS that talks to Claude Code, Codex, GitHub Copilot, Google Antigravity, SSH servers and OpenAI-compatible APIs, plus an optional desktop pet that reacts to what your AI is doing. Written in Rust and Flutter. Available in 8 languages.*
+*A native AI chat app for Windows and macOS that talks to Claude Code, GitHub Copilot, Google Antigravity, SSH servers and OpenAI-compatible APIs, plus an optional desktop pet that reacts to what your AI is doing. Written in Rust and Flutter. Available in 21 languages.*
 
 </div>
 
@@ -22,7 +22,7 @@
 
 **AI 聊天**
 
-- 💬 **一個視窗接所有 AI**：Claude Code、Codex、GitHub Copilot、Google Antigravity、SSH 遠端主機上的工具、OpenAI 相容的 API 網址，都在左邊側欄切換
+- 💬 **一個視窗接所有 AI**：Claude Code、GitHub Copilot、Google Antigravity、SSH 遠端主機上的工具、OpenAI 相容的 API 網址，都在左邊側欄切換；**以前在終端機聊的對話也會列出來**，點開就能看、接著聊
 - ⚡ **快速提問**：按一下選單列（工作列）圖示或點桌面寵物，跳出像 Siri 一樣的半透明輸入框，問完就關
 - 🧠 **跟桌面版 AI App 一樣好用**：逐字顯示、Markdown、表格、程式碼一鍵複製、圖片和檔案、斜線指令、換模型與思考強度、AI 要改檔案時跳出確認卡片
 - 🗂️ **對話管理**：依專案分組、釘選、重新命名、刪除、搜尋、在新視窗打開、對話內搜尋
@@ -38,7 +38,7 @@
 **共通**
 
 - 🖥️ **Windows 和 macOS 都能用**，不需要另外安裝任何東西
-- 🌏 **8 種介面語言**：繁體中文、简体中文、日本語、한국어、English、Español、ไทย、العربية
+- 🌏 **21 種介面語言**：繁體中文、简体中文、日本語、한국어、English、Español、Français、Deutsch、Português、Русский、Tiếng Việt、Bahasa Indonesia、Bahasa Melayu、Filipino、ไทย、ខ្មែរ、မြန်မာ、हिन्दी、বাংলা、العربية、اردو
 - 🪶 **省資源**：沒有內嵌瀏覽器；只開聊天時桌面寵物的程式完全不跑
 
 ## 下載與安裝
@@ -119,18 +119,21 @@ gh attestation verify Kintoun-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kinto
 
 ### 可以接的 AI
 
-在「設定 → AI 來源」新增、改名字、換圖示；左邊側欄可以收合、依來源分組。
+在「設定 → AI 來源」新增、改名字、換圖示；左邊側欄可以收合、依來源分組；正在跑的對話右邊會轉圈圈（在終端機裡用 Claude Code、Copilot、Antigravity 時也會），連點兩下用新視窗打開。
 
-| 來源 | 需要 | 備註 |
-|---|---|---|
-| Claude Code | 本機裝好 `claude` 指令 | 可以換模型、思考強度、權限模式 |
-| Codex | 本機裝好 `codex`；聊天用 `codex-acp` | 設定裡的「安裝」按鈕會一起裝 |
-| GitHub Copilot | 本機裝好 Copilot CLI | |
-| Google Antigravity | 本機裝好 `agy` | |
-| SSH 遠端 | 主機名稱、帳號（用你電腦上的 SSH 設定） | 直接跑遠端主機上的 Claude Code 等工具，改的是遠端的檔案；不用再開終端機連進去 |
-| AI 網址 | OpenAI 相容的網址與金鑰 | 自己架的模型或其他服務 |
-| 其他指令 | 支援 ACP 的指令版工具 | |
+| 來源 | 需要 | 以前的對話 | 備註 |
+|---|---|:---:|---|
+| Claude Code | 本機裝好 `claude` 指令 | ✅ | 可以換模型、思考強度、權限模式 |
+| GitHub Copilot | 本機裝好 Copilot CLI 並登入 | ✅ | |
+| Google Antigravity | 本機裝好 `agy` 並登入 | ✅ | |
+| SSH 遠端 | 主機名稱、帳號（用你電腦上的 SSH 設定） | ✅ | 直接跑遠端主機上的 Claude Code 等工具，改的是遠端的檔案；不用再開終端機連進去 |
+| AI 網址 | OpenAI 相容的網址與金鑰 | 只有用筋斗雲聊的 | 自己架的模型或其他服務 |
+| 其他指令 | 支援 ACP 的指令版工具 | 看工具支不支援 | |
 
+- Copilot 和 Antigravity 的舊對話是直接請工具列出來的：打開聊天視窗時讀一次；之後在終端機開的新對話，AI 回答時會自己出現，沒看到就在側欄的來源名稱上按右鍵 →「**重新整理**」。
+- 這些對話存在工具自己那邊，筋斗雲不會另外存一份；釘選只在筋斗雲裡有效。
+- **改名字兩邊會一起改**：在筋斗雲改，Claude Code（含 SSH 遠端）、Copilot、Antigravity 那邊也會改；在工具裡用 `/rename` 改，筋斗雲幾秒內會跟著變（SSH 遠端要按「重新整理」）。自己加的其他 ACP 工具沒有這個功能，改名只有筋斗雲看得到。
+- 刪除會把 Antigravity、Copilot 那邊的紀錄移到資源回收筒（垃圾桶），那個工具裡也不會再看到；自己加的其他 ACP 工具要到那個工具裡刪。
 - 各工具的**登入、登出、安裝**都在「設定 → AI 來源」，會打開真正的終端機讓你操作。
 - 金鑰存在系統的鑰匙圈（Windows 認證管理員），不會寫在設定檔裡。
 
@@ -159,9 +162,9 @@ gh attestation verify Kintoun-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kinto
 | 外觀 | 模型與權限 | 快速提問 |
 |:---:|:---:|:---:|
 | <img src="docs/settings-chat-look.png" width="280" alt="外觀"> | <img src="docs/settings-chat-model.png" width="280" alt="模型與權限"> | <img src="docs/settings-quick.png" width="280" alt="快速提問"> |
-| 12 種配色、字型、行高、內容寬度、背景圖（裁切、透明度、位置） | 預設模型、思考強度、權限模式 | 問題送去哪裡、出現的位置、動畫 |
+| 12 種配色（聊天和設定視窗一起換）、字型、行高、內容寬度、背景圖（裁切、透明度、位置） | 預設模型、思考強度、權限模式 | 問題送去哪裡、出現的位置、動畫 |
 
-其他還有「快捷鍵與語音」（打開聊天的按鍵、Enter 或 ⌘Enter 送出、語音輸入的語言）、「聊天寵物」（在聊天視窗角落放一個跟著 AI 動的小人物，需要裝桌面寵物）、「聊天備份」（全部聊天設定的匯出匯入，**包含 API 金鑰**，檔案請自己保管好）。
+其他還有「快捷鍵與語音」（打開聊天的按鍵、Enter 或 ⌘Enter 送出、語音輸入的語言）、「聊天備份」（全部聊天設定的匯出匯入，**包含 API 金鑰**，檔案請自己保管好）。
 
 ## 桌面寵物
 
@@ -191,7 +194,6 @@ gh attestation verify Kintoun-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kinto
 | 工具 | 通知寫在哪裡 | 注意 |
 |---|---|---|
 | Claude Code | `~/.claude/settings.json` | |
-| Codex | `~/.codex/hooks.json` | 第一次要在 Codex 輸入 `/hooks` 按信任 |
 | GitHub Copilot | `~/.copilot/hooks/kintoun.json` | 支援 Copilot CLI |
 | Google Antigravity | `~/.gemini/config/hooks.json` | App、IDE、指令版共用；沒有「等你回覆」的通知 |
 
@@ -227,7 +229,7 @@ gh attestation verify Kintoun-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kinto
 
 ## 設定視窗
 
-全部設定在同一條側欄：最上面是兩邊共用的「一般」，接著「聊天」「桌面寵物」兩區，最後是「關於」。
+全部設定在同一條側欄：最上面是兩邊共用的「一般」，接著「聊天」「桌面寵物」兩區，最後是「關於」。「聊天寵物」（在聊天視窗角落放一個跟著 AI 動的小人物）也在桌面寵物那區，桌面寵物關著時不能用。
 
 | 一般 | AI 連動 |
 |:---:|:---:|
@@ -268,7 +270,7 @@ cargo run --release
 ```
 src/main.rs             本體：事件迴圈、選單、快捷鍵，把各部分接起來
 src/chat/               聊天管家（獨立程序）：各家 AI 的連接、對話紀錄、權限、Git、備份
-  claude.rs acp.rs        Claude Code；Codex、Copilot、Antigravity 等 ACP 工具
+  claude.rs acp.rs        Claude Code；Copilot、Antigravity 等 ACP 工具（含列出它們自己的舊對話）
   remote.rs api.rs        SSH 遠端；OpenAI 相容網址
   auth.rs launch.rs       登入狀態、安裝與登入；啟動 AI 工具
 src/engine.rs           桌面寵物現在該顯示哪個狀態（純規則）

@@ -17,6 +17,7 @@ final class SideNode: NSObject {
   let symbol: String
   let image: String?
   var pinned = false
+  var busy = false
   var removable = false
   var remote = false
   var children: [SideNode] = []
@@ -25,18 +26,51 @@ final class SideNode: NSObject {
   }
 }
 
+/// 正在跑的轉圈圈：跟 Flutter 的 `_SiriPaint` 同一個算法，改一邊時兩邊一起改
+final class DotsView: NSView {
+  private var timer: Timer?
+  override var isFlipped: Bool { true }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    timer?.invalidate()
+    timer = nil
+    guard window != nil else { return }
+    let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.needsDisplay = true }
+    RunLoop.main.add(t, forMode: .common)
+    timer = t
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let g = NSGraphicsContext.current?.cgContext else { return }
+    let tau = 2 * Double.pi, sec = ProcessInfo.processInfo.systemUptime, u = Double(bounds.width)
+    let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    for i in 0..<6 {
+      let a = (sec / 8 + Double(i) / 6) * tau
+      let k = 0.5 + 0.5 * cos(a - sec / 1.2 * tau)
+      let r = u * (0.052 + 0.042 * k)
+      let x = u / 2 + cos(a) * u * 0.36, y = u / 2 + sin(a) * u * 0.36
+      g.saveGState()
+      g.setShadow(offset: .zero, blur: r * 2.5, color: NSColor.labelColor.withAlphaComponent((dark ? 0.8 : 0.25) * k).cgColor)
+      g.setFillColor(NSColor.labelColor.withAlphaComponent(0.7 + 0.3 * k).cgColor)
+      g.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+      g.restoreGState()
+    }
+  }
+}
+
 /// 左邊側欄：搜尋框＋依「來源」（本機 Claude Code、VPS、agy…）折疊的對話清單。
 /// 來源可以按右鍵換圖示、改名字。
-/// 介面語言（zh／ja／en）：一開始看 -AppleLanguages（管家打開時給的），之後 Dart 會再送來
+/// 介面語言：一開始看 -AppleLanguages（管家打開時給的），之後 Dart 會再送來
 var uiLang: String = {
   let l = (UserDefaults.standard.stringArray(forKey: "AppleLanguages")?.first ?? "zh").lowercased()
   if l.hasPrefix("zh") { return l.contains("hans") || l.hasSuffix("-cn") ? "cn" : "zh" }
-  let main = String(l.prefix(2))
+  let main = l.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? "en" // fil 是三個字母，不能只取兩碼
   return uiLangs.contains(main) ? main : "en"
 }()
 
 /// 除了繁體中文以外的語言，順序跟 i18n.json 每一列的譯文一樣
-let uiLangs = ["ja", "en", "ko", "cn", "es", "ar", "th"]
+let uiLangs = ["ja", "en", "ko", "cn", "es", "ar", "th", "vi", "id", "ms", "fil", "km", "my", "hi", "fr", "bn", "pt", "ru", "ur", "de"]
 
 /// 翻譯：跟 Flutter 用同一份字典（App.framework 裡的 assets/i18n.json）
 private let i18n: (dict: [String: [String]], rules: [(NSRegularExpression, [String])]) = {
@@ -106,6 +140,8 @@ final class ChatSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
     outline.backgroundColor = .clear
     outline.dataSource = self
     outline.delegate = self
+    outline.target = self
+    outline.doubleAction = #selector(openTwice)
     let menu = NSMenu()
     menu.delegate = self
     outline.menu = menu
@@ -163,6 +199,7 @@ final class ChatSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
         if let g = r["group"] { return SideNode(.group, key: "", title: g) }
         let x = SideNode(.session, key: r["key"] ?? "", title: r["title"] ?? "", date: r["date"] ?? "")
         x.pinned = r["pinned"] == "1"
+        x.busy = r["busy"] == "1"
         return x
       }
       return n
@@ -213,7 +250,26 @@ final class ChatSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
 
   func outlineViewSelectionDidChange(_ notification: Notification) {
     guard !quiet, let n = outline.item(atRow: outline.selectedRow) as? SideNode, n.kind == .session else { return }
-    send?("select", n.key)
+    opening?.cancel()
+    let key = n.key
+    // 用滑鼠點的：等一下看是不是連點兩下；用鍵盤選的直接換
+    guard [.leftMouseDown, .leftMouseUp].contains(NSApp.currentEvent?.type) else {
+      send?("select", key)
+      return
+    }
+    let w = DispatchWorkItem { [weak self] in self?.send?("select", key) }
+    opening = w
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
+  }
+
+  private var opening: DispatchWorkItem?
+
+  /// 連點兩下：用新視窗打開，這個視窗留在原本的對話（換對話會停掉正在跑的回答）
+  @objc private func openTwice() {
+    guard let n = outline.item(atRow: outline.clickedRow) as? SideNode, n.kind == .session else { return }
+    opening?.cancel()
+    send?("window", n.key)
+    set(last.0, sel: last.1)
   }
 
   /// 內建的 AI 圖示（放在 Flutter 的 assets/ai/）。Copilot 官方是單色，跟著文字顏色。
@@ -302,10 +358,22 @@ final class ChatSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineVie
       v.textField = t
       NSLayoutConstraint.activate([
         t.topAnchor.constraint(equalTo: v.topAnchor, constant: 9),
-        t.trailingAnchor.constraint(lessThanOrEqualTo: v.trailingAnchor, constant: -8),
+        t.trailingAnchor.constraint(lessThanOrEqualTo: v.trailingAnchor, constant: n.busy ? -32 : -8),
         d.topAnchor.constraint(equalTo: t.bottomAnchor, constant: 3),
         d.leadingAnchor.constraint(equalTo: v.leadingAnchor, constant: 10),
       ])
+      // 正在跑：右邊垂直置中轉圈圈
+      if n.busy {
+        let spin = DotsView()
+        spin.translatesAutoresizingMaskIntoConstraints = false
+        v.addSubview(spin)
+        NSLayoutConstraint.activate([
+          spin.widthAnchor.constraint(equalToConstant: 20),
+          spin.heightAnchor.constraint(equalToConstant: 20),
+          spin.trailingAnchor.constraint(equalTo: v.trailingAnchor, constant: -6),
+          spin.centerYAnchor.constraint(equalTo: v.centerYAnchor),
+        ])
+      }
       // 釘選的：圖釘放在標題前面（跟 Siri 一樣）
       if n.pinned {
         let pin = NSImageView(image: NSImage(systemSymbolName: "pin.fill", accessibilityDescription: L("已釘選"))!)

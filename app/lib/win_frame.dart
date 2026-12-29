@@ -10,11 +10,45 @@ const _ch = MethodChannel('goku/win');
 /// 視窗現在是不是放到最大（右上角的按鈕要換成「還原」）
 final winMax = ValueNotifier(false);
 
+/// 放到最大或貼齊螢幕邊（並排）：四個角要是直角
+final winSquare = ValueNotifier(false);
+
+/// 視窗是不是在最前面（系統的影子在前面時比較深）
+final winActive = ValueNotifier(true);
+
+/// Windows：整個視窗切成大圓角。側欄圓角 16、離視窗邊 8，外圈就要 24，兩個弧度才平行
+/// （系統的圓角固定只有 8，角落會多出一塊）。圓角外面是透明的，視窗外框在 windows/runner 設定
+class WinRound extends StatelessWidget {
+  final Color line;
+  final Widget child;
+  const WinRound({super.key, required this.line, required this.child});
+  @override
+  Widget build(BuildContext context) => !Platform.isWindows
+      ? child
+      : ListenableBuilder(
+          listenable: Listenable.merge([winSquare, winActive]),
+          child: child,
+          builder: (context, child) {
+            final square = winSquare.value;
+            final r = BorderRadius.circular(square ? 0 : 24);
+            final shade = winActive.value ? const [Color(0x09000000), Color(0x21000000)] : const [Color(0x05000000), Color(0x11000000)];
+            return Container(
+              // 系統的影子是照長方形畫的，圓角外面那一小塊沒有影子；補上差不多深的，看起來才連得起來
+              decoration: square ? null : BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: shade)),
+              foregroundDecoration: square ? null : BoxDecoration(borderRadius: r, border: Border.all(color: line)),
+              child: ClipRRect(borderRadius: r, child: child),
+            );
+          },
+        );
+}
+
 /// 程式開始時叫一次（快速提問不用：它沒有標題列，也自己接 goku/win 的呼叫）
 void winFrameInit() {
   if (!Platform.isWindows) return;
   _ch.setMethodCallHandler((c) async {
     if (c.method == 'maxState') winMax.value = c.arguments == true;
+    if (c.method == 'active') winActive.value = c.arguments == true;
+    if (c.method == 'square') winSquare.value = c.arguments == true;
   });
   _ch.invokeMethod('isMax').then((v) => winMax.value = v == true, onError: (_) {});
 }

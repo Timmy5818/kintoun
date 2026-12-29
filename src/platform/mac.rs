@@ -232,3 +232,12 @@ pub fn languages() -> Vec<String> {
         .map(|s| s.to_string())
         .collect()
 }
+
+/// 這個行程還在不在
+pub fn alive(pid: u32) -> bool {
+    unsafe extern "C" {
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
+    // SAFETY: 訊號 0 只檢查，不會真的送出；0 和負數是「一整群」，擋掉
+    i32::try_from(pid).is_ok_and(|p| p > 0 && unsafe { kill(p, 0) } == 0)
+}

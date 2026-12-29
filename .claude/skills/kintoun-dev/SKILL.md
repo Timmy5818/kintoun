@@ -112,9 +112,9 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 | `src/chat/history.rs` | 讀 `~/.claude/projects/*/*.jsonl`（官方說格式會變，看不懂的行一律略過） |
 | `src/chat/approve.rs` | 權限詢問：`--permission-prompt-tool mcp__kintoun__approve`，MCP 伺服器就是 `kintoun --perm-mcp <port> <token>`，用本機 TCP＋通行碼問管家 |
 | `src/chat/remote.rs` | SSH：`ssh host -- bash -lc '…claude…'`；遠端權限詢問用內嵌的 Python MCP＋`ssh -R` 反向通道 |
-| `src/chat/acp.rs` | ACP（agy、Copilot）：JSON-RPC；session/load 時的重播不顯示 |
+| `src/chat/acp.rs` | ACP（agy、Copilot）：JSON-RPC。`list()` 用 `session/list` 問工具自己存的對話；打開那種對話（`Cur::theirs`）時 `session/load` 的重播排成歷史（`Ev::History`）；接續我們自己存的對話時重播不顯示 |
 | `src/chat/api.rs` | OpenAI 相容 `/chat/completions` 串流；金鑰在系統鑰匙圈（keyring） |
-| `src/chat/store.rs` | ACP 與 API 的對話我們自己存：`<設定資料夾>/chats/<來源>/<編號>.json` |
+| `src/chat/store.rs` | ACP 與 API 的對話我們自己存：`<設定資料夾>/chats/<來源>/<編號>.json`；工具自己的對話清單快取在 `chat-lists/<來源>.json`（快速提問、設定視窗直接用） |
 | `src/chat/git.rs` | Git 面板（只接受 status 列出的相對路徑、合法分支名） |
 | `src/chat/prefs.rs` | `chat.json`：來源名稱／圖示／折疊、釘選、改名、模型等、使用者加的來源 |
 | `app/lib/chat.dart` ＋ `app/lib/chat/*.dart` | 畫面（同一個 library，用 `part` 依功能拆檔）：`model.dart`（資料）、`native.dart`（`_call()`、選單列、啟動時接事件）、`actions.dart`（送出、事件、狀態列）、`app.dart`（外殼、顏色 `_C`、文字樣式）、`pane.dart`（對話區、輸入框）、`render.dart`（Markdown／訊息排版 `_Render`）、`sidebar.dart`／`top_bar.dart`（Windows 自己畫的側欄、工具列）、`git_panel.dart`、`widgets.dart`、`backdrop.dart`（背景圖、角落寵物）、`quick.dart`（快速提問）、`dev.dart`（測試鉤子）。macOS 側欄、工具列、選單、檔案選擇、朗讀在 Swift 的 `ChatWindowParts`／`ChatSidebar` |
@@ -122,7 +122,9 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 **聊天的規則**
 - **Claude Code 只能啟動使用者自己的 `claude` 指令，不用 Agent SDK、不碰登入資料**（Anthropic 條款：用 Agent SDK 做產品要改用 API 金鑰）。
 - 預設不略過權限；`bypassPermissions` 不出現在畫面的選項裡。
-- 對話在畫面上的編號是「來源/編號」；釘選、改名用這個當 key，**不改 AI 工具自己的紀錄檔**。刪除是移到垃圾桶。
+- 對話在畫面上的編號是「來源/編號」；釘選、改名用這個當 key。改名會寫回工具（`tools::rename`、`history::rename`、`Ssh::rename`），`prefs.titles` 只在工具還沒改到或改不了時蓋過去；`titles_over` 記當時工具的名稱，工具之後又改就聽工具的（`Prefs::title`）。`Chat::sync()` 每 5 秒比對一次，有變才送 `sessions`。Claude 的名稱要看**最後一個** `custom-title`（在檔案尾巴）。刪除是移到垃圾桶；agy／Copilot 沒有刪除的 ACP 功能，直接移走它們的檔案（`tools::remove`，用筋斗雲聊的兩份都刪）。一律用 `store::to_bin`：套件預設在 macOS 會請 Finder 刪，跳出權限詢問、整個視窗卡住。
+- agy／Copilot：用筋斗雲聊的，工具那邊也會有一份，`with_theirs()` 靠 `prefs.acp` 只留我們的。只是打開來看時，讀完就把工具關掉。關 ACP 工具一定要先關它的輸入（`Acp::drop`），Windows 上 npm 裝的外面包一層 cmd，只殺外層會留下孤兒。
+- 用 ssh 測家裡電腦的 agy／Copilot 會顯示沒登入（碰不到系統存的密碼），要在登入的桌面環境跑（Mac 用 `launchctl bootstrap gui/…`、Windows 用互動式排程工作）。
 - 長對話：管家留全部訊息，畫面一次拿 30 則（`PAGE`），清單是倒過來的（一打開就在最下面）。
 - 會讀 `chat` 的 Flutter 元件不要 `const`（`_Pane`、`_Side`、`_Bar` 都踩過：資料變了畫面不動）。
 - 安裝的元件：Mac `/Library/Application Support/Kintoun/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。開發測試用 `KINTOUN_COMPONENTS=chat|pet|both` 假裝只裝了某一個（`config::components()`）。
@@ -138,15 +140,19 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 ### 選單列、翻譯、匯入匯出（2026-12-26）
 
 - **macOS 上方選單列**：Dart 組好整份（已翻譯）交給 Swift 的 `AppMenu`（`AppMenu.swift`）。聊天視窗在 `chat/native.dart` 的 `chatMenu()`，設定視窗在 `shell.dart` 的 `settingsMenu()`；共用的在 `menu.dart`。系統動作用 `role`（拷貝、最小化…），其他 id 送回 Dart；Swift 能直接做的（刪除確認、搜尋框、改標題、新增來源）在 `menuAction` 攔下。
-- 管家打開畫面時給 `-AppleLanguages`（`Lang::apple()`：zh-Hant、zh-Hans、ja、ko、en、es、ar、th）（`Config::ui_args`），Info.plist 有 `CFBundleLocalizations`，系統自己加的項目（聽寫、全螢幕、側邊欄）才會跟著語言。`NSWindow.allowsAutomaticWindowTabbing = false`。
-- **翻譯（八種語言，2026-12-27）**：Dart 用 `tr()`，Swift 用 `L()`，Rust 選單用 `Lang::t()`，三邊讀同一份 `app/assets/i18n.json`。每列是 `中文: [ja, en, ko, cn(簡中), es, ar, th]`（順序在 `i18n.dart` 的 `langs`、Swift 的 `uiLangs`、Rust 的 `ORDER`）。`dict` 給畫面、`menu` 給 Rust 選單（同一句在選單和畫面意思不同時放 menu，例如「結束」= Quit）、`rules` 是 `[正規式, 7 個樣板]`。某語言沒翻的先用英文。字典一行一條（別用 indent 重排整份）。
-  - 跟隨系統：`Lang::from_system` 認 zh-Hant/zh-HK/zh-TW→繁中、zh-Hans/zh-CN/zh-SG→簡中、其他看前兩碼；認不得的用英文。
-  - 阿拉伯文是從右到左：兩個 MaterialApp 的 builder 都包了 `Directionality(rtl)`；新寫的版面用 `EdgeInsetsDirectional`／`AlignmentDirectional`。
+- 管家打開畫面時給 `-AppleLanguages`（`Lang::apple()`：繁中 zh-Hant、簡中 zh-Hans、葡文 pt-BR，其他跟代碼一樣）（`Config::ui_args`），Info.plist 有 `CFBundleLocalizations`，系統自己加的項目（聽寫、全螢幕、側邊欄）才會跟著語言。`NSWindow.allowsAutomaticWindowTabbing = false`。
+- **翻譯（21 種語言，2026-12-29）**：Dart 用 `tr()`，Swift 用 `L()`，Rust 選單用 `Lang::t()`，三邊讀同一份 `app/assets/i18n.json`。每列是 `中文: [ja, en, ko, cn(簡中), es, ar, th, vi, id, ms, fil, km, my(緬甸), hi, fr, bn, pt(巴西), ru, ur, de]`（順序在 `i18n.dart` 的 `langs`、Swift 的 `uiLangs`、Rust 的 `ALL`；再加語言時還要改 `langNames`、`ui.dart` 的 `fonts`、兩份 Info.plist）。`dict` 給畫面、`menu` 給 Rust 選單（同一句在選單和畫面意思不同時放 menu，例如「結束」= Quit）、`rules` 是 `[正規式, 20 個樣板]`。某語言沒翻的先用英文。字典一行一條（別用 indent 重排整份）。
+  - 跟隨系統：`Lang::from_system` 認 zh-Hant/zh-HK/zh-TW→繁中、zh-Hans/zh-CN/zh-SG→簡中、其他看「-」前面的代碼（fil 是三個字母）；認不得的用英文。
+  - 阿拉伯文、烏爾都文是從右到左：兩個 MaterialApp 的 builder 都包了 `Directionality(rtl)`；新寫的版面用 `EdgeInsetsDirectional`／`AlignmentDirectional`。
   - **有一條 rule 會把「A；B」拆成兩半各自翻**：句子裡有全形分號時，兩半都要在 dict 裡，不然會顯示中文。
   - 檢查漏翻：抽出所有含中文的字串跟 dict／rules 比（做法見 git 紀錄 2026-12-27 的 miss.py 思路）；大量翻譯可以交給幫手（每種語言一個），回來後檢查 key 數、$N 佔位、沒有殘留中文。
 - **聊天匯入匯出**：`src/chat/backup.rs`，zip（`.chatbackup`）＝ `chat-backup.json`（chat.json＋聊天相關設定＋勾選時的 API 金鑰明碼）＋`icons/`＋`chats/`。實測：`KINTOUN_DIR=暫存 cargo test --release backup -- --ignored --test-threads=1`（會碰鑰匙圈，測完自己刪）。
 - **背景圖與角落寵物**：設定存在 `chat_bg*`、`chat_pet*`、`chat_mini_w/h`；背景圖複製到設定資料夾 `chat-bg/`（sanitize 只接受這裡的檔案）。聊天畫面的底色和背景都在 `ChatBackdrop`（`_mainView` 是透明的，別再加底色蓋住背景）。角落寵物用 `petClip` 跟管家要該狀態的動畫檔（存到 `chat-pet/`）。
 - **沒裝桌面寵物（使用者 2026-12-29 定案）**：設定裡完全不出現它的頁面（AI 連動、人物與狀態、外觀與位置、聊天寵物），側欄「桌面寵物」底下只留「安裝桌面寵物」（`p_get`，`PetGetPage`，按鈕到 GitHub Releases 下載）；`shell.go()` 會把桌面寵物的頁面改導到 `p_get`。快速提問頁不顯示人物和「出現的位置」，一般頁不顯示假名和人物相關說明。聊天視窗角落的人物由管家擋（`components().0 && chat_pet`）。沒裝聊天時，聊天那區仍是反白＋要安裝的提示。
+- **聊天寵物屬於桌面寵物區（使用者 2026-12-29 定案）**：`c_pet` 在 `petNav`，桌面寵物關著（`pet=false`）時跟其他頁一樣反灰，聊天視窗角落的人物也不顯示（`ui_config()` 的 `pet`）。
+- **側欄轉圈圈**：`src/chat/running.rs` 每秒看一次，有變才送 `running`（鍵的清單）。來源：每個聊天視窗自己寫的 `running/<行程>`；`~/.claude/sessions/*.json` 裡 `status=="busy"` 的（終端機的 Claude Code；`shell`＝只剩背景指令，不算）；`src/chat/tools.rs` 看 agy（`conversation_summaries.db` 的狀態＋`presence/<編號>.lock` 真的鎖著）和 Copilot（`inuse.<行程>.lock`＋`events.jsonl` 最後一個記號）。清單上沒有的會重新問一次工具。SQLite 用系統內建的，沒有多帶套件。都會檢查行程還在不在。側欄和聊天內容最下面（「思考中…」）都用 `_Dots`（`_SiriPaint`）：照 Siri 回答前的轉圈逐格量出來的（6 顆、變大變亮的位置 1.2 秒跑一圈、整圈 8 秒；使用者 2026-12-29 定案），顏色用 `_C.spin` 跟著佈景主題（比文字再深／再亮一點，淡色主題才看得清楚）。快速提問展開後的面板裡也是這個；**只有剛問完的小膠囊**維持會散開的 `_DotsPaint`。自己計時每秒 30 格、全部共用一個計時（AnimationController 會一直佔 95% 的一顆核心）；macOS 原生側欄是 `DotsView`，算法一樣。
+- **側欄連點兩下＝新視窗**：點一下會等 0.3 秒才換對話，因為換對話會停掉正在跑的回答；Windows、macOS 都一樣。右上角沒有「⋯」選單時（剛打開、新對話）換成「設定」按鈕。
+- **開關、拉條的玻璃用 `standard`（`glass.dart` 的 `_lens`）**：套件預設的 premium 在 Windows 第一次按要準備 10 秒多，整個設定視窗卡住。
 - 開發截圖：`KINTOUN_CHAT_SHOT=資料夾` 每 3 秒存聊天畫面（Flutter 畫的部分，不含系統側欄）。
 
 ### 快速提問（點桌面寵物，像 Siri；2026-12-27）
@@ -174,6 +180,8 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 ### 文字外觀（像 Tabby）與分段按鈕（2026-12-27）
 
 - 聊天文字設定：配色方案（`schemes.dart`，選了就照方案的深淺）、粗細／粗體粗細、連字（`FontFeature.disable('liga'/'calt')`）、備用字體、程式碼大小、內容寬度、段落間距、行高、字距。全都經過 `_s()`／`_m()`／`_w()`，匯出入在 `backup.rs` 用 Option（舊備份沒有就保留現在的值）。
+- **配色是全域的（使用者 2026-12-29）**：「外觀」排在「一般」下面，`chat_scheme`／`chat_theme` 同時決定聊天和設定視窗。顏色一律走 `Pal.pick`（`ui.dart`），選了方案就從方案的背景和文字色調出來；新畫面用 `p.xxx`，不要寫死灰色。快速提問固定深色玻璃，不跟著換。
+- **Windows 視窗的圓角自己切**：系統只給約 8，側欄圓角 16＋邊距 8，外圈要 24 才平行，所以用 `WinRound`（`win_frame.dart`）切，視窗本身透明（`flutter_window.cpp` 的 `Transparent`）。放到最大、貼齊並排時改直角（`square`）。底色不能放在 `WinRound` 外面，不然角落會露出來。
 - 設定頁的預覽用聊天真正的排版（`ChatPreview`，`syncChatLook()` 把設定抄進 `chat`，`chat.previewDark` 讓預覽的深淺跟聊天一樣）。預覽 widget 不能 const。
 - `Seg` 是 StatefulWidget：選到的玻璃膠囊會滑過去、滑過有底色、按住變深；`on` 是 null 的按鈕組按下會閃一下。`Tap` 按住會變淡。設定頁換頁淡入。
 
@@ -226,10 +234,10 @@ cargo run --release -- --snapshot out.webp happy 17 280 '{悟空|ごくう}！' 
 
 ## AI 帳號（設定 → 聊天 → AI 來源）
 
-- `src/chat/auth.rs`：查狀態用各工具自己的指令（`claude auth status --json`、`agy login --status`、`codex login status`；Copilot 沒有查狀態的指令，看環境變數、`~/.copilot/config.json`、鑰匙圈、`gh auth status`）。登入、安裝打開真正的終端機（macOS `.command`、Windows `.cmd`），跑完把結束代碼寫進 `.done` 檔，設定頁自動更新或顯示失敗。登出直接在背景跑。
+- `src/chat/auth.rs`：查狀態用各工具自己的指令（`claude auth status --json`、`agy login --status`；Copilot 沒有查狀態的指令，看環境變數、`~/.copilot/config.json`、鑰匙圈、`gh auth status`）。登入、安裝打開真正的終端機（macOS `.command`、Windows `.cmd`），跑完把結束代碼寫進 `.done` 檔，設定頁自動更新或顯示失敗。登出直接在背景跑。
 - Windows 的 `.cmd` 裡呼叫工具要用 `call`（npm 裝的是 `.cmd`，不加 call 不會回來）；寫結束代碼要寫成 `>"檔案" echo %errorlevel%`（`echo 0> 檔案` 會被當成重新導向）。
 - 舊版 agy 沒有 `login` 指令（會回 unexpected argument），顯示「版本太舊」和「更新…」。
-- Codex 聊天要 `codex-acp`；安裝按鈕會一起裝。npm 裝的工具，沒有 Node.js 時先打開 nodejs.org。
+- Codex 已移除（2026-12-29，使用者決定）；`hooks.rs` 的 `Tool::Codex` 只留著清掉以前加的通知。npm 裝的工具，沒有 Node.js 時先打開 nodejs.org。
 
 ## 發布
 

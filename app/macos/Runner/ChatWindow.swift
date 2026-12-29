@@ -453,6 +453,10 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     for it in tb.items where it.itemIdentifier == ID.find || it.itemIdentifier == ID.more {
       if #available(macOS 15.0, *) { it.isHidden = picking }
     }
+    // 沒有選單時換成「設定」按鈕
+    for it in tb.items where it.itemIdentifier == ID.gear {
+      if #available(macOS 15.0, *) { it.isHidden = !picking }
+    }
   }
 
   private func pickFolder(_ result: @escaping FlutterResult) {
@@ -562,11 +566,15 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     static let find = NSToolbarItem.Identifier("find")
     static let act = NSToolbarItem.Identifier("act")
     static let more = NSToolbarItem.Identifier("more")
+    static let gear = NSToolbarItem.Identifier("gear")
     static let title = NSToolbarItem.Identifier("title")
   }
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [.flexibleSpace, .toggleSidebar, ID.list, .sidebarTrackingSeparator, ID.new, .flexibleSpace, ID.title, .flexibleSpace, ID.find, ID.more]
+    let ids: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, ID.list, .sidebarTrackingSeparator, ID.new, .flexibleSpace, ID.title, .flexibleSpace, ID.find, ID.more]
+    // macOS 14 以前不能藏工具列項目，選單一直都在，就不用這顆
+    if #available(macOS 15.0, *) { return ids + [ID.gear] }
+    return ids
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -618,6 +626,15 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       f.widthAnchor.constraint(equalToConstant: 200).isActive = true
       it.view = f
       it.label = L("搜尋")
+      return it
+    case ID.gear:
+      let it = NSToolbarItem(itemIdentifier: id)
+      it.target = self
+      it.action = #selector(openSettings)
+      it.image = img("gearshape", L("設定"))
+      it.label = L("設定")
+      it.isBordered = true
+      if #available(macOS 15.0, *) { it.isHidden = true }
       return it
     case ID.act:
       let it = NSToolbarItem(itemIdentifier: id)

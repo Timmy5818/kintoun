@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:kintoun_settings/glass_menu.dart';
 
 void main() {
+  // macOS 平常叫系統原生的選單，測試裡沒有；這裡測的是自己畫的那個
+  setUp(() => nativeMenuChannel = null);
   Future<BuildContext> app(WidgetTester t) async {
     late BuildContext ctx;
     await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) {

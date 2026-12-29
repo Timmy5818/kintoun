@@ -7,8 +7,26 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>zh-Hant</string>
+		<string>zh-Hans</string>
 		<string>ja</string>
 		<string>en</string>
+		<string>ko</string>
+		<string>es</string>
+		<string>ar</string>
+		<string>th</string>
+		<string>vi</string>
+		<string>id</string>
+		<string>ms</string>
+		<string>fil</string>
+		<string>km</string>
+		<string>my</string>
+		<string>hi</string>
+		<string>fr</string>
+		<string>bn</string>
+		<string>pt-BR</string>
+		<string>ru</string>
+		<string>ur</string>
+		<string>de</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>筋斗雲</string>

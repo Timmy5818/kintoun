@@ -2,16 +2,16 @@
 //! 官方說這個格式會變，所以只拿最基本的欄位，看不懂的行一律略過，不會因此出錯。
 
 use super::claude::result_text;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Item {
     pub id: String,
     pub title: String,
@@ -59,7 +59,38 @@ pub fn summarize(file: &Path) -> Option<Item> {
         .lines()
         .map_while(Result::ok)
         .take(400);
-    summarize_lines(id, time, lines)
+    let mut it = summarize_lines(id, time, lines)?;
+    // 聊到一半才改的名字在後面；Claude Code 會一直補在檔案尾巴，看最後一段就夠
+    if let Some(t) = super::tools::tail(file, 2 << 20).and_then(|(s, _)| last_name(&s)) {
+        it.title = clean(&t);
+    }
+    Some(it)
+}
+
+fn clean(title: &str) -> String {
+    let t = strip_paste(title).split_whitespace().collect::<Vec<_>>().join(" ");
+    t.chars().take(120).collect()
+}
+
+fn last_name(s: &str) -> Option<String> {
+    s.lines().rev().filter(|l| l.contains("\"custom-title\"")).find_map(|l| {
+        let v: Value = serde_json::from_str(l).ok()?;
+        (v["type"] == "custom-title").then(|| v["customTitle"].as_str().map(str::to_owned))?
+    })
+}
+
+/// 改名：跟在 Claude Code 裡打 /rename 一樣，在檔案後面補一行。Claude Code 開著也沒關係，它會認比較新的
+pub fn name_line(id: &str, title: &str) -> String {
+    // 欄位順序跟 Claude Code 寫的一樣
+    format!(r#"{{"type":"custom-title","customTitle":{},"sessionId":{}}}"#, json!(title), json!(id))
+}
+
+pub fn rename(file: &Path, title: &str) -> bool {
+    let Some(id) = file.file_stem().and_then(|s| s.to_str()) else { return false };
+    let line = name_line(id, title);
+    // 上一行萬一沒有換行，不要黏在一起
+    let gap = if super::tools::tail(file, 1).is_some_and(|(s, _)| s == "\n") { "" } else { "\n" };
+    fs::OpenOptions::new().append(true).open(file).and_then(|mut f| f.write_all(format!("{gap}{line}\n").as_bytes())).is_ok()
 }
 
 /// 同上，但內容是現成的幾行（遠端用 SSH 讀回來的）
@@ -82,15 +113,11 @@ pub fn summarize_lines(id: String, time: i64, lines: impl Iterator<Item = String
         if title.is_none() {
             title = user_text(&v);
         }
-        if title.is_some() && !cwd.is_empty() && custom.is_some() {
-            break;
-        }
     }
-    let title = custom.or(title)?;
-    let title: String = strip_paste(&title).split_whitespace().collect::<Vec<_>>().join(" ");
+    let title = clean(&custom.or(title)?);
     Some(Item {
         id,
-        title: title.chars().take(120).collect(),
+        title,
         cwd,
         time,
     })
@@ -292,6 +319,24 @@ fn ms(t: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_rename_wins() {
+        let f = std::env::temp_dir().join(format!("kintoun-name-{}.jsonl", std::process::id()));
+        let line = |t: &str| format!(r#"{{"type":"custom-title","customTitle":"{t}","sessionId":"x"}}"#);
+        let mut s = format!("{}\n{}\n", r#"{"type":"user","cwd":"/a","message":{"role":"user","content":"問題"}}"#, line("一"));
+        s.push_str(&"{\"type\":\"x\"}\n".repeat(500)); // 超過開頭會讀的 400 行
+        s.push_str(&line("二"));
+        fs::write(&f, &s).unwrap();
+        assert_eq!(summarize(&f).unwrap().title, "二");
+        assert!(rename(&f, "三 \"引號\"")); // 最後一行沒有換行也要接得好
+        assert!(rename(&f, "四"));
+        assert_eq!(summarize(&f).unwrap().title, "四");
+        let all = fs::read_to_string(&f).unwrap();
+        assert!(all.lines().all(|l| serde_json::from_str::<Value>(l).is_ok()));
+        assert!(all.contains(r#"{"type":"custom-title","customTitle":"四","sessionId":""#));
+        fs::remove_file(&f).unwrap();
+    }
 
     #[test]
     fn compact_summary_is_a_note() {

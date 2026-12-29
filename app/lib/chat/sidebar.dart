@@ -38,6 +38,8 @@ class _Side extends StatefulWidget {
 class _SideState extends State<_Side> {
   final search = TextEditingController();
   final searchFocus = FocusNode();
+  /// 剛點、還在等是不是連點兩下的那一列：先變色，不會覺得沒反應
+  String? _pressed;
 
   @override
   void dispose() {
@@ -107,6 +109,7 @@ class _SideState extends State<_Side> {
 
   @override
   Widget build(BuildContext context) {
+    if (_pressed == chat.id) _pressed = null;
     final rows = <Widget>[];
     for (final src in chat.side) {
       final id = '${src['id']}';
@@ -151,8 +154,17 @@ class _SideState extends State<_Side> {
           onTap: () {
             if (r['key'] != chat.id) Bridge.send({'cmd': 'open', 'id': r['key']});
           },
+          // 連點兩下：用新視窗打開，這個視窗留在原本的對話（換對話會停掉正在跑的回答）
+          onDoubleTap: () {
+            setState(() => _pressed = null);
+            Bridge.send({'cmd': 'window', 'id': r['key']});
+          },
           onSecondaryTapDown: (d) => _rowMenu(r, d.globalPosition),
-          child: MouseRegion(
+          child: Listener(
+            onPointerDown: (e) {
+              if (e.buttons == kPrimaryButton) setState(() => _pressed = '${r['key']}');
+            },
+            child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -160,17 +172,22 @@ class _SideState extends State<_Side> {
               child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 1),
                 padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                decoration: BoxDecoration(color: sel ? _C.ink.withValues(alpha: .08) : null, borderRadius: BorderRadius.circular(10)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                decoration: BoxDecoration(color: sel || r['key'] == _pressed ? _C.ink.withValues(alpha: .08) : null, borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
                     if (r['pinned'] == '1') Padding(padding: const EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.push_pin, size: 12, color: _C.ink)),
                     Expanded(child: Text('${r['title']}', style: _s(13, c: sel ? _C.blue : null, w: FontWeight.w600, h: 1.3), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ]),
                   const SizedBox(height: 2),
                   Text('${r['date']}', style: _s(11, c: _C.dim, h: 1.3)),
+                 ])),
+                 // 正在跑：右邊垂直置中轉圈圈
+                 if (r['busy'] == '1') Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: _Dots(color: _C.spin, size: 20)),
                 ]),
               ),
             ),
+           ),
           ),
         ));
       }
@@ -180,7 +197,7 @@ class _SideState extends State<_Side> {
       margin: const EdgeInsets.fromLTRB(8, 8, 0, 8),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _C.d ? const Color(0xff28282a) : const Color(0xfff6f6f7),
+        color: _C.sc != null ? p.side : (_C.d ? const Color(0xff28282a) : const Color(0xfff6f6f7)),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: _C.d ? .35 : .10), blurRadius: 8, offset: const Offset(0, 1))],
       ),

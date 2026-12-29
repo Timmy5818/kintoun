@@ -91,13 +91,15 @@ class Root extends StatelessWidget {
         listenable: model,
         builder: (context, _) {
           if (!model.ready) return const SizedBox();
-          p = Pal(MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+          final scheme = '${model.c['chat_scheme'] ?? ''}', theme = '${model.c['chat_theme'] ?? 'system'}';
+          p = Pal.pick(scheme, theme, MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+          Win.appearance(p.sc == null ? theme : (p.dark ? 'dark' : 'light'));
           final z = (model.c['scale'] as num? ?? 100) / 100;
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               brightness: p.dark ? Brightness.dark : Brightness.light,
-              scaffoldBackgroundColor: p.pane,
+              scaffoldBackgroundColor: Colors.transparent, // 底色在 Shell；視窗圓角外面要透明
               fontFamily: baseFont,
               fontFamilyFallback: fonts,
               splashFactory: NoSplash.splashFactory,
@@ -112,7 +114,7 @@ class Root extends StatelessWidget {
             },
             builder: (context, child) => RepaintBoundary(
               key: shotKey,
-              child: Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: Zoom(z, child!)),
+              child: WinRound(line: p.edge, child: Directionality(textDirection: rtl ? TextDirection.rtl : TextDirection.ltr, child: Zoom(z, child!))),
             ),
             home: const Shell(),
           );

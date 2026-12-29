@@ -10,21 +10,15 @@ class ChatApp extends StatelessWidget {
   }
 
   Widget _app(BuildContext context) {
-    // 選了配色方案就照方案的深淺
-    final dark = schemes[chat.scheme]?.dark ??
-        switch (chat.theme) {
-          'light' => false,
-          'dark' => true,
-          _ => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-        };
-    p = Pal(dark);
+    p = Pal.pick(chat.scheme, chat.theme, MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+    final dark = p.dark;
     return MaterialApp(
       // 設定裡的文字大小：14 是原本的大小
       builder: (context, child) => RepaintBoundary(
         key: chatShotKey,
         child: MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(chat.font / 14)),
-          child: Directionality(textDirection: i18n.rtl ? TextDirection.rtl : TextDirection.ltr, child: child!),
+          child: WinRound(line: _C.line, child: Directionality(textDirection: i18n.rtl ? TextDirection.rtl : TextDirection.ltr, child: child!)),
         ),
       ),
       debugShowCheckedModeBanner: false,
@@ -62,13 +56,15 @@ class _C {
   static Color get bubble => sc?.bubble ?? (d ? const Color(0xff2f2f31) : const Color(0xffefeff1));
   static Color get line => sc?.line ?? (d ? const Color(0x24ffffff) : const Color(0x1a000000));
   static Color get ink => sc?.ink ?? (d ? const Color(0xffececee) : const Color(0xff1d1d1f));
+  /// 轉圈圈和「思考中…」：有些佈景主題的字偏淡（Solarized、One Dark），小小的點會看不清楚，往白或黑加深一半
+  static Color get spin => Color.lerp(ink, d ? Colors.white : Colors.black, .5)!;
   static Color get dim => sc?.dim ?? (d ? const Color(0x99ebebf5) : const Color(0x993c3c43));
   static Color get faint => sc?.faint ?? (d ? const Color(0x4debebf5) : const Color(0x4d3c3c43));
   static Color get blue => sc?.accent ?? (d ? const Color(0xff0a84ff) : const Color(0xff007aff));
   static Color get green => d ? const Color(0xff30d158) : const Color(0xff28a745);
   static Color get red => d ? const Color(0xffff453a) : const Color(0xffff3b30);
   static Color get code => sc?.code ?? (d ? const Color(0xff161618) : const Color(0xfff5f5f7));
-  static Color get field => d ? const Color(0xff2a2a2c) : const Color(0xffffffff);
+  static Color get field => sc != null ? p.field : d ? const Color(0xff2a2a2c) : const Color(0xffffffff);
 }
 
 // 設定裡的字體、粗細、行高、字距（像 Tabby 那樣可以調）

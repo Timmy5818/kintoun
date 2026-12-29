@@ -99,6 +99,10 @@ class ChatModel extends ChangeNotifier {
   /// Flutter 畫的側欄（Windows）
   List<Map> side = [];
   bool sideHidden = false;
+  /// 正在跑的對話（來源/編號）：側欄右邊轉圈圈
+  Set<String> running = {};
+  /// 目前這段對話正在跑：這個視窗在回答，或在別的地方跑（終端機、另一個視窗）
+  bool get working => busy || running.contains(id);
   final collapsed = <String>{};
   /// Git 面板
   bool gitOpen = false;

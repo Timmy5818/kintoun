@@ -33,7 +33,7 @@ class _GitPanelState extends State<_GitPanel> {
     final files = (g['files'] as List? ?? []).cast<Map>();
     final staged = files.where((f) => f['x'] != ' ' && f['x'] != '?').length;
     return Container(
-      decoration: BoxDecoration(color: _C.d ? const Color(0xff232325) : const Color(0xfffafafa), border: Border(left: BorderSide(color: _C.line))),
+      decoration: BoxDecoration(color: _C.sc != null ? p.sub : (_C.d ? const Color(0xff232325) : const Color(0xfffafafa)), border: Border(left: BorderSide(color: _C.line))),
       padding: EdgeInsets.fromLTRB(14, 6 + topPad, 14, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -56,7 +56,7 @@ class _GitPanelState extends State<_GitPanel> {
               ),
             ),
           ),
-          if (chat.gitBusy) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.4, color: _C.dim)),
+          if (chat.gitBusy) _Dots(color: _C.spin, size: 16),
           widget.act(Icons.download_outlined, '拉取', () => gitDo('pull')),
           widget.act(Icons.upload_outlined, '推送', () => gitDo('push')),
           widget.act(Icons.refresh, '重新整理', () => gitDo('status')),

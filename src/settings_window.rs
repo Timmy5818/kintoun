@@ -828,7 +828,7 @@ fn auth_keys() -> Vec<String> {
     v
 }
 
-/// `local:codex` → (codex, 本機)；`ssh-xxx:claude` → (claude, 那台主機)
+/// `local:agy` → (agy, 本機)；`ssh-xxx:claude` → (claude, 那台主機)
 fn auth_target(key: &str) -> Option<(String, Option<crate::chat::remote::Ssh>)> {
     let (who, tool) = key.split_once(':')?;
     if !crate::chat::auth::TOOLS.contains(&tool) {

@@ -114,7 +114,6 @@ pub struct Summary {
 fn enabled(c: &Config, from: &str) -> bool {
     match from {
         "claude" => c.tools.claude,
-        "codex" => c.tools.codex,
         "copilot" => c.tools.copilot,
         "antigravity" => c.tools.antigravity,
         _ => match from.strip_prefix("chat-") {

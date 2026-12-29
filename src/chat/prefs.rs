@@ -34,8 +34,10 @@ pub struct Prefs {
     pub sources: BTreeMap<String, Source>,
     /// 釘選的對話（編號）
     pub pinned: Vec<String>,
-    /// 自己改的對話名稱（編號 → 名稱）；不動 AI 工具自己的紀錄檔
+    /// 在筋斗雲改的名稱（編號 → 名稱），AI 工具那邊改不了或還沒改到時用
     pub titles: BTreeMap<String, String>,
+    /// 改名當時工具那邊的名稱；之後工具那邊又改了，就換成聽它的
+    pub titles_over: BTreeMap<String, String>,
     /// 新對話與接著聊時用的模型、思考強度、權限模式（None = Claude Code 的預設）
     pub model: Option<String>,
     pub effort: Option<String>,
@@ -65,6 +67,18 @@ pub struct NewSource {
 }
 
 impl Prefs {
+    /// 這段對話要顯示的名稱；`theirs` 是 AI 工具現在記的
+    pub fn title(&mut self, key: &str, theirs: &str) -> String {
+        let Some(ours) = self.titles.get(key) else { return theirs.to_owned() };
+        let over = self.titles_over.entry(key.to_owned()).or_insert_with(|| theirs.to_owned());
+        if ours == theirs || over != theirs {
+            self.titles.remove(key);
+            self.titles_over.remove(key);
+            return theirs.to_owned();
+        }
+        ours.clone()
+    }
+
     /// 記下這次用的專案位置，放到最前面
     pub fn used(&mut self, source: &str, cwd: &str) {
         if cwd.is_empty() {
@@ -206,5 +220,24 @@ pub fn check(kind: &str, host: &str, jump: &str, url: &str, model: &str, command
         "acp" if command.trim().is_empty() => Some("要填指令"),
         "ssh" | "api" | "acp" => None,
         _ => Some("不支援的種類"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_newest_rename_wins() {
+        let mut p = Prefs::default();
+        assert_eq!(p.title("a/1", "工具"), "工具");
+        p.titles.insert("a/1".into(), "我們".into());
+        assert_eq!(p.title("a/1", "工具"), "我們"); // 工具那邊還沒改
+        assert_eq!(p.title("a/1", "工具"), "我們");
+        assert_eq!(p.title("a/1", "工具新"), "工具新"); // 之後在工具裡改了
+        assert!(p.titles.is_empty() && p.titles_over.is_empty());
+        p.titles.insert("a/1".into(), "同名".into());
+        assert_eq!(p.title("a/1", "同名"), "同名"); // 已經寫過去了，不用再記
+        assert!(p.titles.is_empty());
     }
 }

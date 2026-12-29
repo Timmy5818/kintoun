@@ -60,6 +60,7 @@ ls -t */*.jsonl 2>/dev/null | head -n 150 | while IFS= read -r f; do
   printf '\036%s\t%s\n' "$f" "$t"
   head -n 200 "$f" | head -c 300000
   printf '\n'
+  tail -c 300000 "$f" | grep '"type":"custom-title"' | tail -n 1
 done"#;
 
 impl Ssh {
@@ -142,6 +143,15 @@ impl Ssh {
 
     pub fn list(&self) -> Result<Vec<history::Item>, String> {
         Ok(parse_list(&self.output(LIST_SH)?))
+    }
+
+    /// 改遠端 Claude Code 那邊的名稱
+    pub fn rename(&self, id: &str, title: &str) -> bool {
+        let line = sq(&history::name_line(id, title));
+        id_ok(id)
+            && self
+                .run(&format!("for f in ~/.claude/projects/*/{id}.jsonl; do [ -f \"$f\" ] || continue; [ -z \"$(tail -c 1 \"$f\")\" ] || echo >> \"$f\"; printf '%s\\n' {line} >> \"$f\"; done"))
+                .is_ok_and(|(code, _)| code == 0)
     }
 
     pub fn load(&self, id: &str) -> Vec<Value> {

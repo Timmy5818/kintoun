@@ -46,7 +46,8 @@ mixin _Render<T extends StatefulWidget> on State<T> {
             const SizedBox(width: 6),
             if (x.ok == true) Icon(Icons.check, size: 14, color: _C.green),
             if (x.ok == false) Icon(Icons.close, size: 14, color: _C.red),
-            if (x.ok == null) SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.4, color: _C.dim)),
+            // 沒有結果、對話也沒在跑＝中途被停掉，不要一直轉
+            if (x.ok == null && chat.working) _Dots(color: _C.spin, size: 16),
             const SizedBox(width: 4),
             Icon(x.open ? Icons.keyboard_arrow_down : Icons.chevron_right, size: 16, color: _C.faint),
           ]),
@@ -82,7 +83,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        color: _C.d ? const Color(0xff262628) : const Color(0xfff6f6f7),
+        color: _C.sc != null ? p.card : (_C.d ? const Color(0xff262628) : const Color(0xfff6f6f7)),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: done ? _C.line : _C.blue.withValues(alpha: .5)),
       ),

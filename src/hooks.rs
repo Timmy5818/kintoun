@@ -33,14 +33,14 @@ impl Tool {
     pub fn on(self, t: &Tools) -> bool {
         match self {
             Tool::Claude => t.claude,
-            Tool::Codex => t.codex,
+            Tool::Codex => false, // 不再支援；留著是為了把以前加進去的通知移除
             Tool::Copilot => t.copilot,
             Tool::Antigravity => t.antigravity,
         }
     }
 
     /// 工具自己的資料夾；存在就代表這台電腦有裝過
-    fn home(self, home: &Path) -> PathBuf {
+    pub fn home(self, home: &Path) -> PathBuf {
         let env = |k: &str, d: &str| {
             std::env::var_os(k)
                 .filter(|v| !v.is_empty())

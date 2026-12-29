@@ -18,6 +18,8 @@ Future<void> initGlass() async {
 
 /// 畫質：霧面模式或大塊卡片只模糊不折射（折射在大塊白底上會出現一條條色帶）
 lgw.GlassQuality? _quality(bool lite) => lite || glassLite ? lgw.GlassQuality.minimal : null;
+/// 開關、拉條：預設的高級折射在 Windows 第一次按要準備 10 秒多，整個畫面卡住；標準的不到 1 秒
+lgw.GlassQuality get _lens => glassLite ? lgw.GlassQuality.minimal : lgw.GlassQuality.standard;
 
 /// 一塊玻璃（面板、膠囊、卡片的底）
 class Glass extends StatelessWidget {
@@ -242,18 +244,19 @@ class GlassIcon extends StatelessWidget {
 class GlassSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
-  final Color active;
-  const GlassSwitch({super.key, required this.value, required this.onChanged, required this.active});
+  final Color active, off;
+  const GlassSwitch({super.key, required this.value, required this.onChanged, required this.active, required this.off});
 
   @override
   Widget build(BuildContext context) => lgw.GlassSwitch(
         value: value,
         onChanged: onChanged,
         activeColor: active,
+        inactiveColor: off,
         width: 54,
         height: 24,
         useOwnLayer: true,
-        quality: _quality(false),
+        quality: _lens,
       );
 }
 
@@ -274,6 +277,6 @@ class GlassSlider extends StatelessWidget {
         onChangeEnd: onEnd,
         activeColor: active,
         useOwnLayer: true,
-        quality: _quality(false),
+        quality: _lens,
       );
 }

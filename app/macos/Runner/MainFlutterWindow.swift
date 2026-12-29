@@ -61,6 +61,10 @@ class MainFlutterWindow: NSWindow {
         self.title = a["title"] as? String ?? ""
       case "focus":
         self.front()
+      case "appearance":
+        let t = call.arguments as? String
+        NSApp.appearance = t == "dark" ? NSAppearance(named: .darkAqua) : t == "light" ? NSAppearance(named: .aqua) : nil
+        DispatchQueue.main.async { self.placeLights() } // 換深淺時系統會把紅黃綠放回原位，要再移一次
       case "fonts":
         return result(NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") })
       case "menu":

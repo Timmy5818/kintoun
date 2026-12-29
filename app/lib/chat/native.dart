@@ -264,9 +264,9 @@ void _pushSidebar() {
   for (final src in chat.sources) {
     final all = (src['sessions'] as List).cast<Map>().where((s) => q.isEmpty || '${s['title']}'.toLowerCase().contains(q));
     Map<String, String> row(Map s) =>
-        {'key': '${s['id']}', 'title': '${s['title']}', 'date': _when(s['time'] as int? ?? 0), 'pinned': s['pinned'] == true ? '1' : ''};
+        {'key': '${s['id']}', 'title': '${s['title']}', 'date': _when(s['time'] as int? ?? 0), 'pinned': s['pinned'] == true ? '1' : '', 'busy': chat.running.contains('${s['id']}') ? '1' : ''};
     final rows = <Map<String, String>>[];
-    if (src['error'] != null) rows.add({'group': '${src['error']}'});
+    if (src['error'] != null) rows.add({'group': tr('${src['error']}')});
     // 釘選的放最上面，依專案位置分組：「已釘選 · A」「已釘選 · B」，照名稱排
     String folder(String cwd) => cwd == chat.home ? tr('家目錄') : _base(cwd);
     final pinGroups = <String, List<Map>>{};
@@ -292,7 +292,7 @@ void _pushSidebar() {
       'image': src['image'],
       'collapsed': src['collapsed'] == true,
       'removable': src['removable'] == true,
-      'remote': '${src['id']}'.startsWith('ssh-'),
+      'remote': src['id'] != 'local-claude' && !'${src['id']}'.startsWith('api-'), // 清單要另外問，選單才有「重新整理」
       'rows': rows,
     });
   }
@@ -394,14 +394,27 @@ void startChat() {
     chat.sources = List<Map>.from(a['sources'] as List);
     for (final src in chat.sources) {
       if (src['id'] == chat.source) chat.sourceName = tr('${src['name']}');
+      // 打開中的這段在別的地方改了名
+      for (final s in src['sessions'] as List) {
+        if (s['id'] == chat.id && '${s['title']}'.isNotEmpty) chat.title = '${s['title']}';
+      }
     }
+    _pushTitle();
     _pushSidebar();
   });
+  Bridge.on('running', (a) {
+    chat.running = {...(a as List).cast<String>()};
+    _pushSidebar();
+  });
+  var opening = true;
   Bridge.on('history', (a) {
+    // 電腦很慢時，開場的畫面還沒送來就已經先問了：問題要留著，不能被蓋掉
+    final asked = opening && chat.busy ? chat.msgs.toList() : <Msg>[];
+    opening = false;
     final switched = a['id'] != chat.id || !chat.opened;
     chat.opened = true;
-    chat.busy = false;
-    chat.loadingOlder = false;
+    chat.busy = a['busy'] == true || asked.isNotEmpty;
+    chat.loadingOlder = a['loading'] == true;
     chat.id = a['id'] as String?;
     chat.start = a['start'] as int? ?? 0;
     final it = a['item'] as Map?;
@@ -413,15 +426,18 @@ void startChat() {
     for (final src in chat.sources) {
       if (src['id'] == chat.source) chat.sourceName = tr('${src['name']}');
     }
+    final had = chat.msgs.length;
     chat.msgs
       ..clear()
-      ..addAll((a['messages'] as List).cast<Map>().map(_msg));
+      ..addAll((a['messages'] as List).cast<Map>().map(_msg))
+      ..addAll(asked);
+    if (chat.busy) quickHistory?.call(chat.msgs.length - had);
     final stat = (a['messages'] as List).cast<Map>().lastWhere((m) => m['stat'] != null, orElse: () => {})['stat'] as Map?;
     chat.used = stat?['used'] as int?;
     chat.turnMs = stat?['turnMs'] as int?;
     final sm = '${stat?['model'] ?? ''}';
     chat.realModel = sm;
-    _stopTicker();
+    if (!chat.busy) _stopTicker();
     _readBranch();
     if (chat.find.isNotEmpty) _call('clearFind');
     if (switched) chat.wantFocus.value++;

@@ -31,6 +31,26 @@ bool InCaption(HWND h, LONG x) {
   const double k = GetDpiForWindow(h) / 96.0;
   return x >= rc.right - static_cast<LONG>(3 * 46 * k) && x < rc.right - FrameX(h);
 }
+// 視窗照每個像素的透明度顯示，不要系統的圓角和外框線
+void Transparent(HWND hwnd) {
+  // 模糊範圍給空的：不會真的模糊，只是讓透明度生效
+  DWM_BLURBEHIND bb{};
+  bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
+  bb.fEnable = TRUE;
+  bb.hRgnBlur = CreateRectRgn(0, 0, -1, -1);
+  DwmEnableBlurBehindWindow(hwnd, &bb);
+  DeleteObject(bb.hRgnBlur);
+  int corner = 1;  // DWMWCP_DONOTROUND
+  DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+  COLORREF none = 0xFFFFFFFE;  // DWMWA_COLOR_NONE
+  DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &none, sizeof(none));
+}
+// 放到最大，或用貼齊功能並排：角落要是直角
+bool Square(HWND hwnd) {
+  static const auto arranged = reinterpret_cast<BOOL(WINAPI*)(HWND)>(
+      GetProcAddress(GetModuleHandleW(L"user32.dll"), "IsWindowArranged"));
+  return IsZoomed(hwnd) || (arranged && arranged(hwnd));
+}
 // Flutter 畫面最上面幾個像素讓給外層視窗，才能從上緣拉動改大小
 LRESULT CALLBACK TopEdge(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR ref) {
   if (msg == WM_NCHITTEST) {
@@ -226,12 +246,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (blur_) blur_->Follow(hwnd);  // 移動、改大小、顯示、隱藏：後面的模糊跟著走
       break;
     case WM_SIZE:
-      if (frame_ && channel_) channel_->InvokeMethod("maxState", std::make_unique<flutter::EncodableValue>(IsZoomed(hwnd) != 0));
+      if (frame_ && channel_) {
+        channel_->InvokeMethod("maxState", std::make_unique<flutter::EncodableValue>(IsZoomed(hwnd) != 0));
+        channel_->InvokeMethod("square", std::make_unique<flutter::EncodableValue>(Square(hwnd)));
+      }
       break;
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
     case WM_ACTIVATE:
+      if (frame_ && channel_) channel_->InvokeMethod("active", std::make_unique<flutter::EncodableValue>(LOWORD(wparam) != WA_INACTIVE));
       // 快速提問：點到別的地方（視窗不再是作用中）就告訴 Dart，讓它決定要不要關
       // 自己的視窗搶走焦點（例如提示框、選檔視窗）不算點到外面
       if (quick_ && LOWORD(wparam) == WA_INACTIVE && channel_) {
@@ -253,17 +277,7 @@ void FlutterWindow::SetupQuick() {
   HWND hwnd = GetHandle();
   SetWindowLongPtr(hwnd, GWL_STYLE, WS_POPUP | WS_CLIPCHILDREN);
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
-  // 模糊範圍給空的：不會真的模糊，但視窗會照每個像素的透明度顯示
-  DWM_BLURBEHIND bb{};
-  bb.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;
-  bb.fEnable = TRUE;
-  bb.hRgnBlur = CreateRectRgn(0, 0, -1, -1);
-  DwmEnableBlurBehindWindow(hwnd, &bb);
-  DeleteObject(bb.hRgnBlur);
-  int corner = 1;  // DWMWCP_DONOTROUND
-  DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
-  COLORREF none = 0xFFFFFFFE;  // DWMWA_COLOR_NONE：不要系統的外框線
-  DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &none, sizeof(none));
+  Transparent(hwnd);
   blur_ = std::make_unique<GlassBlur>();
   SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
 }
@@ -363,8 +377,10 @@ void FlutterWindow::Fit(double w, double h, bool center) {
 void FlutterWindow::SetupFrame() {
   frame_ = true;
   HWND hwnd = GetHandle();
-  MARGINS m{0, 0, 1, 0};  // 留一點點框給系統畫陰影和圓角
+  MARGINS m{0, 0, 1, 0};  // 留一點點框給系統畫陰影
   DwmExtendFrameIntoClientArea(hwnd, &m);
+  // 四個角由 Flutter 切成比系統更大的圓角（WinRound），圓角外面要看得到後面的視窗
+  Transparent(hwnd);
   if (flutter_controller_ && flutter_controller_->view()) {
     SetWindowSubclass(flutter_controller_->view()->GetNativeWindow(), TopEdge, 1, reinterpret_cast<DWORD_PTR>(hwnd));
   }

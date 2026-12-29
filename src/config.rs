@@ -121,7 +121,6 @@ pub struct Profile {
 #[serde(default)]
 pub struct Tools {
     pub claude: bool,
-    pub codex: bool,
     pub copilot: bool,
     pub antigravity: bool,
 }
@@ -645,7 +644,7 @@ impl Config {
         if self.hotkey_keys.trim().is_empty() || self.hotkey_keys.len() > 40 {
             self.hotkey_keys = "Alt+Space".into();
         }
-        if !["sys", "zh", "ja", "en", "ko", "cn", "es", "ar", "th"].contains(&self.lang.as_str()) {
+        if crate::i18n::Lang::from_code(&self.lang).is_none() {
             self.lang = "sys".into();
         }
         if self

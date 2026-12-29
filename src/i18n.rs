@@ -13,10 +13,45 @@ pub enum Lang {
     Es,
     Ar,
     Th,
+    Vi,
+    Id,
+    Ms,
+    Fil,
+    Km,
+    My,
+    Hi,
+    Fr,
+    Bn,
+    Pt,
+    Ru,
+    Ur,
+    De,
 }
 
-/// 譯文的順序，跟 app/assets/i18n.json 每一列一樣
-const ORDER: [Lang; 7] = [Lang::Ja, Lang::En, Lang::Ko, Lang::Cn, Lang::Es, Lang::Ar, Lang::Th];
+/// 全部語言與代碼。繁體中文是原文；其他的順序跟 app/assets/i18n.json 每一列一樣
+const ALL: [(Lang, &str); 21] = [
+    (Lang::Zh, "zh"),
+    (Lang::Ja, "ja"),
+    (Lang::En, "en"),
+    (Lang::Ko, "ko"),
+    (Lang::Cn, "cn"),
+    (Lang::Es, "es"),
+    (Lang::Ar, "ar"),
+    (Lang::Th, "th"),
+    (Lang::Vi, "vi"),
+    (Lang::Id, "id"),
+    (Lang::Ms, "ms"),
+    (Lang::Fil, "fil"),
+    (Lang::Km, "km"),
+    (Lang::My, "my"),
+    (Lang::Hi, "hi"),
+    (Lang::Fr, "fr"),
+    (Lang::Bn, "bn"),
+    (Lang::Pt, "pt"),
+    (Lang::Ru, "ru"),
+    (Lang::Ur, "ur"),
+    (Lang::De, "de"),
+];
 
 /// 選單文字：放在 i18n.json 的 menu 區，跟畫面共用一份檔案
 fn menu() -> &'static HashMap<String, Vec<String>> {
@@ -48,18 +83,8 @@ impl Lang {
         })
     }
 
-    fn from_code(c: &str) -> Option<Lang> {
-        Some(match c {
-            "zh" => Lang::Zh,
-            "ja" => Lang::Ja,
-            "en" => Lang::En,
-            "ko" => Lang::Ko,
-            "cn" => Lang::Cn,
-            "es" => Lang::Es,
-            "ar" => Lang::Ar,
-            "th" => Lang::Th,
-            _ => return None,
-        })
+    pub fn from_code(c: &str) -> Option<Lang> {
+        ALL.iter().find(|x| x.1 == c).map(|x| x.0)
     }
 
     /// 系統語言（zh-Hant-TW、zh-Hans-CN、zh_CN、ja-JP、ko-KR…）
@@ -70,21 +95,15 @@ impl Lang {
             let hans = l.contains("hans") || ["-cn", "-sg", "-my"].iter().any(|r| l.ends_with(r));
             return Some(if hans && !l.contains("hant") { Lang::Cn } else { Lang::Zh });
         }
+        if main == "tl" {
+            return Some(Lang::Fil); // 菲律賓語的舊代碼
+        }
         Self::from_code(main).filter(|x| *x != Lang::Cn)
     }
 
     /// 給畫面程式的代碼
     pub fn code(self) -> &'static str {
-        match self {
-            Lang::Zh => "zh",
-            Lang::Ja => "ja",
-            Lang::En => "en",
-            Lang::Ko => "ko",
-            Lang::Cn => "cn",
-            Lang::Es => "es",
-            Lang::Ar => "ar",
-            Lang::Th => "th",
-        }
+        ALL[self as usize].1
     }
 
     /// macOS 的 -AppleLanguages 用的代碼
@@ -92,6 +111,7 @@ impl Lang {
         match self {
             Lang::Zh => "zh-Hant",
             Lang::Cn => "zh-Hans",
+            Lang::Pt => "pt-BR",
             l => l.code(),
         }
     }
@@ -104,8 +124,7 @@ impl Lang {
             debug_assert!(false, "沒有翻譯：{zh}");
             return zh;
         };
-        let i = ORDER.iter().position(|x| *x == self).unwrap_or(1);
-        let v = row.get(i).filter(|v| !v.is_empty()).or_else(|| row.get(1)).map(String::as_str).unwrap_or(zh);
+        let v = row.get(self as usize - 1).filter(|v| !v.is_empty()).or_else(|| row.get(1)).map(String::as_str).unwrap_or(zh);
         // 字典只讀一次、一直留著，所以可以借出 'static
         v
     }
@@ -130,11 +149,19 @@ mod tests {
     #[test]
     fn nothing_is_missing() {
         for (zh, row) in menu() {
-            assert_eq!(row.len(), 7, "{zh}");
+            assert_eq!(row.len(), ALL.len() - 1, "{zh}");
             assert!(row.iter().all(|v| !v.is_empty()), "{zh}");
         }
+        // 畫面用的字典也一樣：每種語言都要有
+        let j: serde_json::Value = serde_json::from_str(include_str!("../app/assets/i18n.json")).unwrap();
+        let full = |row: &serde_json::Value, n: usize| row.as_array().is_some_and(|a| a.len() == n && a.iter().all(|v| v.as_str().is_some_and(|s| !s.is_empty())));
+        assert!(j["dict"].as_object().unwrap().iter().all(|(_, r)| full(r, ALL.len() - 1)));
+        assert!(j["rules"].as_array().unwrap().iter().all(|r| full(r, ALL.len())));
         assert_eq!(Lang::En.state("working"), Some("Working"));
         assert_eq!(Lang::pick("ja"), Lang::Ja);
+        for (i, (l, code)) in ALL.iter().enumerate() {
+            assert_eq!((*l as usize, l.code(), Lang::from_code(code)), (i, *code, Some(*l)));
+        }
     }
 
     #[test]
@@ -147,6 +174,12 @@ mod tests {
         assert_eq!(Lang::from_system("ar-SA"), Some(Lang::Ar));
         assert_eq!(Lang::from_system("th-TH"), Some(Lang::Th));
         assert_eq!(Lang::from_system("es-419"), Some(Lang::Es));
-        assert_eq!(Lang::from_system("fr-FR"), None);
+        assert_eq!(Lang::from_system("fr-FR"), Some(Lang::Fr));
+        assert_eq!(Lang::from_system("pt-BR"), Some(Lang::Pt));
+        assert_eq!(Lang::from_system("ms-MY"), Some(Lang::Ms));
+        assert_eq!(Lang::from_system("my-MM"), Some(Lang::My));
+        assert_eq!(Lang::from_system("fil-PH"), Some(Lang::Fil));
+        assert_eq!(Lang::from_system("tl-PH"), Some(Lang::Fil));
+        assert_eq!(Lang::from_system("it-IT"), None);
     }
 }

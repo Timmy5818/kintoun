@@ -55,7 +55,7 @@ pub fn save(source: &str, id: &str, log: &Log) {
 }
 
 pub fn remove(source: &str, id: &str) -> bool {
-    file(source, id).is_some_and(|f| trash::delete(f).is_ok())
+    file(source, id).is_some_and(|f| to_bin(&f))
 }
 
 pub fn list(source: &str) -> Vec<Item> {
@@ -83,7 +83,36 @@ pub fn list(source: &str) -> Vec<Item> {
     v
 }
 
+/// AI 工具自己存的對話清單（agy、Copilot 在終端機聊的），上次問到的先記著：
+/// 打開聊天視窗馬上有東西看，快速提問和設定視窗也不用等
+fn listed_file(source: &str) -> Option<PathBuf> {
+    ok(source).then(|| crate::config::dir().join("chat-lists").join(format!("{source}.json")))
+}
+
+pub fn listed(source: &str) -> Vec<Item> {
+    listed_file(source)
+        .and_then(|f| fs::read(f).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+pub fn set_listed(source: &str, items: &[Item]) {
+    let Some(f) = listed_file(source) else { return };
+    if let (Some(d), Ok(b)) = (f.parent(), serde_json::to_vec(items)) {
+        let _ = fs::create_dir_all(d).and_then(|()| fs::write(&f, b));
+    }
+}
+
 /// 新的對話編號
 pub fn new_id() -> String {
     format!("k{:x}{:04x}", now(), std::process::id() & 0xffff)
+}
+
+/// 移到垃圾桶（資源回收筒）。macOS 不用套件預設的「請 Finder 刪」：那會跳出控制 Finder 的權限詢問，沒按之前整個視窗卡住
+pub fn to_bin(f: &std::path::Path) -> bool {
+    #[allow(unused_mut)]
+    let mut t = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    trash::macos::TrashContextExtMacos::set_delete_method(&mut t, trash::macos::DeleteMethod::NsFileManager);
+    t.delete(f).is_ok()
 }

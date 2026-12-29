@@ -39,6 +39,13 @@ class Win {
   }
 
   static Future<void> title() => _ch.invokeMethod('title', {'title': name});
+  static String _look = '';
+  /// macOS 的系統元件（開關、選單、紅黃綠）跟著「外觀」選的深淺：system／light／dark
+  static void appearance(String t) {
+    if (!model.mac || t == _look) return;
+    _look = t;
+    _ch.invokeMethod('appearance', t);
+  }
   static Future<void> focus() => _ch.invokeMethod('focus');
 
   /// 系統裝的字體（macOS 問系統；Windows 給常見的幾個）

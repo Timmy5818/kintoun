@@ -316,6 +316,24 @@ unsafe extern "system" fn add_app(h: HWND, out: LPARAM) -> i32 {
     1
 }
 
+/// 這個行程還在不在
+pub fn alive(pid: u32) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, WAIT_TIMEOUT},
+        System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
+    };
+    // SAFETY: 控制代碼用完就關
+    unsafe {
+        let p = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        if p.is_null() {
+            return false;
+        }
+        let on = WaitForSingleObject(p, 0) == WAIT_TIMEOUT; // 還沒結束才會等到逾時
+        CloseHandle(p);
+        on
+    }
+}
+
 /// 正在執行、有視窗的程式：（id, 名稱）
 pub fn running_apps() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = Vec::new();

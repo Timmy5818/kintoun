@@ -176,7 +176,7 @@ class _BarState extends State<_Bar> {
   @override
   Widget build(BuildContext context) {
     final title = chat.opened ? (chat.title.isEmpty ? tr('新對話') : chat.title) : '';
-    // 新對話（還在選 AI）和剛打開的畫面不顯示搜尋和選單
+    // 新對話（還在選 AI）和剛打開的畫面不顯示搜尋和選單，換成「設定」按鈕
     final tools = chat.opened && !(chat.picking && chat.msgs.isEmpty);
     return Container(
       height: _barH,
@@ -196,7 +196,8 @@ class _BarState extends State<_Bar> {
             _search(),
             const SizedBox(width: 6),
             Builder(builder: (ctx) => _barBtn(Icons.more_horiz, '更多', () => _more(ctx))),
-          ],
+          ] else
+            _barBtn(Icons.settings_outlined, '設定', () => Bridge.send({'cmd': 'settings'})),
           // Windows：右上角是自己畫的最小化、最大化、關閉
           if (Platform.isWindows) ...[const SizedBox(width: 6), WinCaption(dark: _C.d, height: _barH - 1)] else const SizedBox(width: 8),
         ])),

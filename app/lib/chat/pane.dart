@@ -94,7 +94,7 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
 
   Widget _main() {
     // 選 AI 的畫面不需要右上角的搜尋和選單
-    final p = chat.picking && chat.msgs.isEmpty;
+    final p = !chat.opened || (chat.picking && chat.msgs.isEmpty); // 跟 Windows 的 _Bar 一樣
     if (nativeUi && p != _chromePicking) {
       _chromePicking = p;
       _call('chrome', p);
@@ -313,7 +313,7 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
   Widget _list() {
     if (chat.find.isNotEmpty) return _foundList();
     final n = chat.msgs.length;
-    final extra = chat.busy ? 1 : 0;
+    final extra = chat.working ? 1 : 0; // 正在跑：最下面顯示「思考中…」
     return SelectionArea(
       child: ListView.builder(
         controller: scroll,
@@ -324,7 +324,7 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
           if (i < extra) {
             return _w(Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 8),
-              child: Row(children: [_Dots(color: _C.ink)]),
+              child: Row(children: [_Dots(color: _C.spin, label: true)]),
             ));
           }
           final k = n - 1 - (i - extra);
@@ -332,8 +332,8 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
             // 最上面：還有更早的就顯示載入中，全部載完就顯示資料夾
             return _w(Padding(
               padding: const EdgeInsets.only(bottom: 18),
-              child: chat.start > 0
-                  ? Center(child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.6, color: _C.dim)))
+              child: chat.start > 0 || chat.loadingOlder
+                  ? Center(child: _Dots(color: _C.spin, size: 18))
                   : Text(chat.cwd.isEmpty ? chat.sourceName : '${chat.sourceName} · ${_base(chat.cwd)}',
                       style: _s(12, c: _C.dim), textAlign: TextAlign.center),
             ));
@@ -342,7 +342,7 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
           final last = k == n - 1;
           return _w(Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: m.role == 'user' ? _user(m) : m.role == 'note' ? _SummaryNote(_text(m)) : _assistantView(m, last: last && !chat.busy),
+            child: m.role == 'user' ? _user(m) : m.role == 'note' ? _SummaryNote(_text(m)) : _assistantView(m, last: last && !chat.working),
           ));
         },
       ),

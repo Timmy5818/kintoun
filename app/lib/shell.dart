@@ -210,19 +210,17 @@ class Side extends StatelessWidget {
   static const chatNav = [
     ('c_sources', 'AI 來源', 'source'),
     ('c_model', '模型與權限', 'model'),
-    ('c_look', '外觀', 'look'),
-    ('c_pet', '聊天寵物', 'pet'),
     ('c_quick', '快速提問', 'quick'),
     ('c_keys', '快捷鍵與語音', 'keys'),
     ('c_general', '聊天備份', 'save'),
   ];
-  static const petNav = [('ai', 'AI 連動', 'ai'), ('who', '人物與狀態', 'who'), ('look', '外觀與位置', 'look')];
+  static const petNav = [('ai', 'AI 連動', 'ai'), ('who', '人物與狀態', 'who'), ('look', '外觀與位置', 'look'), ('c_pet', '聊天寵物', 'pet')];
   /// 沒裝桌面寵物：它的設定（含聊天視窗角落的人物）全部不出現，只留一個「安裝桌面寵物」（到 GitHub 下載）
   static List<(String, String, String)> get nav => [
         ('misc', '一般', 'misc'),
+        ('c_look', '外觀', 'look'), // 顏色是全部視窗共用的，所以跟「一般」放一起
         ('#chat', '聊天', ''),
-        for (final n in chatNav)
-          if (hasPet || n.$1 != 'c_pet') n,
+        ...chatNav,
         ('#pet', '桌面寵物', ''),
         if (hasPet) ...petNav else ('p_get', '安裝桌面寵物', 'pet'),
         ('#', '', ''),
@@ -231,8 +229,8 @@ class Side extends StatelessWidget {
 
   /// 這一頁屬於哪個沒裝的部分（沒裝聊天＝'聊天'，沒裝桌面寵物＝'桌面寵物'，都有裝＝null）
   static String? missingFor(String k) {
-    if (k.startsWith('c_') && !hasChat) return '聊天';
-    if ((petNav.any((n) => n.$1 == k) || k == 'c_pet') && !hasPet) return '桌面寵物';
+    if (petNav.any((n) => n.$1 == k) && !hasPet) return '桌面寵物';
+    if (k.startsWith('c_') && k != 'c_look' && !hasChat) return '聊天';
     return null;
   }
 
@@ -341,7 +339,7 @@ class _NavItemState extends State<NavItem> {
     ]);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      // 沒裝桌面寵物時「聊天寵物」反白（點進去會看到要安裝的提示）
+      // 沒裝聊天、或桌面寵物關著：那些頁面反灰
       child: Opacity(
         opacity: Side.missingFor(k) != null || Side.petOff(k) ? .4 : 1,
         child: MouseRegion(

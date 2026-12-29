@@ -36,6 +36,8 @@ pub enum Ev {
     Usage(u64),
     /// 這一輪結束
     Done { cost: f64, error: Option<String> },
+    /// AI 工具重播的整段舊對話（ACP；格式同 history::load）
+    History(Vec<Value>),
     /// 程式結束了（被停止、出錯、或輸入關了）
     Exited,
     /// ACP 的權限詢問：要回給 AI 的編號，以及「允許／都允許／拒絕」各自的選項編號
@@ -65,6 +67,7 @@ impl Ev {
             }
             Ev::Usage(n) => json!({"kind": "usage", "used": n}),
             Ev::Done { cost, error } => json!({"kind": "done", "cost": cost, "error": error}),
+            Ev::History(_) => json!({"kind": "history"}), // 管家自己處理，不會送到畫面
             Ev::Exited => json!({"kind": "exited"}),
             Ev::AcpAsk { tool, input, .. } => json!({"kind": "ask", "tool": tool, "input": input}),
         }

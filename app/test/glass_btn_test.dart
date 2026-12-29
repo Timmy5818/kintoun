@@ -14,7 +14,7 @@ void main() {
   });
   testWidgets('GlassSwitch 點一下會切換', (t) async {
     bool? v;
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: GlassSwitch(value: false, active: Colors.blue, onChanged: (x) => v = x)))));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: GlassSwitch(value: false, active: Colors.blue, off: Colors.grey, onChanged: (x) => v = x)))));
     await t.pump(const Duration(milliseconds: 500));
     await t.tap(find.byType(GlassSwitch), kind: PointerDeviceKind.mouse);
     await t.pump(const Duration(milliseconds: 800));

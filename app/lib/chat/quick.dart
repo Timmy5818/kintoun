@@ -204,11 +204,12 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   void initState() {
     super.initState();
     trace('quick initState');
-    // 開發用：KINTOUN_QUICK_ASK=問題 時，打開 4 秒後自己送出（Windows 上測試工具打字會被輸入法轉掉）
+    // 開發用：KINTOUN_QUICK_ASK=問題 時，打開 4 秒後自己送出（Windows 上測試工具打字會被輸入法轉掉）；
+    // 用 | 分開可以接著問，每題隔 10 秒
     final ask = Platform.environment['KINTOUN_QUICK_ASK'];
-    if (ask != null) {
-      Future.delayed(const Duration(seconds: 4), () {
-        input.text = ask;
+    for (final (n, q) in (ask?.split('|') ?? const <String>[]).indexed) {
+      Future.delayed(Duration(seconds: 4 + n * 10), () {
+        input.text = q;
         _send();
         trace('asked');
       });
@@ -217,6 +218,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     input.addListener(_measureInput);
     chat.addListener(_changed);
     quickBlur = _blur;
+    quickHistory = _grew;
     quickOutside = () {
       if (_autoClose && !_leaving) _dismiss();
     };
@@ -328,6 +330,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     chat.heard.removeListener(_heard);
     chat.removeListener(_changed);
     if (quickBlur == _blur) quickBlur = null;
+    if (quickHistory == _grew) quickHistory = null;
     quickOutside = null;
     _pickTimer?.cancel();
     _timer?.cancel();
@@ -507,6 +510,11 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     final sep = _spokenBase.isEmpty || _spokenBase.endsWith(' ') ? '' : ' ';
     input.text = '$_spokenBase$sep$t';
     input.selection = TextSelection.collapsed(offset: input.text.length);
+  }
+
+  /// 舊對話還沒讀完就先問了：前面補進來的舊內容不要出現在面板裡
+  void _grew(int n) {
+    if (start >= 0) start += n;
   }
 
   void _send() {
@@ -859,11 +867,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
                 if (chat.busy && (list.isEmpty || list.last.role == 'user'))
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Row(children: [
-                      SizedBox(width: 18, height: 18, child: CustomPaint(painter: _DotsPaint(_spin.value, Colors.white))),
-                      const SizedBox(width: 8),
-                      Text(tr('思考中…'), style: _s(14, c: Colors.white.withValues(alpha: _DotsPaint.textAlpha(_spin.value)))),
-                    ]),
+                    child: const Row(children: [_Dots(color: Colors.white, size: 18, label: true)]),
                   ),
               ],
             ),
@@ -1033,6 +1037,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
 
 /// 快速提問的視窗失去焦點（點到別的地方）時叫這個
 VoidCallback? quickBlur;
+void Function(int)? quickHistory;
 
 /// 點到快速提問外面（macOS 鋪在下面的透明視窗）時叫這個
 VoidCallback? quickOutside;

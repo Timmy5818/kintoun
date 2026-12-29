@@ -52,7 +52,7 @@
     </Feature>
 
     <Feature Id="Chat" Title="AI chat window" Level="1"
-             Description="Chat with Claude Code, Antigravity, Codex, GitHub Copilot, SSH servers and other AI tools.">
+             Description="Chat with Claude Code, Antigravity, GitHub Copilot, SSH servers and other AI tools.">
       <Component Directory="CompDir">
         <File Source="$(Marks)\chat" Name="chat" KeyPath="yes" />
         <RemoveFolder Id="RemoveCompDirChat" On="uninstall" />
