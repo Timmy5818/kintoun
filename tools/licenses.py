@@ -14,7 +14,7 @@ for t in ("x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64-pc-windows-msvc
         used.add(i)
         todo += [d["pkg"] for d in nodes[i]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
     for p in m["packages"]:
-        if p["id"] in used and p["name"] != "kintoun": seen[p["name"], p["version"]] = (p["license"] or "見專案說明", p["repository"] or "")
+        if p["id"] in used and p["name"] != "kumohane": seen[p["name"], p["version"]] = (p["license"] or "見專案說明", p["repository"] or "")
 # 設定視窗（Flutter）用到的 Dart 套件：只算程式真的會用到的，不含測試工具
 env = dict(os.environ, PATH=f"{R}/.tools/flutter/bin:" + os.environ["PATH"])
 d = json.loads(subprocess.run(["flutter", "pub", "deps", "--json"], cwd=R / "app", env=env, capture_output=True, check=True).stdout)

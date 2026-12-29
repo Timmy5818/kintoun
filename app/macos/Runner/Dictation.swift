@@ -53,17 +53,17 @@ final class Dictation {
     }
     switch SFSpeechRecognizer.authorizationStatus() {
     case .denied, .restricted:
-      return alert(L("沒有語音辨識的權限"), L("請到「系統設定 → 隱私權與安全性 → 語音辨識」打開「筋斗雲」。"), pane: "Privacy_SpeechRecognition")
+      return alert(L("沒有語音辨識的權限"), L("請到「系統設定 → 隱私權與安全性 → 語音辨識」打開「Kumohane AI」。"), pane: "Privacy_SpeechRecognition")
     default: break
     }
     SFSpeechRecognizer.requestAuthorization { st in
       DispatchQueue.main.async {
         guard st == .authorized else {
-          return self.alert(L("沒有語音辨識的權限"), L("請到「系統設定 → 隱私權與安全性 → 語音辨識」打開「筋斗雲」。"), pane: "Privacy_SpeechRecognition")
+          return self.alert(L("沒有語音辨識的權限"), L("請到「系統設定 → 隱私權與安全性 → 語音辨識」打開「Kumohane AI」。"), pane: "Privacy_SpeechRecognition")
         }
         AVCaptureDevice.requestAccess(for: .audio) { ok in
           DispatchQueue.main.async {
-            ok ? self.begin() : self.alert(L("沒有麥克風的權限"), L("請到「系統設定 → 隱私權與安全性 → 麥克風」打開「筋斗雲」。"), pane: "Privacy_Microphone")
+            ok ? self.begin() : self.alert(L("沒有麥克風的權限"), L("請到「系統設定 → 隱私權與安全性 → 麥克風」打開「Kumohane AI」。"), pane: "Privacy_Microphone")
           }
         }
       }

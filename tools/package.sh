@@ -7,29 +7,29 @@ cd "$(dirname "$0")/.."; ROOT=$PWD; T=$ROOT/.tools
 export PATH=$T/flutter/bin:$T/bin:$T/venv/bin:$HOME/.cargo/bin:$PATH MACOSX_DEPLOYMENT_TARGET=11.0
 # 不要把本機的使用者路徑留在公開的程式裡
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
-V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); N=Kintoun-$V
+V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); N=KumohaneAI-$V
 mkdir -p dist
 
 # 設定畫面（Flutter）只做一次，兩種晶片都在裡面；裝進 dmg 前再拆成單一晶片，檔案比較小
 ui_mac() {
   (cd app && flutter build macos --release --build-name=$V)
-  UI=$ROOT/app/build/macos/Build/Products/Release/KintounSettings.app
+  UI=$ROOT/app/build/macos/Build/Products/Release/KumohaneSettings.app
 }
 
 mac() { # 目標 晶片 檔名
   cargo build --release --target $1
-  local D=$(mktemp -d); local A="$D/筋斗雲.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
-  cp target/$1/release/kintoun "$A/Contents/MacOS/"; cp assets/icon.icns "$A/Contents/Resources/"
+  local D=$(mktemp -d); local A="$D/Kumohane AI.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
+  cp target/$1/release/kumohane "$A/Contents/MacOS/"; cp assets/icon.icns "$A/Contents/Resources/"
   sed "s/@VERSION@/$V/" packaging/Info.plist > "$A/Contents/Info.plist"
-  # Finder 的名稱跟著系統語言走：繁中與日文顯示「筋斗雲」，其他顯示 Kintoun
+  # Finder 顯示的名稱（各語言都是 Kumohane AI）
   for L in packaging/*.lproj; do cp -R "$L" "$A/Contents/Resources/"; done
-  ditto "$UI" "$A/Contents/Resources/KintounSettings.app"
+  ditto "$UI" "$A/Contents/Resources/KumohaneSettings.app"
   # 只留這台 Mac 用得到的晶片
-  find "$A/Contents/Resources/KintounSettings.app" -type f | while read f; do
+  find "$A/Contents/Resources/KumohaneSettings.app" -type f | while read f; do
     if lipo -info "$f" 2>/dev/null | grep -q "Architectures in the fat file"; then lipo -thin $2 "$f" -output "$f.thin" && mv "$f.thin" "$f"; fi
   done
   # 先簽裡面的，再簽外面的；沒有簽章的 ARM 程式會直接被系統擋下
-  codesign --force --deep --sign - "$A/Contents/Resources/KintounSettings.app"
+  codesign --force --deep --sign - "$A/Contents/Resources/KumohaneSettings.app"
   codesign --force --sign - "$A"; codesign --verify --strict --deep "$A"
   pkg "$A" $2 $3
   rm -rf "$D"
@@ -37,14 +37,15 @@ mac() { # 目標 晶片 檔名
 
 
 # pkg：App 本體一定裝；兩個元件各是一個沒有檔案、只放記號的小 pkg。
-# 記號放在 /Library/Application Support/Kintoun/components（不能放進 App 裡，會破壞簽章）
+# 記號放在 /Library/Application Support/KumohaneAI/components（不能放進 App 裡，會破壞簽章）
 pkg() { # App 晶片 檔名
-  local R=$(mktemp -d) C="/Library/Application Support/Kintoun/components"
+  local R=$(mktemp -d) C="/Library/Application Support/KumohaneAI/components"
   mkdir -p $R/root $R/s-app $R/s-chat $R/s-pet
-  ditto "$1" "$R/root/筋斗雲.app"
+  ditto "$1" "$R/root/Kumohane AI.app"
   pkgbuild --analyze --root $R/root $R/comp.plist >/dev/null
   plutil -replace 0.BundleIsRelocatable -bool NO $R/comp.plist
-  printf '#!/bin/sh\npkill -x kintoun 2>/dev/null; pkill -x KintounSettings 2>/dev/null; exit 0\n' > $R/s-app/preinstall
+  # 3.0.0 以前叫筋斗雲：關掉舊程式、刪掉舊的 App 和記號（設定資料夾留著，新版第一次打開會搬過去）
+  printf '#!/bin/sh\npkill -x kumohane 2>/dev/null; pkill -x KumohaneSettings 2>/dev/null; pkill -x kintoun 2>/dev/null; pkill -x KintounSettings 2>/dev/null\nrm -rf "/Applications/筋斗雲.app" "/Library/Application Support/Kintoun"; exit 0\n' > $R/s-app/preinstall
   printf '#!/bin/sh\nrm -rf "%s"; mkdir -p "%s"; exit 0\n' "$C" "$C" > $R/s-app/postinstall
   for c in chat pet; do printf '#!/bin/sh\nmkdir -p "%s"; touch "%s/%s"; exit 0\n' "$C" "$C" $c > $R/s-$c/postinstall; done
   chmod +x $R/s-*/*
@@ -56,7 +57,7 @@ pkg() { # App 晶片 檔名
   cat > $R/dist.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-  <title>筋斗雲 $V</title>
+  <title>Kumohane AI $V</title>
   <options customize="always" require-scripts="false" hostArchitectures="$2"/>
   <domains enable_localSystem="true"/>
   <choices-outline>
@@ -64,7 +65,7 @@ pkg() { # App 晶片 檔名
     <line choice="chat"/>
     <line choice="pet"/>
   </choices-outline>
-  <choice id="app" visible="false" title="筋斗雲"><pkg-ref id="io.github.timmy5818.kintoun"/></choice>
+  <choice id="app" visible="false" title="Kumohane AI"><pkg-ref id="io.github.timmy5818.kintoun"/></choice>
   <choice id="chat" title="AI 聊天視窗" description="和 Claude Code、Antigravity、SSH 遠端等 AI 聊天的視窗。"><pkg-ref id="io.github.timmy5818.kintoun.chat"/></choice>
   <choice id="pet" title="桌面寵物" description="待在桌面上、跟著 AI 狀態動的角色。"><pkg-ref id="io.github.timmy5818.kintoun.pet"/></choice>
   <pkg-ref id="io.github.timmy5818.kintoun" version="$V" onConclusion="none">app.pkg</pkg-ref>

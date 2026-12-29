@@ -34,7 +34,7 @@ pub struct Prefs {
     pub sources: BTreeMap<String, Source>,
     /// 釘選的對話（編號）
     pub pinned: Vec<String>,
-    /// 在筋斗雲改的名稱（編號 → 名稱），AI 工具那邊改不了或還沒改到時用
+    /// 在 Kumohane AI 改的名稱（編號 → 名稱），AI 工具那邊改不了或還沒改到時用
     pub titles: BTreeMap<String, String>,
     /// 改名當時工具那邊的名稱；之後工具那邊又改了，就換成聽它的
     pub titles_over: BTreeMap<String, String>,

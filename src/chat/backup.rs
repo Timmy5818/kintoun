@@ -204,7 +204,7 @@ fn read_entry(z: &mut zip::ZipArchive<fs::File>, i: usize) -> Result<(String, Ve
 
 /// 匯入：整份取代現在的聊天設定（舊的 chat.json 留一份 chat.json.bak）。改了 cfg 裡聊天相關的欄位。
 pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
-    const NOT: &str = "這不是筋斗雲的聊天備份檔，或檔案已經損壞";
+    const NOT: &str = "這不是 Kumohane AI 的聊天備份檔，或檔案已經損壞";
     let f = fs::File::open(p).map_err(|e| e.to_string())?;
     let mut z = zip::ZipArchive::new(f).map_err(|_| NOT.to_owned())?;
     let mut manifest: Option<Manifest> = None;

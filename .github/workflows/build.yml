@@ -34,7 +34,7 @@ jobs:
           if (!(Test-Path $NSIS)) { choco install nsis -y --no-progress | Out-Null }
           New-Item -ItemType Directory dist -Force | Out-Null
           $UI = "$PWD\app\build\windows\x64\runner\Release"
-          & $NSIS -V2 -INPUTCHARSET UTF8 "-DVERSION=$V" "-DEXE=$PWD\target\release\kintoun.exe" "-DUI=$UI" "-DOUT=$PWD\dist\Kintoun-$V-Windows-x64-Setup.exe" packaging\windows.nsi
+          & $NSIS -V2 -INPUTCHARSET UTF8 "-DVERSION=$V" "-DEXE=$PWD\target\release\kumohane.exe" "-DUI=$UI" "-DOUT=$PWD\dist\KumohaneAI-$V-Windows-x64-Setup.exe" packaging\windows.nsi
           if ($LASTEXITCODE) { exit 1 }
           # .msi（WiX 5）：跟 .exe 一樣可以勾選元件；元件只是兩個空的記號檔
           dotnet tool install --global wix --version 5.0.2 | Out-Null
@@ -45,16 +45,16 @@ jobs:
           $L = (Get-Content LICENSE -Raw) -replace '\\','\\' -replace '\{','\{' -replace '\}','\}' -replace "`r?`n",'\par '
           Set-Content "$env:RUNNER_TEMP\license.rtf" ('{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\f0\fs18 ' + $L + '}') -Encoding ascii
           wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext `
-            -d "Version=$V" -d "Exe=$PWD\target\release\kintoun.exe" -d "UI=$UI" -d "Marks=$M" `
+            -d "Version=$V" -d "Exe=$PWD\target\release\kumohane.exe" -d "UI=$UI" -d "Marks=$M" `
             -d "License=$env:RUNNER_TEMP\license.rtf" -d "Licenses=$PWD\docs\THIRD_PARTY.md" `
-            -o "dist\Kintoun-$V-Windows-x64.msi"
+            -o "dist\KumohaneAI-$V-Windows-x64.msi"
           if ($LASTEXITCODE) { exit 1 }
           Remove-Item dist\*.wixpdb -ErrorAction SilentlyContinue
           $Z = "$env:RUNNER_TEMP\portable"; New-Item -ItemType Directory $Z | Out-Null
-          Copy-Item target\release\kintoun.exe $Z
+          Copy-Item target\release\kumohane.exe $Z
           Copy-Item -Recurse $UI "$Z\settings"
           Copy-Item docs\THIRD_PARTY.md "$Z\LICENSES.txt"
-          Compress-Archive -Path "$Z\*" -DestinationPath "dist\Kintoun-$V-Windows-x64-Portable.zip"
+          Compress-Archive -Path "$Z\*" -DestinationPath "dist\KumohaneAI-$V-Windows-x64-Portable.zip"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows
@@ -95,10 +95,10 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Hashes
-        run: cd dist && sha256sum Kintoun-* | tee SHA256SUMS.txt
+        run: cd dist && sha256sum KumohaneAI-* | tee SHA256SUMS.txt
       - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: dist/Kintoun-*
+          subject-path: dist/KumohaneAI-*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sums

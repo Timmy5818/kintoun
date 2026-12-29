@@ -123,7 +123,7 @@ pub fn serve(port: &str, token: &str) {
             }),
             "tools/list" => json!({"tools": [{
                 "name": "approve",
-                "description": "Ask the Kintoun user whether a tool call may run.",
+                "description": "Ask the Kumohane AI user whether a tool call may run.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {

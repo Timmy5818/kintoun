@@ -241,3 +241,8 @@ pub fn alive(pid: u32) -> bool {
     // SAFETY: 訊號 0 只檢查，不會真的送出；0 和負數是「一整群」，擋掉
     i32::try_from(pid).is_ok_and(|p| p > 0 && unsafe { kill(p, 0) } == 0)
 }
+
+/// Windows 才有工作列深淺之分；macOS 的選單列圖示是範本圖，系統自己變色
+pub fn taskbar_is_light() -> bool {
+    true
+}

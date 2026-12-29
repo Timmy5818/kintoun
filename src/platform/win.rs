@@ -340,11 +340,12 @@ pub fn running_apps() -> Vec<(String, String)> {
     // SAFETY: 回呼只在這個呼叫期間使用 v
     unsafe { EnumWindows(Some(add_app), &raw mut v as LPARAM) };
     // 系統自己的視窗，選了也沒意義
-    const SYSTEM: [&str; 5] = [
+    const SYSTEM: [&str; 6] = [
         "applicationframehost",
         "textinputhost",
         "systemsettings",
         "shellexperiencehost",
+        "kumohane",
         "kintoun",
     ];
     v.retain(|a| !SYSTEM.contains(&a.0.as_str()));
@@ -386,4 +387,19 @@ pub fn languages() -> Vec<String> {
     // SAFETY: 長度與緩衝區一致
     let n = unsafe { GetUserDefaultLocaleName(b.as_mut_ptr(), b.len() as i32) };
     vec![String::from_utf16_lossy(&b[..(n.max(1) - 1) as usize])]
+}
+
+/// 工作列是不是淺色（「設定 → 個人化 → 色彩 → 選擇您的模式」的 Windows 部分）。
+/// 讀不到（Windows 10 早期版本）就當深色，Windows 預設是深色工作列
+pub fn taskbar_is_light() -> bool {
+    use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    let key: Vec<u16> = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\0".encode_utf16().collect();
+    let name: Vec<u16> = "SystemUsesLightTheme\0".encode_utf16().collect();
+    let mut v: u32 = 0;
+    let mut n = std::mem::size_of::<u32>() as u32;
+    // SAFETY: 字串以 0 結尾，v 和 n 在呼叫期間有效
+    let r = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(), (&raw mut v).cast(), &raw mut n)
+    };
+    r == 0 && v == 1
 }

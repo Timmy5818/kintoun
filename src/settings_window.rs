@@ -164,7 +164,7 @@ enum Cmd {
         key: String,
         action: String,
     },
-    /// 選單「結束筋斗雲（包含桌面寵物）」
+    /// 選單「結束 Kumohane AI（包含桌面寵物）」
     QuitAll,
     /// 聊天視窗的背景圖：複製一份到設定資料夾；None＝拿掉
     ChatBg {
@@ -204,19 +204,19 @@ pub(crate) fn ui_exe() -> Option<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     #[cfg(target_os = "macos")]
     let list = [
-        dir.join("../Resources/KintounSettings.app/Contents/MacOS/KintounSettings"),
+        dir.join("../Resources/KumohaneSettings.app/Contents/MacOS/KumohaneSettings"),
         root.join(
-            "app/build/macos/Build/Products/Release/KintounSettings.app/Contents/MacOS/KintounSettings",
+            "app/build/macos/Build/Products/Release/KumohaneSettings.app/Contents/MacOS/KumohaneSettings",
         ),
         root.join(
-            "app/build/macos/Build/Products/Debug/KintounSettings.app/Contents/MacOS/KintounSettings",
+            "app/build/macos/Build/Products/Debug/KumohaneSettings.app/Contents/MacOS/KumohaneSettings",
         ),
     ];
     #[cfg(windows)]
     let list = [
-        dir.join("settings/kintoun_settings.exe"),
-        root.join("app/build/windows/x64/runner/Release/kintoun_settings.exe"),
-        root.join("app/build/windows/x64/runner/Debug/kintoun_settings.exe"),
+        dir.join("settings/kumohane_settings.exe"),
+        root.join("app/build/windows/x64/runner/Release/kumohane_settings.exe"),
+        root.join("app/build/windows/x64/runner/Debug/kumohane_settings.exe"),
     ];
     list.into_iter().find(|p| p.is_file())
 }
@@ -891,8 +891,8 @@ fn auth_action(key: &str, action: &str) -> Result<Option<PathBuf>, String> {
         _ => action,
     };
     let (title, line) = match &ssh {
-        Some(s) => (format!("筋斗雲：在 {} {what} {}", s.host, auth::name(&tool)), s.terminal_line(&cmd)),
-        None => (format!("筋斗雲：{what} {}", auth::name(&tool)), cmd),
+        Some(s) => (format!("Kumohane AI：在 {} {what} {}", s.host, auth::name(&tool)), s.terminal_line(&cmd)),
+        None => (format!("Kumohane AI：{what} {}", auth::name(&tool)), cmd),
     };
     auth::open_terminal(&title, &line, path.as_deref()).map(Some)
 }

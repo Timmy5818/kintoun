@@ -1,24 +1,24 @@
-; 筋斗雲 Windows 安裝檔。只裝給目前的使用者，不需要系統管理員權限。
+; Kumohane AI Windows 安裝檔。只裝給目前的使用者，不需要系統管理員權限。
 ; makensis -DVERSION=3.0.0 -DEXE=... -DUI=<Flutter 的 Release 資料夾> -DOUT=... packaging/windows.nsi
 Unicode true
 !include "MUI2.nsh"
-Name "筋斗雲"
+Name "Kumohane AI"
 OutFile "${OUT}"
-InstallDir "$LOCALAPPDATA\Programs\Kintoun"
+InstallDir "$LOCALAPPDATA\Programs\KumohaneAI"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 !define MUI_ICON "..\assets\icon.ico"
 !define MUI_UNICON "..\assets\icon.ico"
-!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kintoun"
+!define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\KumohaneAI"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=1033 "ProductName" "Kintoun"
-VIAddVersionKey /LANG=1033 "FileDescription" "筋斗雲 安裝程式"
+VIAddVersionKey /LANG=1033 "ProductName" "Kumohane AI"
+VIAddVersionKey /LANG=1033 "FileDescription" "Kumohane AI 安裝程式"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" ""
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\kintoun.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\kumohane.exe"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -38,8 +38,15 @@ LangString SEC_PET ${LANG_TRADCHINESE} "桌面寵物"
 LangString SEC_PET ${LANG_JAPANESE} "デスクトップペット"
 
 !define OLDKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\GokuPet"
+; 3.0.0 以前叫筋斗雲（Kintoun）
+!define OLDKEY2 "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kintoun"
 
 !macro StopApp
+  nsExec::Exec 'taskkill /F /IM kumohane.exe'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM kumohane_settings.exe'
+  Pop $0
+  ; 3.0.0 以前叫筋斗雲（Kintoun）
   nsExec::Exec 'taskkill /F /IM kintoun.exe'
   Pop $0
   nsExec::Exec 'taskkill /F /IM kintoun_settings.exe'
@@ -54,7 +61,7 @@ LangString SEC_PET ${LANG_JAPANESE} "デスクトップペット"
 
 ; 1.2.0 以前叫 GokuPet，裝在別的資料夾、用別的解除安裝機碼。不先移除的話，
 ; 「應用程式」清單會同時出現兩個，舊的開機啟動也會指向已經不存在的程式。
-; 設定資料夾刻意不刪：程式第一次啟動會把 GokuPet 整個改名成 Kintoun。
+; 設定資料夾刻意不刪：程式第一次啟動會把 GokuPet、Kintoun 整個搬進 KumohaneAI。
 !macro RemoveOld
   ReadRegStr $0 HKCU "${OLDKEY}" "UninstallString"
   ; 用相對跳躍，巨集裡放標籤的話被插入第二次就會重複定義
@@ -64,6 +71,16 @@ LangString SEC_PET ${LANG_JAPANESE} "デスクトップペット"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "GokuPet"
   DeleteRegKey HKCU "${OLDKEY}"
   Delete "$SMPROGRAMS\悟空桌面寵物.lnk"
+  ; 筋斗雲：舊的解除安裝程式靜音執行時會留下設定，程式第一次啟動再搬過來
+  ReadRegStr $0 HKCU "${OLDKEY2}" "UninstallString"
+  StrCmp $0 "" +3 0
+    ExecWait '$0 /S'
+    Sleep 3000
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Kintoun"
+  DeleteRegKey HKCU "${OLDKEY2}"
+  Delete "$SMPROGRAMS\筋斗雲.lnk"
+  RMDir /r "$LOCALAPPDATA\Programs\Kintoun\settings"
+  Delete "$LOCALAPPDATA\Programs\Kintoun\kintoun.exe"
 !macroend
 
 ; 本體一定裝（隱藏，不能取消）；下面兩個元件只放記號，程式依記號決定要顯示什麼
@@ -72,10 +89,10 @@ Section "-core"
   !insertmacro StopApp
   !insertmacro RemoveOld
   SetOutPath "$INSTDIR"
-  File "/oname=kintoun.exe" "${EXE}"
+  File "/oname=kumohane.exe" "${EXE}"
   ; 舊版的設定視窗元件，已經不用了
   Delete "$INSTDIR\WebView2Loader.dll"
-  RMDir /r "$APPDATA\Kintoun\webview"
+  RMDir /r "$APPDATA\KumohaneAI\webview"
   ; 設定視窗（Flutter）放在 settings 資料夾；先清掉舊的，避免留下用不到的檔案
   RMDir /r "$INSTDIR\settings"
   SetOutPath "$INSTDIR\settings"
@@ -83,10 +100,10 @@ Section "-core"
   SetOutPath "$INSTDIR"
   File "/oname=LICENSES.txt" "..\docs\THIRD_PARTY.md"
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\筋斗雲.lnk" "$INSTDIR\kintoun.exe"
-  WriteRegStr HKCU "${UNKEY}" "DisplayName" "筋斗雲"
+  CreateShortcut "$SMPROGRAMS\Kumohane AI.lnk" "$INSTDIR\kumohane.exe"
+  WriteRegStr HKCU "${UNKEY}" "DisplayName" "Kumohane AI"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\kintoun.exe"
+  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\kumohane.exe"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "Timmy5818"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
@@ -109,12 +126,12 @@ SectionEnd
 
 Section "Uninstall"
   ; 先拿掉 Claude Code 裡的通知，不然之後每次都會找不到程式
-  ExecWait '"$INSTDIR\kintoun.exe" --remove-hooks'
+  ExecWait '"$INSTDIR\kumohane.exe" --remove-hooks'
   !insertmacro StopApp
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Kintoun"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KumohaneAI"
   DeleteRegKey HKCU "${UNKEY}"
-  Delete "$SMPROGRAMS\筋斗雲.lnk"
-  Delete "$INSTDIR\kintoun.exe"
+  Delete "$SMPROGRAMS\Kumohane AI.lnk"
+  Delete "$INSTDIR\kumohane.exe"
   RMDir /r "$INSTDIR\settings"
   RMDir /r "$INSTDIR\components"
   Delete "$INSTDIR\WebView2Loader.dll"
@@ -123,6 +140,6 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   ; 匯入的人物和設定要不要留，讓使用者決定；靜音解除安裝時留著
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(KEEP)" /SD IDNO IDNO keep
-    RMDir /r "$APPDATA\Kintoun"
+    RMDir /r "$APPDATA\KumohaneAI"
   keep:
 SectionEnd

@@ -5,7 +5,7 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = KintounSettings
+PRODUCT_NAME = KumohaneSettings
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = io.github.timmy5818.kintoun.settings

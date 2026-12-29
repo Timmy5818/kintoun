@@ -400,7 +400,7 @@ pub fn components() -> (bool, bool) {
     }
     let dir = if cfg!(target_os = "macos") {
         Some(PathBuf::from(
-            "/Library/Application Support/Kintoun/components",
+            "/Library/Application Support/KumohaneAI/components",
         ))
     } else {
         std::env::current_exe()
@@ -418,10 +418,15 @@ pub fn components() -> (bool, bool) {
 
 /// 設定資料夾；測試時可用 KINTOUN_DIR 換地方
 pub fn dir() -> PathBuf {
+    // 測試不能碰使用者真的設定資料夾（以前跑測試會順便觸發搬家）
+    #[cfg(test)]
+    if std::env::var_os("KINTOUN_DIR").is_none() {
+        return std::env::temp_dir().join(format!("kumohane-test-{}", std::process::id()));
+    }
     std::env::var_os("KINTOUN_DIR").map_or_else(
         || {
             let base = dirs::config_dir().unwrap_or_else(std::env::temp_dir);
-            let new = base.join("Kintoun");
+            let new = base.join("KumohaneAI");
             adopt_old_dir(&base, &new);
             new
         },
@@ -429,7 +434,7 @@ pub fn dir() -> PathBuf {
     )
 }
 
-/// 1.2.0 以前這個資料夾叫 GokuPet。整個改名搬過來，使用者的設定、匯入的人物、
+/// 3.0.0 以前這個資料夾叫 Kintoun（筋斗雲），1.2.0 以前叫 GokuPet。整個改名搬過來，使用者的設定、匯入的人物、
 /// 備份都不會不見。只在第一次呼叫時檢查，之後不再碰硬碟。
 ///
 /// 判斷「還沒接手」的依據是**新資料夾裡沒有 `settings.json`**，不是「新資料夾
@@ -439,8 +444,11 @@ pub fn dir() -> PathBuf {
 fn adopt_old_dir(base: &std::path::Path, new: &std::path::Path) {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let old = base.join("GokuPet");
-        if !old.is_dir() || new.join("settings.json").exists() {
+        // 先找 3.0.0 以前的「筋斗雲」（Kintoun），再找 1.2.0 以前的 GokuPet
+        let Some(old) = ["Kintoun", "GokuPet"].iter().map(|n| base.join(n)).find(|d| d.join("settings.json").exists()) else {
+            return;
+        };
+        if new.join("settings.json").exists() {
             return;
         }
         // 整包改名最快，也不會留下兩份

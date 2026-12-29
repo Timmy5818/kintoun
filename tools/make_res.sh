@@ -14,11 +14,11 @@ PRODUCTVERSION $N
 BEGIN
   BLOCK "StringFileInfo" BEGIN
     BLOCK "040404B0" BEGIN
-      VALUE "FileDescription", "筋斗雲"
-      VALUE "ProductName", "Kintoun"
+      VALUE "FileDescription", "Kumohane AI"
+      VALUE "ProductName", "Kumohane AI"
       VALUE "FileVersion", "$V"
       VALUE "ProductVersion", "$V"
-      VALUE "OriginalFilename", "kintoun.exe"
+      VALUE "OriginalFilename", "kumohane.exe"
     END
   END
   BLOCK "VarFileInfo" BEGIN

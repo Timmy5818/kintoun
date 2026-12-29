@@ -135,7 +135,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     window.contentViewController = flutterOnly ? vc : split
     if !flutterOnly { window.styleMask.insert(.fullSizeContentView) }
     window.titleVisibility = .hidden
-    window.title = L("筋斗雲")
+    window.title = L("Kumohane AI")
     window.toolbarStyle = .unified
     let tb = NSToolbar(identifier: "chat")
     tb.delegate = self
@@ -143,7 +143,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     tb.allowsUserCustomization = false
     // 標題放在 ＋ 和搜尋框中間（不用系統的「置中」，那是對整個右邊置中，右邊有搜尋框時看起來偏右）
     if !flutterOnly { window.toolbar = tb }
-    if !flutterOnly { ToolbarJelly.shared.install(on: window) }
+    if !flutterOnly && !liteUI { ToolbarJelly.shared.install(on: window) }
     window.setContentSize(NSSize(width: 1120, height: 740))
     window.contentMinSize = NSSize(width: 760, height: 480)
     if !flutterOnly { split.splitView.setPosition(270, ofDividerAt: 0) }
@@ -560,7 +560,37 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
     }
   }
 
+  /// 設定選了霧面玻璃：工具列的按鈕不用 macOS 26 的玻璃，改用傳統有框的系統按鈕
+  private let liteUI = ProcessInfo.processInfo.environment["KINTOUN_GLASS"] == "lite"
+
+  /// 霧面模式的工具列按鈕：系統原本的有框按鈕（不是玻璃）。有選單的按下去從按鈕下面打開
+  private func classicItem(_ id: NSToolbarItem.Identifier, _ image: NSImage?, _ label: String, action: Selector? = nil, menu: NSMenu? = nil) -> NSToolbarItem {
+    let it = NSToolbarItem(itemIdentifier: id)
+    let b = NSButton(image: image ?? NSImage(), target: self, action: menu == nil ? action : #selector(popItemMenu(_:)))
+    b.isBordered = false
+    b.contentTintColor = .secondaryLabelColor
+    b.controlSize = .large
+    b.imagePosition = .imageOnly
+    b.toolTip = label
+    b.menu = menu
+    b.translatesAutoresizingMaskIntoConstraints = false
+    b.widthAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
+    it.view = b
+    it.label = label
+    it.isBordered = false
+    return it
+  }
+
+  @objc private func popItemMenu(_ b: NSButton) {
+    b.menu?.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b)
+  }
+
+  @objc private func toggleSide() {
+    (window?.contentViewController as? NSSplitViewController)?.toggleSidebar(nil)
+  }
+
   private enum ID {
+    static let side = NSToolbarItem.Identifier("side")
     static let list = NSToolbarItem.Identifier("list")
     static let new = NSToolbarItem.Identifier("new")
     static let find = NSToolbarItem.Identifier("find")
@@ -571,7 +601,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
   }
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    let ids: [NSToolbarItem.Identifier] = [.flexibleSpace, .toggleSidebar, ID.list, .sidebarTrackingSeparator, ID.new, .flexibleSpace, ID.title, .flexibleSpace, ID.find, ID.more]
+    let ids: [NSToolbarItem.Identifier] = [.flexibleSpace, liteUI ? ID.side : .toggleSidebar, ID.list, .sidebarTrackingSeparator, ID.new, .flexibleSpace, ID.title, .flexibleSpace, ID.find, ID.more]
     // macOS 14 以前不能藏工具列項目，選單一直都在，就不用這顆
     if #available(macOS 15.0, *) { return ids + [ID.gear] }
     return ids
@@ -589,7 +619,18 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       return m
     }
     switch id {
+    case ID.side:
+      return classicItem(id, img("sidebar.left", L("側欄")), L("側欄"), action: #selector(toggleSide))
     case ID.list:
+      if liteUI {
+        let m = NSMenu()
+        for (t, a) in [(L("新增 SSH 來源…"), #selector(addSSH)), (L("新增 AI 網址…"), #selector(addAPI)), (L("新增 ACP 指令…"), #selector(addACP))] {
+          let x = NSMenuItem(title: t, action: a, keyEquivalent: "")
+          x.target = self
+          m.addItem(x)
+        }
+        return classicItem(id, img("plus.rectangle.on.folder", L("新增來源")), L("來源"), menu: m)
+      }
       let it = NSMenuToolbarItem(itemIdentifier: id)
       it.image = img("plus.rectangle.on.folder", L("新增來源"))
       it.showsIndicator = false
@@ -603,6 +644,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       it.label = L("來源")
       return it
     case ID.new:
+      if liteUI { return classicItem(id, img("plus", L("新對話")), L("新對話"), action: #selector(newChat)) }
       let it = NSToolbarItem(itemIdentifier: id)
       it.target = self
       it.action = #selector(newChat)
@@ -628,6 +670,11 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       it.label = L("搜尋")
       return it
     case ID.gear:
+      if liteUI {
+        let it = classicItem(id, img("gearshape", L("設定")), L("設定"), action: #selector(openSettings))
+        if #available(macOS 15.0, *) { it.isHidden = true }
+        return it
+      }
       let it = NSToolbarItem(itemIdentifier: id)
       it.target = self
       it.action = #selector(openSettings)
@@ -637,6 +684,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
       if #available(macOS 15.0, *) { it.isHidden = true }
       return it
     case ID.act:
+      if liteUI { return classicItem(id, img("trash", L("刪除")), L("刪除"), action: #selector(askDelete)) }
       let it = NSToolbarItem(itemIdentifier: id)
       it.target = self
       it.action = #selector(askDelete)
@@ -659,6 +707,7 @@ final class ChatWindowParts: NSObject, NSToolbarDelegate, AVSpeechSynthesizerDel
         }
         m.addItem(x)
       }
+      if liteUI { return classicItem(id, img("ellipsis", L("更多")), L("更多"), menu: m) }
       it.menu = m
       return it
     case ID.title:

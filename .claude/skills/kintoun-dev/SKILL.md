@@ -9,7 +9,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 設定視窗的**畫面**是 Flutter（`app/`），平常不執行，打開設定時才啟動，關掉就整個結束：
 
 ```
-悟空（kintoun）⇄ 管家（kintoun --settings，Rust）⇄ 畫面（KintounSettings／kintoun_settings.exe，Flutter）
+悟空（kintoun）⇄ 管家（kintoun --settings，Rust）⇄ 畫面（KumohaneSettings／kumohane_settings.exe，Flutter）
 ```
 
 兩段都用標準輸入／輸出傳一行一個 JSON。**資料、檢查、存檔、匯入匯出都在 Rust 的管家**，Flutter 只負責顯示，以及把操作（和選好的檔案路徑）傳回來。能用 Rust 做的就不要寫在 Dart。
@@ -34,6 +34,8 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 | `src/platform/{mac,win}.rs` | 視窗、滑鼠、螢幕、執行中的程式。兩邊的函式必須一樣 |
 
 新功能的規劃在 `docs/PLAN.md`，動工前先看，做完要更新狀態。
+
+> 3.0.0 起改名 **Kumohane AI**（原「筋斗雲／Kintoun」）。看得到的名稱、程式檔名、資料夾都換了；內部記號（`KINTOUN_*` 環境變數、bundle id `io.github.timmy5818.kintoun`、鑰匙圈服務名、hooks 的 `kintoun` 名稱、`mcp__kintoun__approve`）刻意不改，避免使用者的權限和金鑰失效。LOGO：`swift tools/make_logo.swift` 畫原圖 → `tools/make_icon.py` 產生各尺寸。測試的 `config::dir()` 一律用暫存資料夾，不能碰真的設定資料夾。
 
 ## 程式的擺放原則
 
@@ -60,7 +62,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - **模擬滾輪（CGEvent scroll）捲不動 Flutter 的設定頁**，舊版也一樣，不是程式壞了；要測捲動用 `GOKU_SHOT_SEQ=scroll:數字`。畫面上有系統的權限對話框時，點擊和滾輪會被它擋住，截圖前先看一下。
 
 - **const widget 不會重畫**：外層 ListenableBuilder 重建時，`const` 的子 widget 會被跳過。設定頁的 `page()` 不要回傳 const；包在 const 裡的（`_Pane`、`_CornerPet`、`ChatBackdrop`）要自己 `ListenableBuilder(listenable: chat)`。只用「直接餵資料」測會漏掉（資料剛好先到）。
-- **實測流程**（回報完成前必做）：`KINTOUN_CHAT_SHOT=資料夾 /Applications/筋斗雲.app/Contents/MacOS/kintoun` 啟動真的程式（持續拍聊天畫面，只留最近 20 張）；設定視窗用選單列「前往」換頁，先 AXRaise（被蓋住的 Flutter 視窗不重畫、點不到），系統開關用 AX `click UI element`，Flutter 控制項用 CGEvent 照座標點（座標用 `GOKU_SHOT` 截圖量），再讀 settings.json 確認存了。`KINTOUN_DEBUG=1`＋debug 版 kintoun 會印出畫面收到的呼叫。測完改回使用者原本的設定。
+- **實測流程**（回報完成前必做）：`KINTOUN_CHAT_SHOT=資料夾 /Applications/Kumohane AI.app/Contents/MacOS/kumohane` 啟動真的程式（持續拍聊天畫面，只留最近 20 張）；設定視窗用選單列「前往」換頁，先 AXRaise（被蓋住的 Flutter 視窗不重畫、點不到），系統開關用 AX `click UI element`，Flutter 控制項用 CGEvent 照座標點（座標用 `GOKU_SHOT` 截圖量），再讀 settings.json 確認存了。`KINTOUN_DEBUG=1`＋debug 版 kintoun 會印出畫面收到的呼叫。測完改回使用者原本的設定。
 
 **共通**
 - 像素一律是 BGRA，而且顏色**已經乘上透明度**。縮放要在乘過之後做，不然邊緣會有黑邊。縮放後顏色不能大於透明度，否則 Windows 會出現亮點。
@@ -127,7 +129,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - 用 ssh 測家裡電腦的 agy／Copilot 會顯示沒登入（碰不到系統存的密碼），要在登入的桌面環境跑（Mac 用 `launchctl bootstrap gui/…`、Windows 用互動式排程工作）。
 - 長對話：管家留全部訊息，畫面一次拿 30 則（`PAGE`），清單是倒過來的（一打開就在最下面）。
 - 會讀 `chat` 的 Flutter 元件不要 `const`（`_Pane`、`_Side`、`_Bar` 都踩過：資料變了畫面不動）。
-- 安裝的元件：Mac `/Library/Application Support/Kintoun/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。開發測試用 `KINTOUN_COMPONENTS=chat|pet|both` 假裝只裝了某一個（`config::components()`）。
+- 安裝的元件：Mac `/Library/Application Support/KumohaneAI/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。開發測試用 `KINTOUN_COMPONENTS=chat|pet|both` 假裝只裝了某一個（`config::components()`）。
 - 安裝檔：Windows `.exe`（`packaging/windows.nsi`，有中日文畫面）和 `.msi`（`packaging/windows.wxs`，WiX 5，畫面英文：MSI 字碼頁不能混中日文），兩個裝在同一個資料夾、擇一；Mac 兩個 `.pkg`（`tools/package.sh`）。三種都能勾元件，元件只是空的記號檔。WiX 5 的 build 不做 ICE 檢查（`-sval` 不存在，加了會失敗）；不要另外跑 `wix msi validate`，每人安裝的檔案在使用者資料夾，ICE38/64/91 一定報錯。
 
 **聊天的開發用開關**（都只影響這次執行）
@@ -200,7 +202,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 **自動截圖比對**：
 ```bash
 GOKU_SHOT=<資料夾> GOKU_SHOT_SEQ=misc,ai,who,who:working,look,about,child:lines:idle,child:when:idle,child:import:pack,child:transfer:export \
-  KINTOUN_DIR=<測試設定資料夾> target/release/kintoun --settings-alone
+  KINTOUN_DIR=<測試設定資料夾> target/release/kumohane --settings-alone
 ```
 每一頁存成一張圖（不含系統的紅黃綠按鈕），拿去和 `docs/settings-*.png` 並排比對。
 `scroll:像素` 可以把目前頁面捲下去。這種截圖只有 Flutter 畫的部分，**macOS 的開關是系統元件，不會出現在圖裡**；要看整個視窗（含開關）另外加 `GOKU_WINSHOT=<資料夾>`，每 2 秒存一張真正的視窗畫面。再加 `GOKU_PRESSTEST=1` 會在 5 秒後對第 2 個開關按住、拖過去拖回來再放開，每 40ms 存一張，用來檢查開關動畫。
@@ -252,7 +254,7 @@ gh release create v<版本> dist/<版本>/windows/* dist/<版本>/macos/* dist/<
 ```
 
 建置來源證明由 `sums` job 用 `actions/attest-build-provenance` 簽，不必手動處理；
-發布後可以自己驗一次：`gh attestation verify dist/<版本>/windows/Kintoun-<版本>-Windows-x64-Setup.exe --repo Timmy5818/kintoun`。
+發布後可以自己驗一次：`gh attestation verify dist/<版本>/windows/KumohaneAI-<版本>-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai`。
 
 `build.yml` 裡的 action **一律鎖 commit SHA**，不要改回 `@v4` 這種可變標籤；
 升級時用 `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha` 取新 SHA，並把版本寫在註解。
@@ -262,10 +264,10 @@ Flutter 放在 `.tools/flutter`（官方壓縮檔，不用 brew），版本要�
 
 發布前確認：
 - [ ] `Cargo.toml` 版本改了，README 的版本與下載連結也對
-- [ ] 改版本後跑 `tools/make_res.sh` 重做 `assets/windows.res`，不然 Windows 的 kintoun.exe 內容還是舊版本號（3.0.0 時就漏過）
+- [ ] 改版本後跑 `tools/make_res.sh` 重做 `assets/windows.res`，不然 Windows 的 kumohane.exe 內容還是舊版本號（3.0.0 時就漏過）
 - [ ] `app/pubspec.yaml` 的版本也跟著改（Mac 的 Info.plist 會自動帶入）
 - [ ] 有加減套件就重跑 `tools/licenses.py`
-- [ ] Windows 的安裝檔與免安裝版都有 `settings\` 資料夾（Flutter 的畫面）；Mac 的 App 裡有 `Contents/Resources/KintounSettings.app`
+- [ ] Windows 的安裝檔與免安裝版都有 `settings\` 資料夾（Flutter 的畫面）；Mac 的 App 裡有 `Contents/Resources/KumohaneSettings.app`
 - [ ] `cargo test`、`cargo clippy` 都過
 - [ ] **Windows 和 macOS 都真的打開看過**，不是只有編譯成功
 - [ ] 五種狀態、四種大小、自動置右、拖曳、右鍵選單

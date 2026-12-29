@@ -176,7 +176,7 @@ struct App {
     hotkeys: Option<global_hotkey::GlobalHotKeyManager>,
     /// 目前註冊的快捷鍵（換鍵時要先取消舊的）
     hotkey_now: Option<global_hotkey::hotkey::HotKey>,
-    /// 聊天視窗的選單「結束筋斗雲」要求整個結束
+    /// 聊天視窗的選單「結束 Kumohane AI」要求整個結束
     quit_now: bool,
     /// 這次是開機自動啟動的（不是自己點開）
     login: bool,
@@ -269,10 +269,17 @@ impl App {
             let _ = proxy.send_event(Event::Tray(e));
         }));
         let menu = AppMenu::new(&self.config, self.lang, None, self.comps);
-        let (rgba, w, h) = clip::decode_still(include_bytes!("../assets/tray.png"));
+        // macOS：黑色範本圖，系統會依選單列深淺自動變色。Windows：深色工作列用白的、淺色用黑的
+        let png: &[u8] = if cfg!(windows) && !platform::taskbar_is_light() {
+            include_bytes!("../assets/tray-white.png")
+        } else {
+            include_bytes!("../assets/tray.png")
+        };
+        let (rgba, w, h) = clip::decode_still(png);
         let tray = TrayIconBuilder::new()
             .with_icon(tray_icon::Icon::from_rgba(rgba, w, h).expect("內建圖示錯誤"))
-            .with_tooltip(self.lang.t("筋斗雲"))
+            .with_icon_as_template(cfg!(target_os = "macos"))
+            .with_tooltip(self.lang.t("Kumohane AI"))
             .with_menu(Box::new(menu.menu.clone()))
             // 有裝聊天：左鍵叫出快速提問（沒裝桌面寵物也能用），右鍵才是選單
             .with_menu_on_left_click(!self.comps.1)
@@ -304,6 +311,7 @@ impl App {
             _window: window,
         });
         self.place(true);
+        adopt_old_autostart();
         if self.config.ai_on && self.config.tools != config::Tools::default() {
             self.sync_hooks(); // 程式可能換了位置
         }
@@ -447,7 +455,7 @@ impl App {
 
     fn rebuild_menu(&mut self) {
         let m = AppMenu::new(&self.config, self.lang, self.update.as_deref(), self.comps);
-        let tip = self.lang.t("筋斗雲");
+        let tip = self.lang.t("Kumohane AI");
         let ui = self.ui();
         ui.tray.set_menu(Some(Box::new(m.menu.clone())));
         let _ = ui.tray.set_tooltip(Some(tip));
@@ -1019,10 +1027,23 @@ fn autostart() -> Option<auto_launch::AutoLaunch> {
     } else {
         exe.display().to_string()
     };
-    b.set_app_name("Kintoun").set_app_path(&path).set_args(&["--login"]);
+    b.set_app_name("KumohaneAI").set_app_path(&path).set_args(&["--login"]);
     #[cfg(target_os = "macos")]
     b.set_use_launch_agent(true);
     b.build().ok()
+}
+
+/// 3.0.0 以前叫筋斗雲：開機啟動用的名字是 Kintoun、指向舊的程式。
+/// 舊的有開就關掉，改用新的名字和新的程式位置開起來
+fn adopt_old_autostart() {
+    let mut b = auto_launch::AutoLaunchBuilder::new();
+    b.set_app_name("Kintoun").set_app_path("kintoun").set_args(&["--login"]);
+    #[cfg(target_os = "macos")]
+    b.set_use_launch_agent(true);
+    let Ok(old) = b.build() else { return };
+    if old.is_enabled().unwrap_or(false) && old.disable().is_ok() {
+        set_autostart(true);
+    }
 }
 
 fn autostart_on() -> bool {

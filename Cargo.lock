@@ -906,7 +906,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kintoun"
+name = "kumohane"
 version = "3.0.0"
 dependencies = [
  "ab_glyph",

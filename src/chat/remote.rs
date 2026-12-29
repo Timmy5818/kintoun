@@ -37,7 +37,7 @@ for line in sys.stdin:
   if "id" not in m: continue
   i=m["id"];me=m.get("method")
   if me=="initialize": r={"protocolVersion":m.get("params",{}).get("protocolVersion","2025-06-18"),"capabilities":{"tools":{}},"serverInfo":{"name":"kintoun","version":"1"}}
-  elif me=="tools/list": r={"tools":[{"name":"approve","description":"Ask the Kintoun user whether a tool call may run.","inputSchema":{"type":"object","properties":{"tool_name":{"type":"string"},"input":{"type":"object"}},"required":["tool_name","input"]}}]}
+  elif me=="tools/list": r={"tools":[{"name":"approve","description":"Ask the Kumohane AI user whether a tool call may run.","inputSchema":{"type":"object","properties":{"tool_name":{"type":"string"},"input":{"type":"object"}},"required":["tool_name","input"]}}]}
   elif me=="tools/call":
     a=m["params"]["arguments"]
     try:

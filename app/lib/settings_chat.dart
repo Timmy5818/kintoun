@@ -207,7 +207,7 @@ class _Accounts extends StatelessWidget {
           final ssh = chatPrefs.sources.where((s) => s['kind'] == 'ssh').toList();
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Card2([
-              dimRow('登入要在終端機視窗裡完成：按「登入…」會打開終端機跑那個工具自己的登入指令（多半會開瀏覽器）。筋斗雲不會看到你的密碼。'),
+              dimRow('登入要在終端機視窗裡完成：按「登入…」會打開終端機跑那個工具自己的登入指令（多半會開瀏覽器）。Kumohane AI 不會看到你的密碼。'),
               for (final tool in _toolNames.keys) _row('local:$tool', tool, '${tr('這台電腦')} · ${_toolNames[tool]}'),
               for (final s in ssh) _row('${s['id']}:claude', 'claude', '${s['name']}'),
               R(main: MainAxisAlignment.end, [Btn('重新檢查', () => authState.ask())]),
@@ -330,7 +330,7 @@ class ChatGeneralPage extends StatelessWidget {
                 gt('匯出聊天設定', 'AI 來源、名字和圖示、釘選和改過的標題、預設模型、聊天的外觀和快捷鍵，還有 agy、Copilot、AI 網址的對話。Claude Code 的對話是它自己的檔案，不會放進去。'),
                 Btn('匯出…', () async {
                   final f = await getSaveLocation(
-                      suggestedName: 'kintoun-chat.chatbackup',
+                      suggestedName: 'kumohane-chat.chatbackup',
                       acceptedTypeGroups: const [XTypeGroup(label: 'chatbackup', extensions: ['chatbackup'])]);
                   if (f != null) Bridge.send({'cmd': 'chat_export', 'path': f.path, 'keys': _withKeys});
                 }),
@@ -909,7 +909,7 @@ class _QuickCard extends StatelessWidget {
         String short(String d) => d.split(RegExp(r'[/\\]')).where((x) => x.isNotEmpty).lastOrNull ?? d;
         return Card2([
           R([
-            gt('問題送去哪裡', hasPet ? '點桌面寵物會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。' : '點選單列（Windows 是工作列）的筋斗雲圖示會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。'),
+            gt('問題送去哪裡', hasPet ? '點桌面寵物會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。' : '點選單列（Windows 是工作列）的 Kumohane AI 圖示會跳出像 Siri 一樣的輸入框，回答也顯示在半透明的小視窗裡；按右上角的放大會在聊天視窗打開同一段對話。'),
           ]),
           R([
             gt('方式'),

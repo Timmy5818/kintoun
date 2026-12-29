@@ -310,7 +310,7 @@ class AiPage extends StatelessWidget {
   }
 }
 
-/// 在「聊天 > AI 來源」自己加的來源：用筋斗雲跟它聊天時，人物要不要跟著動（關掉的記在 chat_sources_off）
+/// 在「聊天 > AI 來源」自己加的來源：用 Kumohane AI 跟它聊天時，人物要不要跟著動（關掉的記在 chat_sources_off）
 class _ChatSources extends StatelessWidget {
   final List busy;
   const _ChatSources(this.busy);
@@ -337,7 +337,7 @@ class _ChatSources extends StatelessWidget {
                 ),
                 Sw(!off.contains(s['id']), (v) => _set('chat_sources_off', [for (final x in off) if (x != s['id']) x, if (!v) '${s['id']}'])),
               ]),
-            dimRow(list.isEmpty ? '還沒有新增來源。在「聊天」的「AI 來源」新增後，這裡就能選。' : '用筋斗雲跟這些 AI 聊天時，人物會跟著動。在別的地方使用時不會知道。'),
+            dimRow(list.isEmpty ? '還沒有新增來源。在「聊天」的「AI 來源」新增後，這裡就能選。' : '用 Kumohane AI 跟這些 AI 聊天時，人物會跟著動。在別的地方使用時不會知道。'),
           ]);
         },
       );
@@ -983,7 +983,7 @@ class AboutPage extends StatelessWidget {
           child: Column(children: [
             Image.asset('assets/icon.png', width: 104),
             const SizedBox(height: 8),
-            t('筋斗雲', style: body.copyWith(fontSize: 21, fontWeight: FontWeight.w700)),
+            t('Kumohane AI', style: body.copyWith(fontSize: 21, fontWeight: FontWeight.w700)),
             t('版本 ${model.init['version']}', style: dimS),
           ]),
         ),

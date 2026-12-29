@@ -1,5 +1,5 @@
 //! 哪些對話正在跑（側欄右邊轉圈圈用）。
-//! 兩個來源：筋斗雲自己的聊天視窗（每個視窗寫一個小檔案），和終端機裡的 AI 工具（Claude Code 自己會記狀態；agy、Copilot 見 tools.rs）。
+//! 兩個來源：Kumohane AI 自己的聊天視窗（每個視窗寫一個小檔案），和終端機裡的 AI 工具（Claude Code 自己會記狀態；agy、Copilot 見 tools.rs）。
 
 use crate::platform::alive;
 use serde_json::Value;

@@ -2,7 +2,7 @@
 //!
 //! 做法參考 claudecodeui：狀態用各工具自己的指令查（`claude auth status`、`agy login --status`、
 //! `agy login --status`），登入則在真正的終端機視窗裡跑工具自己的登入指令，
-//! 所以瀏覽器登入、貼授權碼這些步驟都照工具原本的流程走，筋斗雲不碰帳號密碼。
+//! 所以瀏覽器登入、貼授權碼這些步驟都照工具原本的流程走，Kumohane AI 不碰帳號密碼。
 //! SSH 來源一樣：用 `ssh -t` 在那台主機上跑。
 
 use super::remote::{Ssh, sq};

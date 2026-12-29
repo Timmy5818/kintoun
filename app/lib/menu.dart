@@ -14,18 +14,18 @@ const Map<String, dynamic> sepItem = {'sep': true};
 
 /// 第一個選單（App 名稱那個）
 Map<String, dynamic> appMenu({required String quitTitle, bool settings = true}) => {
-      'title': tr('筋斗雲'),
+      'title': tr('Kumohane AI'),
       'items': [
-        role('about', '關於筋斗雲'),
+        role('about', '關於 Kumohane AI'),
         sepItem,
         if (settings) mi('settings', '設定…', key: ','),
         if (settings) sepItem,
-        role('hide', '隱藏筋斗雲', key: 'h'),
+        role('hide', '隱藏 Kumohane AI', key: 'h'),
         role('hideOthers', '隱藏其他', key: 'h', mods: ['cmd', 'opt']),
         role('showAll', '全部顯示'),
         sepItem,
         role('terminate', quitTitle, key: 'q'),
-        mi('quitAll', '結束筋斗雲（包含桌面寵物）'),
+        mi('quitAll', '結束 Kumohane AI（包含桌面寵物）'),
       ],
     };
 
@@ -59,13 +59,13 @@ Map<String, dynamic> helpMenu() => {
       'title': tr('說明'),
       'role': 'help',
       'items': [
-        mi('help', '筋斗雲說明'),
+        mi('help', 'Kumohane AI 說明'),
         mi('issue', '回報問題…'),
         mi('releases', '查看新版本'),
       ],
     };
 
-const repoUrl = 'https://github.com/Timmy5818/kintoun';
+const repoUrl = 'https://github.com/Timmy5818/kumohane-ai';
 
 /// 說明選單的網址；不是說明選單的回傳 null
 String? helpUrl(String id) => switch (id) {

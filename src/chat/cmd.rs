@@ -10,7 +10,7 @@ pub(super) enum Cmd {
     PetClip {
         state: String,
     },
-    /// 選單「結束筋斗雲」：連桌面寵物一起結束
+    /// 選單「結束 Kumohane AI」：連桌面寵物一起結束
     QuitAll,
     /// 快速提問的「放大」：在完整的聊天視窗打開這段對話
     Expand,

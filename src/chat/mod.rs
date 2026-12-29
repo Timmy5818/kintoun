@@ -391,8 +391,8 @@ pub fn describe() -> Value {
     json!({"sources": list, "model": p.model, "effort": p.effort, "mode": p.mode})
 }
 
-/// 筋斗雲存的對話＋AI 工具自己存的，新的在前面。
-/// 用筋斗雲聊的 AI 工具那邊也有一份：只留我們的（刪掉了也不會又從那邊冒出來）
+/// Kumohane AI 存的對話＋AI 工具自己存的，新的在前面。
+/// 用 Kumohane AI 聊的 AI 工具那邊也有一份：只留我們的（刪掉了也不會又從那邊冒出來）
 fn with_theirs(p: &prefs::Prefs, source: &str, cmd: &str, theirs: Vec<history::Item>) -> Vec<history::Item> {
     let ours: BTreeSet<&str> = p
         .acp
@@ -579,7 +579,7 @@ impl Chat {
         json!({"sources": out, "current": cur})
     }
 
-    /// 把 AI 工具那邊的名稱也改掉；改不了的（別的 ACP 工具、連不上的遠端）只有筋斗雲看得到
+    /// 把 AI 工具那邊的名稱也改掉；改不了的（別的 ACP 工具、連不上的遠端）只有 Kumohane AI 看得到
     fn rename_theirs(&self, key: &str, title: &str) {
         let (sid, raw) = split_key(key);
         match self.source(sid).map(|s| s.backend) {
@@ -695,7 +695,7 @@ impl Chat {
         }
         self.running_at = Instant::now();
         let mut now = running::all(self.root.as_deref());
-        // 用筋斗雲聊過的，側欄是我們的編號
+        // 用 Kumohane AI 聊過的，側欄是我們的編號
         for (ours, t) in &self.prefs.acp {
             let sid = split_key(ours).0;
             if now.remove(&format!("{sid}/{t}")) {
@@ -1404,7 +1404,7 @@ impl Chat {
                         false
                     }
                     Backend::Acp(cmd) => {
-                        // 用筋斗雲聊的：我們一份、工具一份，兩份都刪；在工具裡聊的只有工具那份
+                        // 用 Kumohane AI 聊的：我們一份、工具一份，兩份都刪；在工具裡聊的只有工具那份
                         let ours = store::load(sid, raw).is_some();
                         let theirs = if ours { self.prefs.acp.get(&id).cloned() } else { Some(raw.to_owned()) };
                         let done = theirs.and_then(|t| {

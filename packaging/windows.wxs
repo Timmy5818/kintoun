@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  筋斗雲 Windows 安裝檔（.msi，WiX 5）。和 windows.nsi 一樣只裝給目前的使用者、不需要系統管理員權限，
+  Kumohane AI Windows 安裝檔（.msi，WiX 5）。和 windows.nsi 一樣只裝給目前的使用者、不需要系統管理員權限，
   裝在同一個資料夾；兩種安裝檔擇一使用就好。
   可以勾選「AI chat window」「Desktop pet」；之後在「設定 > 應用程式」按「修改」就能改選。
   元件只放記號檔（components\chat、components\pet），程式依記號決定要顯示什麼。
   MSI 的字碼頁不支援混用中日文，所以安裝畫面用英文；要中文、日文安裝畫面請用 .exe。
 
   wix build packaging\windows.wxs -arch x64 -ext WixToolset.UI.wixext
-    -d Version=3.0.0 -d Exe=<kintoun.exe> -d UI=<Flutter 的 Release 資料夾> -d Marks=<放 chat、pet 兩個空檔案的資料夾>
-    -d License=<license.rtf> -d Licenses=<THIRD_PARTY.md> -o Kintoun-3.0.0-Windows-x64.msi
+    -d Version=3.0.0 -d Exe=<kumohane.exe> -d UI=<Flutter 的 Release 資料夾> -d Marks=<放 chat、pet 兩個空檔案的資料夾>
+    -d License=<license.rtf> -d Licenses=<THIRD_PARTY.md> -o KumohaneAI-3.0.0-Windows-x64.msi
   不要跑 wix msi validate：裝在使用者資料夾的檔案，MSI 的檢查規則（ICE38/64/91）會當成錯誤，但每人安裝本來就是這樣。
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="Kintoun" Manufacturer="Timmy5818" Version="$(Version)" Scope="perUser"
+  <Package Name="Kumohane AI" Manufacturer="Timmy5818" Version="$(Version)" Scope="perUser"
            UpgradeCode="03F861FC-5373-441A-9562-0634AAEAEA70" Language="1033">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Kintoun is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Kumohane AI is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="KintounIcon" SourceFile="$(sys.SOURCEFILEDIR)..\assets\icon.ico" />
-    <Property Id="ARPPRODUCTICON" Value="KintounIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Timmy5818/kintoun" />
+    <Icon Id="KumohaneIcon" SourceFile="$(sys.SOURCEFILEDIR)..\assets\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="KumohaneIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Timmy5818/kumohane-ai" />
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <WixVariable Id="WixUILicenseRtf" Value="$(License)" />
@@ -29,7 +29,7 @@
     <StandardDirectory Id="System64Folder" />
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="Kintoun">
+        <Directory Id="INSTALLFOLDER" Name="KumohaneAI">
           <Directory Id="SettingsDir" Name="settings" />
           <Directory Id="CompDir" Name="components" />
         </Directory>
@@ -37,16 +37,16 @@
     </StandardDirectory>
 
     <!-- 本體：一定裝（不能取消） -->
-    <Feature Id="Core" Title="Kintoun" Level="1" AllowAbsent="no" Display="hidden">
+    <Feature Id="Core" Title="Kumohane AI" Level="1" AllowAbsent="no" Display="hidden">
       <Component Directory="INSTALLFOLDER">
-        <File Id="KintounExe" Source="$(Exe)" Name="kintoun.exe" KeyPath="yes" />
+        <File Id="KumohaneExe" Source="$(Exe)" Name="kumohane.exe" KeyPath="yes" />
         <File Source="$(Licenses)" Name="LICENSES.txt" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
       </Component>
       <Component Directory="ProgramMenuFolder">
-        <Shortcut Id="StartMenu" Name="Kintoun" Target="[INSTALLFOLDER]kintoun.exe" WorkingDirectory="INSTALLFOLDER" />
-        <RegistryValue Root="HKCU" Key="Software\Kintoun\Installer" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+        <Shortcut Id="StartMenu" Name="Kumohane AI" Target="[INSTALLFOLDER]kumohane.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\KumohaneAI\Installer" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <ComponentGroupRef Id="SettingsFiles" />
     </Feature>
@@ -69,11 +69,11 @@
 
     <!-- 裝之前先關掉正在跑的程式，不然檔案換不掉 -->
     <CustomAction Id="StopApp" Directory="System64Folder" Execute="immediate" Return="ignore"
-                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM kintoun.exe /IM kintoun_settings.exe" />
+                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /IM kumohane.exe /IM kumohane_settings.exe /IM kintoun.exe /IM kintoun_settings.exe" />
     <!-- 解除安裝：先拿掉 Claude Code 裡的通知（不然之後每次都找不到程式），再拿掉開機啟動 -->
-    <CustomAction Id="RemoveHooks" FileRef="KintounExe" ExeCommand="--remove-hooks" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="RemoveHooks" FileRef="KumohaneExe" ExeCommand="--remove-hooks" Execute="deferred" Impersonate="yes" Return="ignore" />
     <CustomAction Id="RemoveAutostart" Directory="System64Folder" Execute="deferred" Impersonate="yes" Return="ignore"
-                  ExeCommand="&quot;[System64Folder]reg.exe&quot; delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Kintoun /f" />
+                  ExeCommand="&quot;[System64Folder]reg.exe&quot; delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v KumohaneAI /f" />
     <InstallExecuteSequence>
       <Custom Action="StopApp" Before="InstallValidate" />
       <Custom Action="RemoveHooks" Before="RemoveFiles" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />

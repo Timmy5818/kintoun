@@ -351,7 +351,7 @@ void FlutterWindow::Fit(double w, double h, bool center) {
   if (center) {
     x = work.left + ((work.right - work.left) - ww) / 2;
     y = work.top + ((work.bottom - work.top) - wh) / 2;
-    // 已經有一個筋斗雲視窗在同一個位置（例如「在新視窗中打開」）：往右下錯開，不然看起來像沒打開
+    // 已經有一個 Kumohane AI 視窗在同一個位置（例如「在新視窗中打開」）：往右下錯開，不然看起來像沒打開
     struct Ctx { HWND self; LONG x, y; bool hit; } c{hwnd, x, y, false};
     for (int i = 0; i < 12; i++) {
       c.x = x; c.y = y; c.hit = false;

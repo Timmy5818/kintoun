@@ -576,7 +576,7 @@ void startChat() {
 Future<void> _winChatSetup([int tries = 0]) async {
   try {
     winFrameInit();
-    await const MethodChannel('goku/win').invokeMethod('setup', {'title': '筋斗雲', 'w': 1120.0, 'h': 740.0, 'minW': 760.0, 'minH': 480.0, 'zoom': 1.0});
+    await const MethodChannel('goku/win').invokeMethod('setup', {'title': 'Kumohane AI', 'w': 1120.0, 'h': 740.0, 'minW': 760.0, 'minH': 480.0, 'zoom': 1.0});
   } on MissingPluginException {
     if (tries < 50) {
       await Future.delayed(const Duration(milliseconds: 100));

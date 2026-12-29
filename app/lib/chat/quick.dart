@@ -417,7 +417,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   /// Windows：叫 runner 顯示視窗。程式剛開時 goku/win 可能還沒準備好，失敗就等一下再試
   Future<void> _winSetup(double w, double h, [int tries = 0]) async {
     try {
-      await const MethodChannel('goku/win').invokeMethod('setup', {'pad': _pad, 'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('筋斗雲')});
+      await const MethodChannel('goku/win').invokeMethod('setup', {'pad': _pad, 'w': w, 'h': h, 'minW': w, 'minH': h, 'zoom': 1.0, 'title': tr('Kumohane AI')});
       trace('setup ok');
       _tick();
     } on MissingPluginException {

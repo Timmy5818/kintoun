@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-pub const REPO: &str = "https://github.com/Timmy5818/kintoun";
-const API: &str = "https://api.github.com/repos/Timmy5818/kintoun/releases/latest";
+pub const REPO: &str = "https://github.com/Timmy5818/kumohane-ai";
+const API: &str = "https://api.github.com/repos/Timmy5818/kumohane-ai/releases/latest";
 
 fn parse(v: &str) -> Option<[u32; 3]> {
     let mut it = v.trim_start_matches('v').split('.').map(|x| x.parse().ok());
@@ -27,7 +27,7 @@ pub fn check() -> Result<Option<String>, String> {
         .into();
     let text = agent
         .get(API)
-        .header("User-Agent", "kintoun")
+        .header("User-Agent", "kumohane-ai")
         .header("Accept", "application/vnd.github+json")
         .call()
         .map_err(|e| e.to_string())?
