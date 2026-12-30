@@ -106,6 +106,10 @@ class ChatModel extends ChangeNotifier {
   bool sideHidden = false;
   /// 正在跑的對話（來源/編號）：側欄右邊轉圈圈
   Set<String> running = {};
+  /// 也開在命令列的對話：兩邊的內容不會同步，輸入框下面用紅字提醒
+  Set<String> elsewhere = {};
+  /// 每個模型的上下文上限
+  Map windows = {};
   /// 目前這段對話正在跑：這個視窗在回答，或在別的地方跑（終端機、另一個視窗）
   bool get working => busy || running.contains(id);
   final collapsed = <String>{};

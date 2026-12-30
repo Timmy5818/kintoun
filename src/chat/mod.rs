@@ -172,6 +172,8 @@ struct Cur {
     live: Vec<Value>,
     /// 送出後、AI 還沒回答完
     answering: bool,
+    /// 回答到一半換了模型或權限：這次回答完就重新啟動
+    stale: bool,
     /// AI 工具自己存的對話（agy、Copilot 在終端機聊的）：內容請它重播，我們不另外存一份
     theirs: bool,
     /// theirs 的內容讀進來了沒
@@ -192,6 +194,7 @@ impl Cur {
             round: 0,
             live: vec![],
             answering: false,
+            stale: false,
             theirs: false,
             loaded: false,
             saved: 0,
@@ -228,6 +231,9 @@ struct Chat {
     told: Option<(String, Act, Instant)>,
     /// 正在跑的對話（側欄轉圈圈）、上次看的時間、這個視窗自己登記的
     running: BTreeSet<String>,
+    /// 也開在命令列的對話（兩邊的內容不會同步）
+    open: BTreeSet<String>,
+    open_seen: BTreeSet<String>,
     running_at: Instant,
     marked: Option<String>,
     /// 側欄上次的對話和名稱、上次檢查的時間、為了轉圈圈已經重新問過清單的
@@ -728,13 +734,26 @@ impl Chat {
             return;
         }
         self.running_at = Instant::now();
-        let mut now = running::all(self.root.as_deref());
+        let (mut now, mut open, mut live) = running::all(self.root.as_deref());
         // 用 Kumohane AI 聊過的，側欄是我們的編號
         for (ours, t) in &self.prefs.acp {
             let sid = split_key(ours).0;
             if now.remove(&format!("{sid}/{t}")) {
                 now.insert(ours.clone());
             }
+            if let Some(l) = live.iter_mut().find(|l| l.key == format!("{sid}/{t}")) {
+                l.key = ours.clone();
+            }
+        }
+        let held = self.key().filter(|_| matches!(self.cur.run, Some(Runner::Acp(_))));
+        live.retain(|l| running::elsewhere(l, held.as_deref(), &self.open));
+        // 我們自己剛關掉的那個可能還沒完全結束：連續兩次都看到才算
+        let seen: BTreeSet<String> = live.into_iter().map(|l| l.key).collect();
+        open.extend(seen.intersection(&self.open_seen).cloned());
+        self.open_seen = seen;
+        if open != self.open {
+            self.ui.call("open", &json!(open));
+            self.open = open;
         }
         if !self.quick {
             // 終端機裡剛開的新對話，清單上還沒有：重新問一次那個工具
@@ -779,6 +798,7 @@ impl Chat {
         }
         self.cur.run = None; // 關掉程式
         self.cur.answering = false;
+        self.cur.stale = false;
         for (_, p) in std::mem::take(&mut self.asks) {
             if let Pending::Mcp(a) = p {
                 a.answer(false);
@@ -786,8 +806,21 @@ impl Chat {
         }
     }
 
+    /// 換了模型、思考或權限。正在回答時不中斷：權限馬上套用，其他的下一句話才用
+    fn new_opts(&mut self) {
+        self.ui.call("opts", &self.opts_json());
+        if !self.cur.answering {
+            return self.stop(); // 下一句話用新設定重新啟動（會接著同一段對話）
+        }
+        self.cur.stale = true;
+        if let Some(Runner::Claude(r)) = &mut self.cur.run {
+            r.set_mode(self.prefs.mode.as_deref().unwrap_or("default"));
+        }
+        self.ui.call("toast", &json!("已經改好，不會中斷這次的回答；最晚從下一句話開始套用"));
+    }
+
     fn opts_json(&self) -> Value {
-        json!({"model": self.prefs.model, "effort": self.prefs.effort, "mode": self.prefs.mode, "commands": self.prefs.commands})
+        json!({"windows": self.prefs.windows, "model": self.prefs.model, "effort": self.prefs.effort, "mode": self.prefs.mode, "commands": self.prefs.commands})
     }
 
     fn opts(&self) -> claude::Opts {
@@ -940,6 +973,14 @@ impl Chat {
                 }
             }
             Event::Ai(g, claude::Ev::Note(t)) if g == self.cur.round => self.ui.call("toast", &json!(t)),
+            Event::Ai(g, claude::Ev::Windows(w)) if g == self.cur.round => {
+                if w.iter().any(|(m, n)| self.prefs.windows.get(m) != Some(n)) {
+                    self.fresh();
+                    self.prefs.windows.extend(w);
+                    self.prefs.save();
+                    self.ui.call("opts", &self.opts_json());
+                }
+            }
             Event::Ai(g, ev) if g == self.cur.round => {
                 // AI 還沒回答完就結束了：把原因說出來，不要只是停在那裡
                 let ev = match ev {
@@ -1026,6 +1067,9 @@ impl Chat {
                         self.untell_pet();
                     }
                     self.cur.answering = false;
+                    if std::mem::take(&mut self.cur.stale) {
+                        self.cur.run = None; // 下一句話用新設定重新啟動
+                    }
                 }
                 if self.leaving && matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited(_)) {
                     if let Some(k) = self.key().filter(|_| !self.quiet) {
@@ -1594,8 +1638,7 @@ impl Chat {
                     ],
                 );
                 self.prefs.save();
-                self.stop(); // 下一句話用新設定重新啟動（會接著同一段對話）
-                self.ui.call("opts", &self.opts_json());
+                self.new_opts();
             }
             Cmd::Answer { id, choice } => {
                 if let Some(p) = self.asks.remove(&id) {
@@ -1746,6 +1789,8 @@ pub fn run(mode: &str) {
         quiet: false,
         told: None,
         running: BTreeSet::new(),
+        open: BTreeSet::new(),
+        open_seen: BTreeSet::new(),
         running_at: Instant::now(),
         marked: None,
         names: BTreeSet::new(),
@@ -1805,8 +1850,7 @@ pub fn run(mode: &str) {
                 chat.take_prefs();
                 // 設定視窗改了預設模型／思考／權限：下面的選單跟著換，正在跑的 claude 下次送出時用新的
                 if old != (chat.prefs.model.clone(), chat.prefs.effort.clone(), chat.prefs.mode.clone()) {
-                    chat.ui.call("opts", &chat.opts_json());
-                    chat.stop();
+                    chat.new_opts();
                 }
                 // 目前的來源被移除了：回到第一個來源
                 if chat.source(&chat.cur.source).is_none() {

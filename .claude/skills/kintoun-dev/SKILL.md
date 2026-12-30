@@ -159,6 +159,9 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - **背景圖與角落寵物**：設定存在 `chat_bg*`、`chat_pet*`、`chat_mini_w/h`；背景圖複製到設定資料夾 `chat-bg/`（sanitize 只接受這裡的檔案）。聊天畫面的底色和背景都在 `ChatBackdrop`（`_mainView` 是透明的，別再加底色蓋住背景）。角落寵物用 `petClip` 跟管家要該狀態的動畫檔（存到 `chat-pet/`）。
 - **沒裝桌面寵物（使用者 2026-12-29 定案）**：設定裡完全不出現它的頁面（AI 連動、人物與狀態、外觀與位置、聊天寵物），側欄「桌面寵物」底下只留「安裝桌面寵物」（`p_get`，`PetGetPage`，按鈕到 GitHub Releases 下載）；`shell.go()` 會把桌面寵物的頁面改導到 `p_get`。快速提問頁不顯示人物和「出現的位置」，一般頁不顯示假名和人物相關說明。聊天視窗角落的人物由管家擋（`components().0 && chat_pet`）。沒裝聊天時，聊天那區仍是反白＋要安裝的提示。
 - **聊天寵物屬於桌面寵物區（使用者 2026-12-29 定案）**：`c_pet` 在 `petNav`，桌面寵物關著（`pet=false`）時跟其他頁一樣反灰，聊天視窗角落的人物也不顯示（`ui_config()` 的 `pet`）。
+- **回答到一半換設定**：一律走 `new_opts()`（聊天視窗的選單和設定視窗都是），不要直接 `stop()`：畫面收不到「done」會一直轉。權限用 `control_request`／`set_permission_mode` 馬上送給 Claude Code，其他的等這次答完再重開（`Cur::stale`）。
+- **也開在命令列**：管家送 `open`（鍵的清單），`_alsoOpen()` 顯示紅字。Claude Code 看 `~/.claude/sessions/*.json` 的 `entrypoint`（我們啟動的是 `sdk-cli`，不算）；Copilot 看有幾個活著的 `inuse.*.lock`；agy 看 `presence/*.lock` 有沒有鎖著。後兩個分不出是不是我們自己開的，規則在 `running::elsewhere()`。
+- **上下文上限**：Claude Code 每次答完的 `modelUsage.<模型>.contextWindow`，記在 `chat.json` 的 `windows`；還不知道就不顯示比例，不要猜。
 - **側欄轉圈圈**：`src/chat/running.rs` 每秒看一次，有變才送 `running`（鍵的清單）。來源：每個聊天視窗自己寫的 `running/<行程>`；`~/.claude/sessions/*.json` 裡 `status=="busy"` 的（終端機的 Claude Code；`shell`＝只剩背景指令，不算）；`src/chat/tools.rs` 看 agy（`conversation_summaries.db` 的狀態＋`presence/<編號>.lock` 真的鎖著）和 Copilot（`inuse.<行程>.lock`＋`events.jsonl` 最後一個記號）。清單上沒有的會重新問一次工具。SQLite 用系統內建的，沒有多帶套件。都會檢查行程還在不在。側欄和聊天內容最下面（「思考中…」）都用 `_Dots`（`_SiriPaint`）：照 Siri 回答前的轉圈逐格量出來的（6 顆、變大變亮的位置 1.2 秒跑一圈、整圈 8 秒；使用者 2026-12-29 定案），顏色用 `_C.spin` 跟著佈景主題（比文字再深／再亮一點，淡色主題才看得清楚）。快速提問展開後的面板裡也是這個；**只有剛問完的小膠囊**維持會散開的 `_DotsPaint`。自己計時每秒 30 格、全部共用一個計時（AnimationController 會一直佔 95% 的一顆核心）；macOS 原生側欄是 `DotsView`，算法一樣。
 - **側欄連點兩下＝新視窗**：點一下會等 0.3 秒才換對話，因為換對話會停掉正在跑的回答；Windows、macOS 都一樣。右上角沒有「⋯」選單時（剛打開、新對話）換成「設定」按鈕。
 - **開關、拉條的玻璃用 `standard`（`glass.dart` 的 `_lens`）**：套件預設的 premium 在 Windows 第一次按要準備 10 秒多，整個設定視窗卡住。
@@ -275,7 +278,7 @@ Flutter 放在 `.tools/flutter`（官方壓縮檔，不用 brew），版本要�
 
 發布前確認：
 - [ ] `Cargo.toml` 版本改了，README 的版本與下載連結也對
-- [ ] 改版本後跑 `tools/make_res.sh` 重做 `assets/windows.res`，不然 Windows 的 kumohane.exe 內容還是舊版本號（3.0.0 時就漏過）
+- [ ] 改版本後跑 `tools/make_res.sh` 重做 `assets/windows.res`（Windows 沒有 ziglang 時，用 Windows SDK 的 `rc.exe /nologo /fo windows.res app.rc`），不然 Windows 的 kumohane.exe 內容還是舊版本號（3.0.0 時就漏過）
 - [ ] `app/pubspec.yaml` 的版本也跟著改（Mac 的 Info.plist 會自動帶入）
 - [ ] 有加減套件就重跑 `tools/licenses.py`
 - [ ] Windows 的安裝檔與免安裝版都有 `settings\` 資料夾（Flutter 的畫面）；Mac 的 App 裡有 `Contents/Resources/KumohaneSettings.app`

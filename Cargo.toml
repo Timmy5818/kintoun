@@ -1,6 +1,6 @@
 [package]
 name = "kumohane"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2024"
 rust-version = "1.92"
 description = "Kumohane AI：會跟著 Claude Code 工作、睡覺、慶祝"

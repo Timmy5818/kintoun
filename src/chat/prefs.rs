@@ -47,6 +47,8 @@ pub struct Prefs {
     pub mode: Option<String>,
     /// 上次啟動時 Claude Code 回報的斜線指令（下次一打開就能提示）
     pub commands: Vec<String>,
+    /// 每個模型的上下文上限（Claude Code 每次回答完會說），算「對話記憶已用」用
+    pub windows: BTreeMap<String, u64>,
     /// ACP 來源：我們的對話編號（來源/編號）→ AI 那邊的 session 編號，接著聊時用
     pub acp: BTreeMap<String, String>,
     /// 每個來源最近用過的專案位置（最新的在前面，最多 5 個）

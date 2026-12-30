@@ -128,7 +128,6 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
   Timer? _pickTimer;
   bool? _scrimOn;
   bool _moved = false;
-  Completer<List<String>>? _clipWait;
   /// 剪貼簿裡有可以當附件的圖片或檔案：才顯示「貼上」那一列（打開時問一次）
   bool _clipHas = false;
   /// 送出問題的時間：還沒有回答（思考中）時點外面不關，除非等太久
@@ -238,11 +237,6 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
     quickOutside = () {
       if (_autoClose && !_leaving) _dismiss();
     };
-    Bridge.on('clipFiles', (a) {
-      final c = _clipWait;
-      _clipWait = null;
-      if (c != null && !c.isCompleted) c.complete(a is List ? a.map((x) => '$x').toList() : const <String>[]);
-    });
     if (Platform.isWindows) {
       const MethodChannel('goku/win').setMethodCallHandler((c) async {
         if (c.method == 'blur') _blur();
@@ -624,7 +618,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
           actions: {
             DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => _close()),
             _QuickAct: CallbackAction<_QuickAct>(onInvoke: (a) => _action(a.i)),
-            _QuickPaste: CallbackAction<_QuickPaste>(onInvoke: (_) => _paste()),
+            _QuickPaste: CallbackAction<_QuickPaste>(onInvoke: (_) => _paste(input, focus)),
           },
           child: AnimatedBuilder(
             animation: Listenable.merge([_ctl, _spin]),
@@ -799,36 +793,10 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
       case 1:
         _attach();
       case 2:
-        _paste(onlyFiles: true);
+        _paste(input, focus, onlyFiles: true);
       case 3:
         _expand();
     }
-  }
-
-  /// 貼上：剪貼簿有圖片或檔案就當附件；沒有就照一般文字貼上（onlyFiles 時什麼都不做）
-  Future<void> _paste({bool onlyFiles = false}) async {
-    if (_clipWait != null) return; // 上一次還在等剪貼簿：不要重複問（回應會對錯）
-    final c = Completer<List<String>>();
-    _clipWait = c;
-    Bridge.send({'cmd': 'clip'});
-    final files = await c.future.timeout(const Duration(seconds: 3), onTimeout: () => const <String>[]);
-    if (identical(_clipWait, c)) _clipWait = null;
-    if (files.isNotEmpty) {
-      chat.files.addAll(files.where((f) => !chat.files.contains(f)));
-      chat.notify();
-      focus.requestFocus();
-      return;
-    }
-    if (onlyFiles) {
-      chat.toast.value = tr('剪貼簿裡沒有圖片或檔案');
-      return;
-    }
-    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    if (t == null || t.isEmpty) return;
-    final sel = input.selection;
-    final v = input.text;
-    final a = sel.isValid ? sel.start : v.length, b = sel.isValid ? sel.end : v.length;
-    input.value = TextEditingValue(text: v.replaceRange(a, b, t), selection: TextSelection.collapsed(offset: a + t.length));
   }
 
   // ── 送出後、還沒有回答：小膠囊＋轉圈的點點 ──

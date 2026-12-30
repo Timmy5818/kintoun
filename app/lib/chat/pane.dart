@@ -566,6 +566,26 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
     );
   }
 
+  /// 這段對話也開在命令列：紅字提醒，點了說明原因
+  Widget _alsoOpen() => MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => askChoice(
+            context,
+            dark: _C.d,
+            title: tr('這段對話也開在命令列'),
+            info: tr('命令列只在打開對話時讀一次內容，看不到這裡新增的訊息。兩邊都傳訊息的話，對話會分成兩條。\n\n請一次只用一邊：在這裡聊之前先關掉命令列的對話；要換回命令列時，再重新打開這段對話。'),
+            buttons: [tr('知道了')],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.error_outline, size: 13, color: Color(0xffff453a)),
+            const SizedBox(width: 4),
+            Flexible(child: Text(tr('這段對話也開在命令列，兩邊不會同步'), style: _s(11, c: const Color(0xffff453a)), overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+      );
+
   Widget _input() => Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
         child: _w(Column(children: [
@@ -619,6 +639,15 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
                           input.selection = TextSelection.collapsed(offset: input.text.length);
                           return KeyEventResult.handled;
                         }
+                      }
+                      // 貼上：圖片和檔案變成附件（輸入法選字時不接）
+                      if (e is KeyDownEvent &&
+                          e.logicalKey == LogicalKeyboardKey.keyV &&
+                          (Platform.isMacOS ? HardwareKeyboard.instance.isMetaPressed : HardwareKeyboard.instance.isControlPressed) &&
+                          !HardwareKeyboard.instance.isAltPressed &&
+                          !input.value.composing.isValid) {
+                        _paste(input, focus);
+                        return KeyEventResult.handled;
                       }
                       // 送出鍵看設定：Enter 送出（Shift+Enter 換行），或 ⌘／Ctrl+Enter 送出（Enter 換行）；輸入法選字時不送
                       final kb = HardwareKeyboard.instance;
@@ -694,7 +723,11 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
           const SizedBox(height: 6),
           Row(children: [
             const SizedBox(width: 48),
-            Expanded(child: Text(tr('AI 可能會出錯，重要的內容請自己再確認。'), style: _s(11, c: _C.faint), overflow: TextOverflow.ellipsis)),
+            Expanded(
+              child: chat.elsewhere.contains(chat.id)
+                  ? _alsoOpen()
+                  : Text(tr('AI 可能會出錯，重要的內容請自己再確認。'), style: _s(11, c: _C.faint), overflow: TextOverflow.ellipsis),
+            ),
             if (_isClaude) ...[
             _opt(chat.model == null ? (chat.realModel.isNotEmpty ? _pretty(chat.realModel) : tr('預設模型')) : _modelName(chat.model!), _models,
                 chat.model, (v) => setOpts(model: v, clearModel: v == null)),

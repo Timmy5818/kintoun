@@ -234,15 +234,50 @@ String _pretty(String id) {
   return '${m.group(1)![0].toUpperCase()}${m.group(1)!.substring(1)} ${m.group(2)}.${m.group(3)}$big';
 }
 
+/// 正在等管家回答剪貼簿裡有什麼
+Completer<List<String>>? _clipWait;
+
+/// 貼上（快速提問和聊天視窗共用）：剪貼簿有圖片或檔案就當附件；沒有就照一般文字貼上（onlyFiles 時什麼都不做）
+Future<void> _paste(TextEditingController input, FocusNode focus, {bool onlyFiles = false}) async {
+  if (_clipWait != null) return; // 上一次還在等剪貼簿：不要重複問（回應會對錯）
+  final c = Completer<List<String>>();
+  _clipWait = c;
+  Bridge.send({'cmd': 'clip'});
+  final files = await c.future.timeout(const Duration(seconds: 3), onTimeout: () => const <String>[]);
+  if (identical(_clipWait, c)) _clipWait = null;
+  if (files.isNotEmpty) {
+    chat.files.addAll(files.where((f) => !chat.files.contains(f)));
+    chat.notify();
+    focus.requestFocus();
+    return;
+  }
+  if (onlyFiles) {
+    chat.toast.value = tr('剪貼簿裡沒有圖片或檔案');
+    return;
+  }
+  final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+  if (t == null || t.isEmpty) return;
+  final sel = input.selection;
+  final v = input.text;
+  final a = sel.isValid ? sel.start : v.length, b = sel.isValid ? sel.end : v.length;
+  input.value = TextEditingValue(text: v.replaceRange(a, b, t), selection: TextSelection.collapsed(offset: a + t.length));
+}
+
+/// 這個模型真正的上下文上限；還不知道（從來沒回答過）就是 null
+int? contextLimit(Map windows, String model) {
+  String base(String m) => m.split('[').first;
+  return (windows[model] ?? windows.entries.where((e) => base('${e.key}') == base(model)).firstOrNull?.value) as int?;
+}
+
 bool get _claudeSrc => chat.source == 'local-claude' || chat.source.startsWith('ssh-');
 
 /// 狀態列的各段：上下文／分支／本輪／資料夾／模型
 List<String> _statusSegs() {
-  final model = chat.model ?? (chat.realModel.isNotEmpty ? chat.realModel : '');
+  final model = (_claudeSrc ? chat.model : null) ?? chat.realModel; // 選單選的模型只給 Claude Code 用
   final segs = <String>[];
   if (_claudeSrc) {
-    final limit = model.toLowerCase().contains('1m') ? 1000000 : 200000;
-    if (chat.used != null) segs.add('${tr('對話記憶已用')} ${(chat.used! * 100 / limit).round().clamp(0, 100)}%');
+    final limit = contextLimit(chat.windows, chat.realModel);
+    if (chat.used != null && limit != null) segs.add('${tr('對話記憶已用')} ${(chat.used! * 100 / limit).round().clamp(0, 100)}%');
   }
   final c = i18n.colon;
   if (chat.cwd.isNotEmpty) segs.add('${tr('專案位置')}$c${_base(chat.cwd)}');

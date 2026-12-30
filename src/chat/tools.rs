@@ -199,27 +199,41 @@ fn rename_in(cmd: &str, id: &str, title: &str, home: &Path) -> bool {
     replace(&f, &set_note(&fs::read_to_string(&f).unwrap_or_default(), title))
 }
 
-// ───────────── 正在回答 ─────────────
+// ───────────── 開著、正在回答 ─────────────
 
-/// 在終端機裡正在回答的對話（來源/編號）
-pub fn running() -> Vec<String> {
+/// 開著的對話（分不出是命令列還是我們自己開的）
+#[derive(Debug, PartialEq)]
+pub struct Live {
+    /// 來源/編號
+    pub key: String,
+    /// 幾個程式開著它
+    pub by: usize,
+    /// 正在回答
+    pub busy: bool,
+}
+
+pub fn live() -> Vec<Live> {
     let Some(home) = dirs::home_dir() else { return vec![] };
-    let mut v = copilot_busy(&root(Tool::Copilot, &home));
-    v.extend(agy_busy(&root(Tool::Antigravity, &home)));
+    let mut v = copilot_live(&root(Tool::Copilot, &home));
+    v.extend(agy_live(&root(Tool::Antigravity, &home)));
     v
 }
 
 /// Copilot：開著的對話有 `inuse.<行程>.lock`，events.jsonl 記每一輪的開始和結束
-fn copilot_busy(root: &Path) -> Vec<String> {
+fn copilot_live(root: &Path) -> Vec<Live> {
     entries(root)
-        .filter(|d| {
-            entries(&d.path()).any(|f| {
-                let n = f.file_name();
-                let pid = n.to_str().and_then(|n| n.strip_prefix("inuse.")?.strip_suffix(".lock")?.parse().ok());
-                pid.is_some_and(alive)
-            }) && tail(&d.path().join("events.jsonl"), 256 << 10).is_some_and(|(s, whole)| in_turn(&s).unwrap_or(!whole))
+        .filter_map(|d| {
+            let by = entries(&d.path())
+                .filter(|f| {
+                    let n = f.file_name();
+                    let pid = n.to_str().and_then(|n| n.strip_prefix("inuse.")?.strip_suffix(".lock")?.parse().ok());
+                    pid.is_some_and(alive)
+                })
+                .count();
+            (by > 0).then_some(())?;
+            let busy = tail(&d.path().join("events.jsonl"), 256 << 10).is_some_and(|(s, whole)| in_turn(&s).unwrap_or(!whole));
+            Some(Live { key: format!("local-copilot/{}", d.file_name().to_str()?), by, busy })
         })
-        .filter_map(|d| Some(format!("local-copilot/{}", d.file_name().to_str()?)))
         .collect()
 }
 
@@ -245,28 +259,27 @@ pub(super) fn tail(f: &Path, max: u64) -> Option<(String, bool)> {
     Some((String::from_utf8_lossy(&b).into_owned(), len <= max))
 }
 
-/// agy：總表記著每段對話的狀態。被強制關掉的會一直停在「執行中」，
-/// 所以還要看它開著時會鎖住的檔案是不是真的鎖著
-fn agy_busy(root: &Path) -> Vec<String> {
-    // 沒有任何 agy 開著時不會有 -wal，不用去查
-    if !root.join("conversation_summaries.db-wal").exists() {
-        return vec![];
-    }
-    sqlite::column(
-        &root.join("conversation_summaries.db"),
-        c"SELECT conversation_id FROM conversation_summaries WHERE status='CASCADE_RUN_STATUS_RUNNING'",
-    )
-    .into_iter()
-    .filter(|id| {
-        store::ok(id)
-            && fs::OpenOptions::new()
+/// agy：開著的對話會鎖住 `presence/<編號>.lock`；有沒有在回答看總表（被強制關掉的會一直停在「執行中」，所以不能只看總表）
+fn agy_live(root: &Path) -> Vec<Live> {
+    let open: Vec<String> = entries(&root.join("presence"))
+        .filter(|f| {
+            fs::OpenOptions::new()
                 .read(true)
                 .write(true)
-                .open(root.join("presence").join(format!("{id}.lock")))
+                .open(f.path())
                 .is_ok_and(|f| matches!(f.try_lock(), Err(fs::TryLockError::WouldBlock)))
-    })
-    .map(|id| format!("local-agy/{id}"))
-    .collect()
+        })
+        .filter_map(|f| Some(f.file_name().to_str()?.strip_suffix(".lock")?.to_owned()))
+        .filter(|id| store::ok(id))
+        .collect();
+    if open.is_empty() {
+        return vec![]; // 沒有開著的就不用去查總表
+    }
+    let busy = sqlite::column(
+        &root.join("conversation_summaries.db"),
+        c"SELECT conversation_id FROM conversation_summaries WHERE status='CASCADE_RUN_STATUS_RUNNING'",
+    );
+    open.into_iter().map(|id| Live { busy: busy.contains(&id), key: format!("local-agy/{id}"), by: 1 }).collect()
 }
 
 /// 只讀一欄文字。用系統內建的 SQLite（Windows 的 winsqlite3.dll、macOS 的 libsqlite3），不用多帶一份
@@ -378,6 +391,19 @@ mod tests {
     }
 
     #[test]
+    fn agy_open_means_locked() {
+        let h = temp("agy-open");
+        fs::create_dir_all(h.join("presence")).unwrap();
+        let on = fs::File::create(h.join("presence/on-1.lock")).unwrap();
+        on.lock().unwrap();
+        fs::write(h.join("presence/off-1.lock"), "").unwrap();
+        assert_eq!(agy_live(&h), [Live { key: "local-agy/on-1".into(), by: 1, busy: false }]);
+        drop(on);
+        assert_eq!(agy_live(&h), []);
+        let _ = fs::remove_dir_all(&h);
+    }
+
+    #[test]
     fn copilot_turns() {
         let e = |v: &[&str]| v.iter().map(|t| format!("{{\"type\":\"{t}\",\"data\":{{}}}}\n")).collect::<String>();
         assert_eq!(in_turn(&e(&["user.message", "assistant.turn_start", "instruction.update"])), Some(true));
@@ -390,7 +416,7 @@ mod tests {
             fs::write(h.join(id).join(format!("inuse.{pid}.lock")), "").unwrap();
             fs::write(h.join(id).join("events.jsonl"), e(&["user.message"])).unwrap();
         }
-        assert_eq!(copilot_busy(&h), ["local-copilot/on"]);
+        assert_eq!(copilot_live(&h), [Live { key: "local-copilot/on".into(), by: 1, busy: true }]);
         fs::remove_dir_all(&h).unwrap();
     }
 

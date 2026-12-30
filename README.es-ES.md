@@ -67,15 +67,15 @@ No sustituye a tus herramientas de IA ni necesita una cuenta nueva. Ejecuta las 
 
 # Descarga
 
-Última versión: **3.0.1** · [Todas las versiones](https://github.com/Timmy5818/kumohane-ai/releases)
+Última versión: **3.0.2** · [Todas las versiones](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | Tu ordenador | Archivo |
 |---|---|
-| Windows 10 / 11 (64 bits) | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)** (instalador) |
-| Windows, implementación con MSI | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
-| Windows, sin instalación | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
-| Mac con Apple silicon (M1 o posterior) | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
-| Mac con Intel | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
+| Windows 10 / 11 (64 bits) | **[KumohaneAI-3.0.2-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-Windows-x64-Setup.exe)** (instalador) |
+| Windows, implementación con MSI | **[KumohaneAI-3.0.2-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-Windows-x64.msi)** |
+| Windows, sin instalación | **[KumohaneAI-3.0.2-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-Windows-x64-Portable.zip)** |
+| Mac con Apple silicon (M1 o posterior) | **[KumohaneAI-3.0.2-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.2-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-AppleSilicon.dmg) |
+| Mac con Intel | **[KumohaneAI-3.0.2-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.2-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-Intel.dmg) |
 
 Requiere macOS 11 o posterior. ¿No sabes qué Mac tienes? Menú Apple → Acerca de este Mac → mira "Chip" o "Procesador". En Windows usa el `.exe` o el `.msi`, no ambos: se instalan en el mismo lugar.
 
@@ -96,8 +96,8 @@ Si instalas solo la ventana de chat, no aparece nada de la mascota en los menús
 <summary><b>Instalar en muchos equipos con Windows</b></summary>
 
 ```bat
-start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=es
-msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+start /wait KumohaneAI-3.0.2-Windows-x64-Setup.exe /S /PET=0 /UILANG=es
+msiexec /i KumohaneAI-3.0.2-Windows-x64.msi /qn ADDLOCAL=Core,Chat
 ```
 
 No se muestra ninguna ventana. `/PET=0` omite la mascota de escritorio, `/CHAT=0` omite la ventana de chat y `/UILANG=` fija el idioma del primer inicio. El código de salida 0 significa que ha funcionado. La app se instala para el usuario que ejecuta el comando.
@@ -132,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 Cada versión incluye `SHA256SUMS.txt`, generado por la compilación en la nube. Para comprobar que un archivo se compiló realmente a partir de este código fuente en GitHub y no se sustituyó después, instala [GitHub CLI](https://cli.github.com) y ejecuta:
 
 ```bash
-gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.2-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 

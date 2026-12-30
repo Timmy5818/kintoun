@@ -406,6 +406,15 @@ void startChat() {
     chat.running = {...(a as List).cast<String>()};
     _pushSidebar();
   });
+  Bridge.on('open', (a) {
+    chat.elsewhere = {...(a as List).cast<String>()};
+    chat.notify();
+  });
+  Bridge.on('clipFiles', (a) {
+    final c = _clipWait;
+    _clipWait = null;
+    if (c != null && !c.isCompleted) c.complete(a is List ? a.map((x) => '$x').toList() : const <String>[]);
+  });
   var opening = true;
   Bridge.on('history', (a) {
     // 電腦很慢時，開場的畫面還沒送來就已經先問了：問題要留著，不能被蓋掉
@@ -562,6 +571,7 @@ void startChat() {
     chat.model = a['model'] as String?;
     chat.effort = a['effort'] as String?;
     chat.mode = a['mode'] as String?;
+    chat.windows = a['windows'] as Map? ?? {};
     if (a['commands'] is List && (a['commands'] as List).isNotEmpty) chat.commands = (a['commands'] as List).cast<String>();
     chat.notify();
   });

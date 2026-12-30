@@ -35,6 +35,8 @@ pub enum Ev {
     },
     /// 上下文用量（token）
     Usage(u64),
+    /// 每個模型的上下文上限
+    Windows(Vec<(String, u64)>),
     /// 這一輪結束
     Done { cost: f64, error: Option<String> },
     /// AI 工具重播的整段舊對話（ACP；格式同 history::load）
@@ -70,6 +72,7 @@ impl Ev {
             }
             Ev::Usage(n) => json!({"kind": "usage", "used": n}),
             Ev::Done { cost, error } => json!({"kind": "done", "cost": cost, "error": error}),
+            Ev::Windows(_) => json!({"kind": "windows"}), // 管家自己處理，不會送到畫面
             Ev::History(_) => json!({"kind": "history"}), // 管家自己處理，不會送到畫面
             Ev::Exited(_) => json!({"kind": "exited"}),
             Ev::Note(t) => json!({"kind": "note", "text": t}), // 管家自己處理，不會送到畫面
@@ -147,16 +150,23 @@ pub fn parse(v: &Value) -> Vec<Ev> {
                 output: result_text(&b["content"]),
             })
             .collect(),
-        "result" => vec![Ev::Done {
-            cost: v["total_cost_usd"].as_f64().unwrap_or(0.0),
-            error: (v["is_error"] == true).then(|| {
-                v["result"]
-                    .as_str()
-                    .or_else(|| v["subtype"].as_str())
-                    .unwrap_or("error")
-                    .to_owned()
-            }),
-        }],
+        "result" => {
+            // 每個模型真正的上下文上限
+            let w: Vec<_> = v["modelUsage"].as_object().into_iter().flatten()
+                .filter_map(|(m, u)| Some((m.clone(), u["contextWindow"].as_u64().filter(|n| *n > 0)?)))
+                .collect();
+            let done = Ev::Done {
+                cost: v["total_cost_usd"].as_f64().unwrap_or(0.0),
+                error: (v["is_error"] == true).then(|| {
+                    v["result"]
+                        .as_str()
+                        .or_else(|| v["subtype"].as_str())
+                        .unwrap_or("error")
+                        .to_owned()
+                }),
+            };
+            (!w.is_empty()).then_some(Ev::Windows(w)).into_iter().chain([done]).collect()
+        }
         _ => vec![],
     }
 }
@@ -299,6 +309,12 @@ impl Run {
             got(Ev::Exited(said.get()));
         });
         Ok(Run { child, input })
+    }
+
+    /// 回答到一半換權限：馬上套用，不用重開。Claude Code 不接受時（例如中途改成略過權限）等下次啟動
+    pub fn set_mode(&mut self, mode: &str) {
+        let m = json!({"type": "control_request", "request_id": "mode", "request": {"subtype": "set_permission_mode", "mode": mode}});
+        let _ = writeln!(self.input, "{m}").and_then(|()| self.input.flush());
     }
 
     /// 傳一則訊息；`blocks` 是已經做好的圖片區塊
@@ -518,6 +534,10 @@ mod tests {
                 cost: 0.5,
                 error: None
             }]
+        );
+        assert_eq!(
+            p(r#"{"type":"result","is_error":false,"total_cost_usd":0,"modelUsage":{"claude-x[1m]":{"contextWindow":1000000},"y":{}}}"#)[0],
+            Ev::Windows(vec![("claude-x[1m]".into(), 1_000_000)])
         );
         assert_eq!(
             p(r#"{"type":"result","subtype":"error_during_execution","is_error":true}"#),

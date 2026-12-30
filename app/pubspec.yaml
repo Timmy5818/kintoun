@@ -1,7 +1,7 @@
 name: kintoun_settings
 description: "Kumohane AI 的設定視窗"
 publish_to: 'none'
-version: 3.0.1+1
+version: 3.0.2+1
 
 environment:
   sdk: ^3.14.3

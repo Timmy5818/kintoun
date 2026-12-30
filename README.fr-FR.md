@@ -67,15 +67,15 @@ Elle ne remplace pas vos outils d'IA et ne demande pas de nouveau compte. Elle e
 
 # Téléchargement
 
-Dernière version : **3.0.1** · [Toutes les versions](https://github.com/Timmy5818/kumohane-ai/releases)
+Dernière version : **3.0.2** · [Toutes les versions](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | Votre ordinateur | Fichier |
 |---|---|
-| Windows 10 / 11 (64 bits) | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)** (programme d'installation) |
-| Windows, déploiement par MSI | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
-| Windows, sans installation | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
-| Mac avec puce Apple silicon (M1 ou ultérieur) | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
-| Mac Intel | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
+| Windows 10 / 11 (64 bits) | **[KumohaneAI-3.0.2-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-Windows-x64-Setup.exe)** (programme d'installation) |
+| Windows, déploiement par MSI | **[KumohaneAI-3.0.2-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-Windows-x64.msi)** |
+| Windows, sans installation | **[KumohaneAI-3.0.2-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-Windows-x64-Portable.zip)** |
+| Mac avec puce Apple silicon (M1 ou ultérieur) | **[KumohaneAI-3.0.2-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.2-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-AppleSilicon.dmg) |
+| Mac Intel | **[KumohaneAI-3.0.2-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.2-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.2/KumohaneAI-3.0.2-macOS-Intel.dmg) |
 
 Nécessite macOS 11 ou ultérieur. Vous ne savez pas quel Mac vous avez ? Menu Apple → À propos de ce Mac → regardez « Puce » ou « Processeur ». Sous Windows, utilisez soit le `.exe`, soit le `.msi`, pas les deux : ils s'installent au même endroit.
 
@@ -96,8 +96,8 @@ Si vous n'installez que la fenêtre de discussion, rien concernant le compagnon 
 <summary><b>Installer sur de nombreux ordinateurs Windows</b></summary>
 
 ```bat
-start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=fr
-msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+start /wait KumohaneAI-3.0.2-Windows-x64-Setup.exe /S /PET=0 /UILANG=fr
+msiexec /i KumohaneAI-3.0.2-Windows-x64.msi /qn ADDLOCAL=Core,Chat
 ```
 
 Aucune fenêtre ne s'affiche. `/PET=0` exclut le compagnon de bureau, `/CHAT=0` la fenêtre de discussion, et `/UILANG=` fixe la langue du premier lancement. Le code de sortie 0 signifie que tout s'est bien passé. L'app est installée pour l'utilisateur qui exécute la commande.
@@ -132,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 Chaque version inclut `SHA256SUMS.txt`, généré par la compilation dans le cloud. Pour vérifier qu'un fichier a bien été compilé à partir de ce code source sur GitHub et n'a pas été remplacé ensuite, installez [GitHub CLI](https://cli.github.com) et exécutez :
 
 ```bash
-gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.2-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 
