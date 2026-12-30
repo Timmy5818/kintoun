@@ -26,7 +26,7 @@ Claude Code、GitHub Copilot、Google Antigravity、通过 SSH 连接的服务�
 <a href="./README.ru-RU.md">🇷🇺 Русский</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="Kumohane AI 聊天窗口">
+<img src="docs/screenshots/cn/chat.png" width="860" alt="Kumohane AI 聊天窗口">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # 聊天窗口
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="深色模式下的聊天窗口">
+<img src="docs/screenshots/cn/chat-dark.png" width="860" alt="深色模式下的聊天窗口">
 
 | 打开方式 | 效果 |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **项目文件夹**：新对话会使用上次的文件夹，并记住最近使用的五个
 * **Git 面板**：已更改的文件、暂存、差异对比、提交、分支、拉取和推送（仅限本地文件夹）
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="开始新对话：选择 AI 和项目文件夹">
+<img src="docs/screenshots/cn/new-chat.png" width="860" alt="开始新对话：选择 AI 和项目文件夹">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 如果你在 VPS 或开发服务器上运行 Claude Code，就可以直接从桌面与它聊天。不需要缓慢的终端会话，也不需要在服务器上部署网页界面。
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="包含 SSH 远程的 AI 来源">
+<img src="docs/screenshots/cn/settings-ai-sources.png" width="720" alt="包含 SSH 远程的 AI 来源">
 
 **设置方法**
 
@@ -195,7 +195,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # 快速提问
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="快速提问">
+<img src="docs/screenshots/cn/quick-ask.png" width="520" alt="快速提问">
 
 点击菜单栏（任务栏）图标或桌面宠物，就会弹出一个 Siri 风格的半透明输入栏：
 
@@ -213,13 +213,13 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 | 通用 | 外观 |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="通用"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="外观"> |
+| <img src="docs/screenshots/cn/settings-general.png" width="420" alt="通用"> | <img src="docs/screenshots/cn/settings-appearance.png" width="420" alt="外观"> |
 | 登录时启动、登录时打开聊天、界面大小、玻璃效果、语言、导出和导入所有设置 | 所有窗口共用的 12 种配色方案、聊天宽度、字体、行高、背景图片 |
 | **模型与权限** | **快速提问** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="模型与权限"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="快速提问设置"> |
+| <img src="docs/screenshots/cn/settings-model.png" width="420" alt="模型与权限"> | <img src="docs/screenshots/cn/settings-quick-ask.png" width="420" alt="快速提问设置"> |
 | 默认模型、思考强度、权限模式 | 问题发送到哪里、面板出现的位置、动画 |
 | **快捷键与语音** | **聊天备份** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="快捷键与语音"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="聊天备份"> |
+| <img src="docs/screenshots/cn/settings-shortcuts.png" width="420" alt="快捷键与语音"> | <img src="docs/screenshots/cn/settings-backup.png" width="420" alt="聊天备份"> |
 | 打开聊天的快捷键、按 Enter 或 ⌘Enter 发送、语音输入语言 | 导出和导入所有聊天设置，**可选择包含 API 密钥**（请妥善保管该文件） |
 
 **玻璃效果**：*完整 Liquid Glass* 会像 Siri AI 一样折射背后的内容。*磨砂玻璃* 只做模糊处理，占用内存更少；在 macOS 上会切换为系统原生的不透明控件。更改此项时会先询问再重新打开窗口，以免正在生成的回答被中断。
@@ -273,24 +273,24 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 打开“设置 → 聊天宠物”，角色会坐在聊天窗口的角落，跟着 AI 变化：工作中、等你回复、完成了。它有自己的位置，不会挡住对话和输入框；新对话的界面不会显示。
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="聊天窗口角落的角色">
+<img src="docs/screenshots/cn/chat-pet.png" width="860" alt="聊天窗口角落的角色">
 </div>
 
 ### 宠物截图
 
 | 角色与状态 | 外观与位置 |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="角色与状态"> | <img src="docs/screenshots/pet-position.png" width="420" alt="外观与位置"> |
+| <img src="docs/screenshots/cn/pet-characters.png" width="420" alt="角色与状态"> | <img src="docs/screenshots/cn/pet-position.png" width="420" alt="外观与位置"> |
 | **何时显示** | **台词** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="何时显示"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="台词"> |
+| <img src="docs/screenshots/cn/pet-when.png" width="420" alt="何时显示"> | <img src="docs/screenshots/cn/pet-lines.png" width="420" alt="台词"> |
 | **AI 联动** | **聊天宠物** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 联动"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="聊天宠物"> |
+| <img src="docs/screenshots/cn/settings-ai-connections.png" width="420" alt="AI 联动"> | <img src="docs/screenshots/cn/settings-chat-pet.png" width="420" alt="聊天宠物"> |
 
 | 开心 | 工作中 |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="开心"> | <img src="docs/screenshots/pet-working.png" width="300" alt="工作中"> |
+| <img src="docs/screenshots/cn/pet-happy.png" width="300" alt="开心"> | <img src="docs/screenshots/cn/pet-working.png" width="300" alt="工作中"> |
 
-*气泡里是可以自己编辑的台词（上图是日文加英文）。内置角色的台词是日文加中文翻译。*
+*气泡里是可以自己编辑的台词（上图是日文加中文）。内置角色的台词是日文加中文翻译。*
 
 <a name="upgrading"></a>
 

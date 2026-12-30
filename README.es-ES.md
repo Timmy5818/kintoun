@@ -26,7 +26,7 @@ Este README también está disponible en:
 <a href="./README.ru-RU.md">🇷🇺 Русский</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="La ventana de chat de Kumohane AI">
+<img src="docs/screenshots/es/chat.png" width="860" alt="La ventana de chat de Kumohane AI">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # Ventana de chat
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="Ventana de chat en modo oscuro">
+<img src="docs/screenshots/es/chat-dark.png" width="860" alt="Ventana de chat en modo oscuro">
 
 | Ábrela | Qué ocurre |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **Carpetas de proyecto**: un chat nuevo usa la última carpeta y recuerda las cinco más recientes
 * **Panel de Git**: archivos modificados, staging, diffs, commit, ramas, pull y push (carpetas locales)
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="Iniciar un chat nuevo: elige una IA y una carpeta de proyecto">
+<img src="docs/screenshots/es/new-chat.png" width="860" alt="Iniciar un chat nuevo: elige una IA y una carpeta de proyecto">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ Añade fuentes, renómbralas y cambia sus iconos en **Ajustes → Fuentes de IA*
 
 Si usas Claude Code en un VPS o en un servidor de desarrollo, puedes chatear con él desde tu escritorio. No necesitas una sesión de terminal lenta ni una interfaz web en el servidor.
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="Fuentes de IA con un SSH remoto">
+<img src="docs/screenshots/es/settings-ai-sources.png" width="720" alt="Fuentes de IA con un SSH remoto">
 
 **Configuración**
 
@@ -195,7 +195,7 @@ Si usas Claude Code en un VPS o en un servidor de desarrollo, puedes chatear con
 
 # Pregunta rápida
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="Pregunta rápida">
+<img src="docs/screenshots/es/quick-ask.png" width="520" alt="Pregunta rápida">
 
 Haz clic en el icono de la barra de menús (barra de tareas) o en la mascota de escritorio y aparecerá una barra de entrada translúcida al estilo de Siri:
 
@@ -213,13 +213,13 @@ Todo está en una sola barra lateral: **General** arriba, después las secciones
 
 | General | Apariencia |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="General"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="Apariencia"> |
+| <img src="docs/screenshots/es/settings-general.png" width="420" alt="General"> | <img src="docs/screenshots/es/settings-appearance.png" width="420" alt="Apariencia"> |
 | Abrir al iniciar sesión, abrir el chat al iniciar sesión, tamaño de la interfaz, efecto de cristal, idioma, exportar e importar todos los ajustes | 12 esquemas de color compartidos por todas las ventanas, ancho del chat, fuentes, interlineado, imagen de fondo |
 | **Modelo y permisos** | **Pregunta rápida** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="Modelo y permisos"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="Ajustes de Pregunta rápida"> |
+| <img src="docs/screenshots/es/settings-model.png" width="420" alt="Modelo y permisos"> | <img src="docs/screenshots/es/settings-quick-ask.png" width="420" alt="Ajustes de Pregunta rápida"> |
 | Modelo predeterminado, nivel de razonamiento, modo de permisos | Adónde van las preguntas, dónde aparece el panel, animación |
 | **Atajos y voz** | **Copia de seguridad de chats** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="Atajos y voz"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="Copia de seguridad de chats"> |
+| <img src="docs/screenshots/es/settings-shortcuts.png" width="420" alt="Atajos y voz"> | <img src="docs/screenshots/es/settings-backup.png" width="420" alt="Copia de seguridad de chats"> |
 | Atajo para abrir el chat, enviar con Enter o ⌘Enter, idioma de la entrada por voz | Exportar e importar todos los ajustes de chat, **con la opción de incluir las claves de API** (guarda ese archivo en un lugar seguro) |
 
 **Efecto de cristal**: *Liquid Glass completo* refracta lo que hay detrás, como Siri AI. *Cristal esmerilado* solo lo desenfoca y usa menos memoria; en macOS pasa a los controles nativos y opacos del sistema. Al cambiarlo, se te pregunta antes de volver a abrir las ventanas, para no cortar una respuesta en curso.
@@ -273,24 +273,24 @@ Solo se registra una palabra, como "pensando" o "listo". **Tus conversaciones nu
 Activa Ajustes → Mascota del chat y el personaje se sienta en una esquina de la ventana del chat y sigue a la IA: trabajando, esperándote, terminado. Tiene su propio sitio, así que nunca tapa el chat ni el cuadro de texto, y se oculta en los chats nuevos.
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="El personaje en una esquina de la ventana del chat">
+<img src="docs/screenshots/es/chat-pet.png" width="860" alt="El personaje en una esquina de la ventana del chat">
 </div>
 
 ### Capturas de la mascota
 
 | Personaje y estados | Apariencia y posición |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="Personaje y estados"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Apariencia y posición"> |
+| <img src="docs/screenshots/es/pet-characters.png" width="420" alt="Personaje y estados"> | <img src="docs/screenshots/es/pet-position.png" width="420" alt="Apariencia y posición"> |
 | **Cuándo mostrar** | **Frases** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="Cuándo mostrar"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Frases"> |
+| <img src="docs/screenshots/es/pet-when.png" width="420" alt="Cuándo mostrar"> | <img src="docs/screenshots/es/pet-lines.png" width="420" alt="Frases"> |
 | **Conexiones con IA** | **Mascota del chat** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Conexiones con IA"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Mascota del chat"> |
+| <img src="docs/screenshots/es/settings-ai-connections.png" width="420" alt="Conexiones con IA"> | <img src="docs/screenshots/es/settings-chat-pet.png" width="420" alt="Mascota del chat"> |
 
 | Contento | Trabajando |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="Contento"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Trabajando"> |
+| <img src="docs/screenshots/es/pet-happy.png" width="300" alt="Contento"> | <img src="docs/screenshots/es/pet-working.png" width="300" alt="Trabajando"> |
 
-*Los bocadillos muestran frases que puedes editar (arriba: japonés con una línea en inglés debajo). Las frases del personaje incluido están en japonés con traducción al chino.*
+*Los bocadillos muestran frases que puedes editar (arriba: japonés con una línea en español debajo). Las frases del personaje incluido están en japonés con traducción al chino.*
 
 <a name="upgrading"></a>
 

@@ -26,7 +26,7 @@ Claude Code, GitHub Copilot, Google Antigravity, ИИ-инструменты н�
 <a href="./README.pt-BR.md">🇧🇷 Português</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="Окно чата Kumohane AI">
+<img src="docs/screenshots/ru/chat.png" width="860" alt="Окно чата Kumohane AI">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # Окно чата
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="Окно чата в тёмном режиме">
+<img src="docs/screenshots/ru/chat-dark.png" width="860" alt="Окно чата в тёмном режиме">
 
 | Как открыть | Что происходит |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **Папки проектов**: новый чат использует последнюю папку и запоминает пять последних
 * **Панель Git**: изменённые файлы, индексирование, диффы, коммит, ветки, pull и push (локальные папки)
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="Новый чат: выбор ИИ и папки проекта">
+<img src="docs/screenshots/ru/new-chat.png" width="860" alt="Новый чат: выбор ИИ и папки проекта">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 Если вы используете Claude Code на VPS или сервере разработки, с ним можно общаться прямо со своего компьютера. Не нужна ни медленная терминальная сессия, ни веб-интерфейс на сервере.
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="Источники ИИ с удалённым SSH">
+<img src="docs/screenshots/ru/settings-ai-sources.png" width="720" alt="Источники ИИ с удалённым SSH">
 
 **Настройка**
 
@@ -195,7 +195,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # Быстрый вопрос
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="Быстрый вопрос">
+<img src="docs/screenshots/ru/quick-ask.png" width="520" alt="Быстрый вопрос">
 
 Щёлкните значок в строке меню (панели задач) или настольного питомца — и появится полупрозрачная строка ввода в стиле Siri:
 
@@ -213,13 +213,13 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 | Общие | Оформление |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="Общие"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="Оформление"> |
+| <img src="docs/screenshots/ru/settings-general.png" width="420" alt="Общие"> | <img src="docs/screenshots/ru/settings-appearance.png" width="420" alt="Оформление"> |
 | Запуск при входе в систему, открытие чата при входе, размер интерфейса, эффект стекла, язык, экспорт и импорт всех настроек | 12 цветовых схем, общих для всех окон, ширина чата, шрифты, межстрочный интервал, фоновое изображение |
 | **Модель и разрешения** | **Быстрый вопрос** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="Модель и разрешения"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="Настройки быстрого вопроса"> |
+| <img src="docs/screenshots/ru/settings-model.png" width="420" alt="Модель и разрешения"> | <img src="docs/screenshots/ru/settings-quick-ask.png" width="420" alt="Настройки быстрого вопроса"> |
 | Модель по умолчанию, глубина размышления, режим разрешений | Куда отправляются вопросы, где появляется панель, анимация |
 | **Сочетания клавиш и голос** | **Резервная копия чатов** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="Сочетания клавиш и голос"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="Резервная копия чатов"> |
+| <img src="docs/screenshots/ru/settings-shortcuts.png" width="420" alt="Сочетания клавиш и голос"> | <img src="docs/screenshots/ru/settings-backup.png" width="420" alt="Резервная копия чатов"> |
 | Сочетание клавиш для открытия чата, отправка по Enter или ⌘Enter, язык голосового ввода | Экспорт и импорт всех настроек чата, **при желании вместе с ключами API** (храните этот файл в надёжном месте) |
 
 **Эффект стекла**: *полный Liquid Glass* преломляет то, что находится за окном, как в Siri AI. *Матовое стекло* лишь размывает фон и расходует меньше памяти; в macOS при этом используются нативные непрозрачные элементы управления системы. При смене эффекта приложение спрашивает подтверждение перед повторным открытием окон, чтобы текущий ответ не оборвался.
@@ -273,24 +273,24 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 Включите «Настройки → Питомец в чате», и персонаж сядет в угол окна чата и будет следить за ИИ: работает, ждёт вашего ответа, готово. У него своё место, поэтому он никогда не закрывает переписку и поле ввода, а в новых чатах скрыт.
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="Персонаж в углу окна чата">
+<img src="docs/screenshots/ru/chat-pet.png" width="860" alt="Персонаж в углу окна чата">
 </div>
 
 ### Скриншоты питомца
 
 | Персонаж и состояния | Оформление и положение |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="Персонаж и состояния"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Оформление и положение"> |
+| <img src="docs/screenshots/ru/pet-characters.png" width="420" alt="Персонаж и состояния"> | <img src="docs/screenshots/ru/pet-position.png" width="420" alt="Оформление и положение"> |
 | **Когда показывать** | **Фразы** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="Когда показывать"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Фразы"> |
+| <img src="docs/screenshots/ru/pet-when.png" width="420" alt="Когда показывать"> | <img src="docs/screenshots/ru/pet-lines.png" width="420" alt="Фразы"> |
 | **Подключения к ИИ** | **Питомец в чате** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Подключения к ИИ"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Питомец в чате"> |
+| <img src="docs/screenshots/ru/settings-ai-connections.png" width="420" alt="Подключения к ИИ"> | <img src="docs/screenshots/ru/settings-chat-pet.png" width="420" alt="Питомец в чате"> |
 
 | Радуется | Работает |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="Радуется"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Работает"> |
+| <img src="docs/screenshots/ru/pet-happy.png" width="300" alt="Радуется"> | <img src="docs/screenshots/ru/pet-working.png" width="300" alt="Работает"> |
 
-*В облачках — фразы, которые можно редактировать (выше: японский со строкой на английском). Фразы встроенного персонажа — на японском с переводом на китайский.*
+*В облачках — фразы, которые можно редактировать (выше: японский со строкой на русском). Фразы встроенного персонажа — на японском с переводом на китайский.*
 
 <a name="upgrading"></a>
 

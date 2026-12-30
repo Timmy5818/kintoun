@@ -78,3 +78,22 @@ Future<void> chatShots({String env = 'KINTOUN_CHAT_SHOT', String prefix = 'c', G
     File('$dir/$prefix${(i - 20).toString().padLeft(3, '0')}.png').delete().ignore(); // 只留最近 20 張
   }
 }
+
+/// 開發用（README 截圖，不用模擬滑鼠）：
+/// KINTOUN_CHAT_NEW=1 打開後顯示「新對話」選 AI 的畫面；
+/// KINTOUN_CHAT_SCROLL=像素 打開對話後從最下面往上捲那麼多。
+void devScreenshotSetup(ScrollController scroll) {
+  final env = Platform.environment;
+  if (env['KINTOUN_CHAT_NEW'] == '1') {
+    Future.delayed(const Duration(seconds: 2), () {
+      chat.picking = true;
+      Bridge.send({'cmd': 'new'});
+    });
+  }
+  final px = double.tryParse(env['KINTOUN_CHAT_SCROLL'] ?? '');
+  if (px != null) {
+    Future.delayed(const Duration(seconds: 4), () {
+      if (scroll.hasClients) scroll.jumpTo(px.clamp(0, scroll.position.maxScrollExtent));
+    });
+  }
+}

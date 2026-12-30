@@ -227,7 +227,10 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
         trace('asked');
       });
     }
-    chat.heard.addListener(_heard);
+    // 開發用：KINTOUN_QUICK_DRAFT=文字 打開後先填進輸入框，不送出（README 截圖）
+    final draft = Platform.environment['KINTOUN_QUICK_DRAFT'];
+    if (draft != null) Future.delayed(const Duration(milliseconds: 1500), () => input.text = draft);
+        chat.heard.addListener(_heard);
     input.addListener(_measureInput);
     chat.addListener(_changed);
     quickBlur = _blur;

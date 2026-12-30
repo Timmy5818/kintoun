@@ -26,7 +26,7 @@ Ce README est aussi disponible en :
 <a href="./README.ru-RU.md">🇷🇺 Русский</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="La fenêtre de discussion de Kumohane AI">
+<img src="docs/screenshots/fr/chat.png" width="860" alt="La fenêtre de discussion de Kumohane AI">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # Fenêtre de discussion
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="Fenêtre de discussion en mode sombre">
+<img src="docs/screenshots/fr/chat-dark.png" width="860" alt="Fenêtre de discussion en mode sombre">
 
 | Pour l'ouvrir | Ce qui se passe |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **Dossiers de projet** : une nouvelle discussion utilise le dernier dossier et mémorise les cinq plus récents
 * **Panneau Git** : fichiers modifiés, indexation, diffs, commit, branches, pull et push (dossiers locaux)
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="Démarrer une nouvelle discussion : choisir une IA et un dossier de projet">
+<img src="docs/screenshots/fr/new-chat.png" width="860" alt="Démarrer une nouvelle discussion : choisir une IA et un dossier de projet">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ Ajoutez des sources, renommez-les et changez leurs icônes dans **Réglages → 
 
 Si vous utilisez Claude Code sur un VPS ou un serveur de développement, vous pouvez discuter avec lui depuis votre bureau. Pas besoin d'une session de terminal lente ni d'une interface web sur le serveur.
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="Sources d'IA avec un SSH distant">
+<img src="docs/screenshots/fr/settings-ai-sources.png" width="720" alt="Sources d'IA avec un SSH distant">
 
 **Configuration**
 
@@ -195,7 +195,7 @@ Si vous utilisez Claude Code sur un VPS ou un serveur de développement, vous po
 
 # Question rapide
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="Question rapide">
+<img src="docs/screenshots/fr/quick-ask.png" width="520" alt="Question rapide">
 
 Cliquez sur l'icône de la barre des menus (barre des tâches) ou sur le compagnon de bureau, et une barre de saisie translucide façon Siri apparaît :
 
@@ -213,13 +213,13 @@ Tout se trouve dans une seule barre latérale : **Général** en haut, puis les 
 
 | Général | Apparence |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="Général"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="Apparence"> |
+| <img src="docs/screenshots/fr/settings-general.png" width="420" alt="Général"> | <img src="docs/screenshots/fr/settings-appearance.png" width="420" alt="Apparence"> |
 | Lancer à l'ouverture de session, ouvrir la discussion à l'ouverture de session, taille de l'interface, effet de verre, langue, exporter et importer tous les réglages | 12 jeux de couleurs communs à toutes les fenêtres, largeur de la discussion, polices, interligne, image d'arrière-plan |
 | **Modèle et autorisations** | **Question rapide** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="Modèle et autorisations"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="Réglages de Question rapide"> |
+| <img src="docs/screenshots/fr/settings-model.png" width="420" alt="Modèle et autorisations"> | <img src="docs/screenshots/fr/settings-quick-ask.png" width="420" alt="Réglages de Question rapide"> |
 | Modèle par défaut, niveau de réflexion, mode d'autorisation | Où vont les questions, où apparaît le panneau, animation |
 | **Raccourcis et voix** | **Sauvegarde des discussions** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="Raccourcis et voix"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="Sauvegarde des discussions"> |
+| <img src="docs/screenshots/fr/settings-shortcuts.png" width="420" alt="Raccourcis et voix"> | <img src="docs/screenshots/fr/settings-backup.png" width="420" alt="Sauvegarde des discussions"> |
 | Raccourci pour ouvrir la discussion, envoi avec Entrée ou ⌘Entrée, langue de la saisie vocale | Exporter et importer tous les réglages de discussion, **avec les clés d'API en option** (conservez ce fichier en lieu sûr) |
 
 **Effet de verre** : le *Liquid Glass complet* réfracte ce qui se trouve derrière, comme Siri AI. Le *verre dépoli* se contente de le flouter et consomme moins de mémoire ; sous macOS, il passe aux commandes natives et opaques du système. Le changement demande confirmation avant de rouvrir les fenêtres, pour ne pas interrompre une réponse en cours.
@@ -273,24 +273,24 @@ Seul un mot, comme « réflexion » ou « terminé », est enregistré. **Vos co
 Activez Réglages → Mini-compagnon et le personnage s'installe dans un coin de la fenêtre de chat et suit l'IA : au travail, en attente de votre réponse, terminé. Il a sa propre place : il ne cache jamais la conversation ni la zone de saisie, et il est masqué dans les nouvelles conversations.
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="Le personnage dans un coin de la fenêtre de chat">
+<img src="docs/screenshots/fr/chat-pet.png" width="860" alt="Le personnage dans un coin de la fenêtre de chat">
 </div>
 
 ### Captures d'écran du compagnon
 
 | Personnage et états | Apparence et position |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="Personnage et états"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Apparence et position"> |
+| <img src="docs/screenshots/fr/pet-characters.png" width="420" alt="Personnage et états"> | <img src="docs/screenshots/fr/pet-position.png" width="420" alt="Apparence et position"> |
 | **Quand afficher** | **Répliques** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="Quand afficher"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Répliques"> |
+| <img src="docs/screenshots/fr/pet-when.png" width="420" alt="Quand afficher"> | <img src="docs/screenshots/fr/pet-lines.png" width="420" alt="Répliques"> |
 | **Connexions IA** | **Mini-compagnon** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Connexions IA"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Mini-compagnon"> |
+| <img src="docs/screenshots/fr/settings-ai-connections.png" width="420" alt="Connexions IA"> | <img src="docs/screenshots/fr/settings-chat-pet.png" width="420" alt="Mini-compagnon"> |
 
 | Content | Au travail |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="Content"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Au travail"> |
+| <img src="docs/screenshots/fr/pet-happy.png" width="300" alt="Content"> | <img src="docs/screenshots/fr/pet-working.png" width="300" alt="Au travail"> |
 
-*Les bulles affichent des répliques modifiables (ci-dessus : japonais avec une ligne en anglais dessous). Les répliques du personnage fourni sont en japonais avec une traduction en chinois.*
+*Les bulles affichent des répliques modifiables (ci-dessus : japonais avec une ligne en français dessous). Les répliques du personnage fourni sont en japonais avec une traduction en chinois.*
 
 <a name="upgrading"></a>
 

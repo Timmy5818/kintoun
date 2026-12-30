@@ -17,6 +17,7 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
   @override
   void initState() {
     super.initState();
+    devScreenshotSetup(scroll);
     // 清單是倒過來的（0 = 最下面），捲到頂端附近就載入更早的訊息
     scroll.addListener(() {
       if (!scroll.hasClients) return;

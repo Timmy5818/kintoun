@@ -26,7 +26,7 @@ Claude Code, GitHub Copilot, Google Antigravity, SSH로 연결한 서버의 AI �
 <a href="./README.ru-RU.md">🇷🇺 Русский</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="Kumohane AI 채팅 창">
+<img src="docs/screenshots/ko/chat.png" width="860" alt="Kumohane AI 채팅 창">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # 채팅 창
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="다크 모드의 채팅 창">
+<img src="docs/screenshots/ko/chat-dark.png" width="860" alt="다크 모드의 채팅 창">
 
 | 여는 방법 | 결과 |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **프로젝트 폴더**: 새 채팅은 마지막으로 쓴 폴더를 사용하고, 최근 다섯 개 폴더를 기억합니다
 * **Git 패널**: 변경된 파일, 스테이징, diff, 커밋, 브랜치, pull 및 push(로컬 폴더)
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="새 채팅 시작: AI와 프로젝트 폴더 선택">
+<img src="docs/screenshots/ko/new-chat.png" width="860" alt="새 채팅 시작: AI와 프로젝트 폴더 선택">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 VPS나 개발 서버에서 Claude Code를 실행하고 있다면 데스크톱에서 바로 채팅할 수 있습니다. 느린 터미널 세션이나 서버의 웹 UI가 필요하지 않습니다.
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="SSH 원격이 추가된 AI 소스">
+<img src="docs/screenshots/ko/settings-ai-sources.png" width="720" alt="SSH 원격이 추가된 AI 소스">
 
 **설정 방법**
 
@@ -195,7 +195,7 @@ VPS나 개발 서버에서 Claude Code를 실행하고 있다면 데스크톱에
 
 # 빠른 질문
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="빠른 질문">
+<img src="docs/screenshots/ko/quick-ask.png" width="520" alt="빠른 질문">
 
 메뉴 막대(작업 표시줄) 아이콘이나 데스크톱 펫을 클릭하면 Siri 스타일의 반투명 입력 막대가 나타납니다:
 
@@ -213,13 +213,13 @@ VPS나 개발 서버에서 Claude Code를 실행하고 있다면 데스크톱에
 
 | 일반 | 모양 |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="일반"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="모양"> |
+| <img src="docs/screenshots/ko/settings-general.png" width="420" alt="일반"> | <img src="docs/screenshots/ko/settings-appearance.png" width="420" alt="모양"> |
 | 로그인 시 시작, 로그인 시 채팅 열기, 인터페이스 크기, 유리 효과, 언어, 모든 설정 내보내기 및 가져오기 | 모든 창에 공통으로 적용되는 12가지 색 구성표, 채팅 너비, 글꼴, 줄 간격, 배경 이미지 |
 | **모델 및 권한** | **빠른 질문** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="모델 및 권한"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="빠른 질문 설정"> |
+| <img src="docs/screenshots/ko/settings-model.png" width="420" alt="모델 및 권한"> | <img src="docs/screenshots/ko/settings-quick-ask.png" width="420" alt="빠른 질문 설정"> |
 | 기본 모델, 사고 수준, 권한 모드 | 질문을 보낼 곳, 패널이 나타나는 위치, 애니메이션 |
 | **단축키 및 음성** | **채팅 백업** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="단축키 및 음성"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="채팅 백업"> |
+| <img src="docs/screenshots/ko/settings-shortcuts.png" width="420" alt="단축키 및 음성"> | <img src="docs/screenshots/ko/settings-backup.png" width="420" alt="채팅 백업"> |
 | 채팅을 여는 단축키, Enter 또는 ⌘Enter로 보내기, 음성 입력 언어 | 모든 채팅 설정 내보내기 및 가져오기, **API 키 포함 선택 가능**(그 파일은 안전하게 보관하세요) |
 
 **유리 효과**: *완전한 Liquid Glass*는 Siri AI처럼 뒤에 있는 것을 굴절시킵니다. *반투명 유리*는 흐리게만 처리하며 메모리를 덜 씁니다. macOS에서는 시스템 기본의 불투명한 컨트롤로 바뀝니다. 변경할 때는 창을 다시 열기 전에 확인을 요청하므로 진행 중인 답변이 끊기지 않습니다.
@@ -273,24 +273,24 @@ macOS에서는 스위치, 메뉴, 팝업이 시스템 자체 컨트롤입니다.
 설정 → 채팅 펫을 켜면 캐릭터가 채팅 창 모서리에 앉아 AI에 맞춰 바뀝니다: 작업 중, 답을 기다리는 중, 완료. 자기 자리가 따로 있어서 대화나 입력창을 가리지 않고, 새 채팅 화면에서는 보이지 않습니다.
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="채팅 창 모서리의 캐릭터">
+<img src="docs/screenshots/ko/chat-pet.png" width="860" alt="채팅 창 모서리의 캐릭터">
 </div>
 
 ### 펫 스크린샷
 
 | 캐릭터 및 상태 | 모양 및 위치 |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="캐릭터 및 상태"> | <img src="docs/screenshots/pet-position.png" width="420" alt="모양 및 위치"> |
+| <img src="docs/screenshots/ko/pet-characters.png" width="420" alt="캐릭터 및 상태"> | <img src="docs/screenshots/ko/pet-position.png" width="420" alt="모양 및 위치"> |
 | **표시 조건** | **대사** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="표시 조건"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="대사"> |
+| <img src="docs/screenshots/ko/pet-when.png" width="420" alt="표시 조건"> | <img src="docs/screenshots/ko/pet-lines.png" width="420" alt="대사"> |
 | **AI 연동** | **채팅 펫** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 연동"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="채팅 펫"> |
+| <img src="docs/screenshots/ko/settings-ai-connections.png" width="420" alt="AI 연동"> | <img src="docs/screenshots/ko/settings-chat-pet.png" width="420" alt="채팅 펫"> |
 
 | 기쁨 | 작업 중 |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="기쁨"> | <img src="docs/screenshots/pet-working.png" width="300" alt="작업 중"> |
+| <img src="docs/screenshots/ko/pet-happy.png" width="300" alt="기쁨"> | <img src="docs/screenshots/ko/pet-working.png" width="300" alt="작업 중"> |
 
-*말풍선에는 직접 편집할 수 있는 대사가 나옵니다(위 그림은 일본어와 영어). 기본 캐릭터의 대사는 일본어와 중국어 번역입니다.*
+*말풍선에는 직접 편집할 수 있는 대사가 나옵니다(위 그림은 일본어와 한국어). 기본 캐릭터의 대사는 일본어와 중국어 번역입니다.*
 
 <a name="upgrading"></a>
 

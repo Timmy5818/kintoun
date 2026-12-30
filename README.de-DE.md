@@ -26,7 +26,7 @@ Diese README gibt es auch auf:
 <a href="./README.ru-RU.md">🇷🇺 Русский</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="Das Chatfenster von Kumohane AI">
+<img src="docs/screenshots/de/chat.png" width="860" alt="Das Chatfenster von Kumohane AI">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # Chatfenster
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="Chatfenster im dunklen Modus">
+<img src="docs/screenshots/de/chat-dark.png" width="860" alt="Chatfenster im dunklen Modus">
 
 | Öffnen durch | Was passiert |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **Projektordner**: Ein neuer Chat verwendet den zuletzt genutzten Ordner und merkt sich die fünf neuesten
 * **Git-Bereich**: geänderte Dateien, Staging, Diffs, Commit, Branches, Pull und Push (lokale Ordner)
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="Neuen Chat starten: KI und Projektordner auswählen">
+<img src="docs/screenshots/de/new-chat.png" width="860" alt="Neuen Chat starten: KI und Projektordner auswählen">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ Quellen hinzufügen, umbenennen und ihre Symbole ändern kannst du unter **Einst
 
 Wenn du Claude Code auf einem VPS oder einem Entwicklungsserver nutzt, kannst du von deinem Desktop aus damit chatten. Du brauchst keine langsame Terminalsitzung und keine Web-Oberfläche auf dem Server.
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="KI-Quellen mit einem SSH-Remote">
+<img src="docs/screenshots/de/settings-ai-sources.png" width="720" alt="KI-Quellen mit einem SSH-Remote">
 
 **Einrichtung**
 
@@ -195,7 +195,7 @@ Wenn du Claude Code auf einem VPS oder einem Entwicklungsserver nutzt, kannst du
 
 # Schnellfrage
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="Schnellfrage">
+<img src="docs/screenshots/de/quick-ask.png" width="520" alt="Schnellfrage">
 
 Klicke auf das Symbol in der Menüleiste (Taskleiste) oder auf das Desktop-Haustier, und eine durchscheinende Eingabeleiste im Siri-Stil erscheint:
 
@@ -213,13 +213,13 @@ Alles befindet sich in einer Seitenleiste: oben **Allgemein**, dann die Bereiche
 
 | Allgemein | Darstellung |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="Allgemein"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="Darstellung"> |
+| <img src="docs/screenshots/de/settings-general.png" width="420" alt="Allgemein"> | <img src="docs/screenshots/de/settings-appearance.png" width="420" alt="Darstellung"> |
 | Beim Anmelden starten, Chat beim Anmelden öffnen, Größe der Oberfläche, Glaseffekt, Sprache, alle Einstellungen exportieren und importieren | 12 Farbschemata für alle Fenster, Chatbreite, Schriftarten, Zeilenabstand, Hintergrundbild |
 | **Modell & Berechtigungen** | **Schnellfrage** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="Modell und Berechtigungen"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="Einstellungen der Schnellfrage"> |
+| <img src="docs/screenshots/de/settings-model.png" width="420" alt="Modell und Berechtigungen"> | <img src="docs/screenshots/de/settings-quick-ask.png" width="420" alt="Einstellungen der Schnellfrage"> |
 | Standardmodell, Denkaufwand, Berechtigungsmodus | Wohin Fragen gehen, wo das Feld erscheint, Animation |
 | **Tastenkürzel & Sprache** | **Chat-Sicherung** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="Tastenkürzel und Sprache"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="Chat-Sicherung"> |
+| <img src="docs/screenshots/de/settings-shortcuts.png" width="420" alt="Tastenkürzel und Sprache"> | <img src="docs/screenshots/de/settings-backup.png" width="420" alt="Chat-Sicherung"> |
 | Tastenkürzel zum Öffnen des Chats, Senden mit Enter oder ⌘Enter, Sprache der Spracheingabe | Alle Chat-Einstellungen exportieren und importieren, **optional einschließlich API-Schlüsseln** (diese Datei gut aufbewahren) |
 
 **Glaseffekt**: *Volles Liquid Glass* bricht das, was dahinter liegt, wie bei Siri AI. *Milchglas* zeichnet es nur unscharf und braucht weniger Speicher; unter macOS wechselt es zu den nativen, undurchsichtigen Bedienelementen des Systems. Beim Ändern wird nachgefragt, bevor die Fenster neu geöffnet werden, damit eine laufende Antwort nicht abgebrochen wird.
@@ -273,24 +273,24 @@ Aufgezeichnet wird nur ein einzelnes Wort wie „denkt nach“ oder „fertig“
 Schalte Einstellungen → Chat-Haustier ein, dann sitzt die Figur in einer Ecke des Chatfensters und folgt der KI: arbeitet, wartet auf dich, fertig. Sie hat ihren eigenen Platz, verdeckt also nie den Chat oder das Eingabefeld, und wird bei neuen Chats ausgeblendet.
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="Die Figur in der Ecke des Chatfensters">
+<img src="docs/screenshots/de/chat-pet.png" width="860" alt="Die Figur in der Ecke des Chatfensters">
 </div>
 
 ### Screenshots des Haustiers
 
 | Figur & Zustände | Darstellung & Position |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="Figur & Zustände"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Darstellung & Position"> |
+| <img src="docs/screenshots/de/pet-characters.png" width="420" alt="Figur & Zustände"> | <img src="docs/screenshots/de/pet-position.png" width="420" alt="Darstellung & Position"> |
 | **Wann anzeigen** | **Sprüche** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="Wann anzeigen"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Sprüche"> |
+| <img src="docs/screenshots/de/pet-when.png" width="420" alt="Wann anzeigen"> | <img src="docs/screenshots/de/pet-lines.png" width="420" alt="Sprüche"> |
 | **KI-Verbindungen** | **Chat-Haustier** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="KI-Verbindungen"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Chat-Haustier"> |
+| <img src="docs/screenshots/de/settings-ai-connections.png" width="420" alt="KI-Verbindungen"> | <img src="docs/screenshots/de/settings-chat-pet.png" width="420" alt="Chat-Haustier"> |
 
 | Fröhlich | Arbeitet |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="Fröhlich"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Arbeitet"> |
+| <img src="docs/screenshots/de/pet-happy.png" width="300" alt="Fröhlich"> | <img src="docs/screenshots/de/pet-working.png" width="300" alt="Arbeitet"> |
 
-*Die Sprechblasen zeigen Sprüche, die du bearbeiten kannst (oben: Japanisch mit einer englischen Zeile darunter). Die Sprüche der mitgelieferten Figur sind Japanisch mit chinesischer Übersetzung.*
+*Die Sprechblasen zeigen Sprüche, die du bearbeiten kannst (oben: Japanisch mit einer deutschen Zeile darunter). Die Sprüche der mitgelieferten Figur sind Japanisch mit chinesischer Übersetzung.*
 
 <a name="upgrading"></a>
 

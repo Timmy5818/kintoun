@@ -26,7 +26,7 @@ Claude Code、GitHub Copilot、Google Antigravity、SSH 経由のサーバー上
 <a href="./README.ru-RU.md">🇷🇺 Русский</a>
 </p>
 
-<img src="docs/screenshots/chat.png" width="860" alt="Kumohane AI のチャットウィンドウ">
+<img src="docs/screenshots/ja/chat.png" width="860" alt="Kumohane AI のチャットウィンドウ">
 
 </div>
 
@@ -128,7 +128,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 # チャットウィンドウ
 
-<img src="docs/screenshots/chat-dark.png" width="860" alt="ダークモードのチャットウィンドウ">
+<img src="docs/screenshots/ja/chat-dark.png" width="860" alt="ダークモードのチャットウィンドウ">
 
 | 開き方 | 動作 |
 |---|---|
@@ -145,7 +145,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 * **プロジェクトフォルダ**：新しいチャットは前回のフォルダを使い、最近使った 5 つを記憶します
 * **Git パネル**：変更されたファイル、ステージング、差分、コミット、ブランチ、プルとプッシュ（ローカルフォルダのみ）
 
-<img src="docs/screenshots/new-chat.png" width="860" alt="新しいチャットを始める：AI とプロジェクトフォルダを選ぶ">
+<img src="docs/screenshots/ja/new-chat.png" width="860" alt="新しいチャットを始める：AI とプロジェクトフォルダを選ぶ">
 
 <a name="supported-ai-tools"></a>
 
@@ -174,7 +174,7 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 VPS や開発サーバーで Claude Code を使っているなら、デスクトップから直接チャットできます。重いターミナルセッションも、サーバー上の Web UI も必要ありません。
 
-<img src="docs/screenshots/settings-ai-sources.png" width="720" alt="SSH リモートを含む AI ソース">
+<img src="docs/screenshots/ja/settings-ai-sources.png" width="720" alt="SSH リモートを含む AI ソース">
 
 **設定方法**
 
@@ -195,7 +195,7 @@ VPS や開発サーバーで Claude Code を使っているなら、デスクト
 
 # クイック質問
 
-<img src="docs/screenshots/quick-ask.png" width="520" alt="クイック質問">
+<img src="docs/screenshots/ja/quick-ask.png" width="520" alt="クイック質問">
 
 メニューバー（タスクバー）のアイコンかデスクトップペットをクリックすると、Siri 風の半透明な入力バーが表示されます：
 
@@ -213,13 +213,13 @@ VPS や開発サーバーで Claude Code を使っているなら、デスクト
 
 | 一般 | 外観 |
 |:---:|:---:|
-| <img src="docs/screenshots/settings-general.png" width="420" alt="一般"> | <img src="docs/screenshots/settings-appearance.png" width="420" alt="外観"> |
+| <img src="docs/screenshots/ja/settings-general.png" width="420" alt="一般"> | <img src="docs/screenshots/ja/settings-appearance.png" width="420" alt="外観"> |
 | ログイン時に起動、ログイン時にチャットを開く、インターフェイスのサイズ、ガラス効果、言語、全設定の書き出しと読み込み | すべてのウィンドウ共通の 12 種類の配色、チャットの幅、フォント、行の高さ、背景画像 |
 | **モデルと権限** | **クイック質問** |
-| <img src="docs/screenshots/settings-model.png" width="420" alt="モデルと権限"> | <img src="docs/screenshots/settings-quick-ask.png" width="420" alt="クイック質問の設定"> |
+| <img src="docs/screenshots/ja/settings-model.png" width="420" alt="モデルと権限"> | <img src="docs/screenshots/ja/settings-quick-ask.png" width="420" alt="クイック質問の設定"> |
 | デフォルトのモデル、思考の深さ、権限モード | 質問の送り先、パネルの表示位置、アニメーション |
 | **ショートカットと音声** | **チャットのバックアップ** |
-| <img src="docs/screenshots/settings-shortcuts.png" width="420" alt="ショートカットと音声"> | <img src="docs/screenshots/settings-backup.png" width="420" alt="チャットのバックアップ"> |
+| <img src="docs/screenshots/ja/settings-shortcuts.png" width="420" alt="ショートカットと音声"> | <img src="docs/screenshots/ja/settings-backup.png" width="420" alt="チャットのバックアップ"> |
 | チャットを開くホットキー、Enter または ⌘Enter で送信、音声入力の言語 | チャット設定をすべて書き出し・読み込み。**API キーを含めることも可能**（そのファイルは大切に保管してください） |
 
 **ガラス効果**：*フル Liquid Glass* は Siri AI のように背後の画面を屈折させます。*すりガラス* はぼかすだけで、メモリの使用量が少なくなります。macOS ではシステム標準の不透明なコントロールに切り替わります。変更時はウィンドウを開き直す前に確認するので、生成中の回答が途中で切れることはありません。
@@ -273,24 +273,24 @@ macOS では、スイッチ、メニュー、ポップアップはシステム�
 「設定 → チャットペット」をオンにすると、キャラクターがチャットウィンドウの隅に座り、AI に合わせて「作業中」「あなたの返事待ち」「完了」と変わります。専用の場所があるので会話や入力欄を隠すことはなく、新しいチャットの画面では表示されません。
 
 <div align="center">
-<img src="docs/screenshots/chat-pet.png" width="860" alt="チャットウィンドウの隅のキャラクター">
+<img src="docs/screenshots/ja/chat-pet.png" width="860" alt="チャットウィンドウの隅のキャラクター">
 </div>
 
 ### ペットのスクリーンショット
 
 | キャラクターと状態 | 外観と位置 |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-characters.png" width="420" alt="キャラクターと状態"> | <img src="docs/screenshots/pet-position.png" width="420" alt="外観と位置"> |
+| <img src="docs/screenshots/ja/pet-characters.png" width="420" alt="キャラクターと状態"> | <img src="docs/screenshots/ja/pet-position.png" width="420" alt="外観と位置"> |
 | **表示するタイミング** | **セリフ** |
-| <img src="docs/screenshots/pet-when.png" width="420" alt="表示するタイミング"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="セリフ"> |
+| <img src="docs/screenshots/ja/pet-when.png" width="420" alt="表示するタイミング"> | <img src="docs/screenshots/ja/pet-lines.png" width="420" alt="セリフ"> |
 | **AI 連携** | **チャットペット** |
-| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 連携"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="チャットペット"> |
+| <img src="docs/screenshots/ja/settings-ai-connections.png" width="420" alt="AI 連携"> | <img src="docs/screenshots/ja/settings-chat-pet.png" width="420" alt="チャットペット"> |
 
 | うれしい | 作業中 |
 |:---:|:---:|
-| <img src="docs/screenshots/pet-happy.png" width="300" alt="うれしい"> | <img src="docs/screenshots/pet-working.png" width="300" alt="作業中"> |
+| <img src="docs/screenshots/ja/pet-happy.png" width="300" alt="うれしい"> | <img src="docs/screenshots/ja/pet-working.png" width="300" alt="作業中"> |
 
-*吹き出しのセリフは自由に編集できます（上の画像は日本語＋英語）。付属キャラクターのセリフは日本語＋中国語訳です。*
+*吹き出しのセリフは自由に編集できます（上の画像は日本語）。付属キャラクターのセリフは日本語＋中国語訳です。*
 
 <a name="upgrading"></a>
 

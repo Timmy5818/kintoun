@@ -176,6 +176,10 @@ mod files {
             _ => HEI,
         }
     }
+    /// 西里爾、希臘、擴充拉丁字母：中文字型裡這些字是全形的，會一個字一格
+    pub fn western(bold: bool) -> &'static [FontFile] {
+        if bold { &[("Helvetica.ttc", 1)] } else { &[("Helvetica.ttc", 0)] }
+    }
     pub const EMOJI: &[FontFile] = &[
         ("Apple Color Emoji.ttc", 0),
         ("Supplemental/Arial Unicode.ttf", 0),
@@ -213,6 +217,10 @@ mod files {
             (_, true) => HEI_B,
             _ => HEI,
         }
+    }
+    /// 西里爾、希臘、擴充拉丁字母：中文字型裡這些字是全形的，會一個字一格
+    pub fn western(bold: bool) -> &'static [FontFile] {
+        if bold { &[("segoeuib.ttf", 0)] } else { &[("segoeui.ttf", 0)] }
     }
     pub const EMOJI: &[FontFile] = &[("seguiemj.ttf", 0), ("seguisym.ttf", 0)];
 }
@@ -271,6 +279,7 @@ impl Fonts {
             1 => Self::open_list(files::family("mono", bold), bold),
             2 => Self::open_list(files::family("", bold), bold),
             3 => Self::open_list(files::EMOJI, false),
+            5 => Self::open_list(files::western(bold), bold),
             // 系統字型真的缺字時，內建台詞用的字還在
             _ => [
                 &include_bytes!("../assets/font/NotoSansJP-subset.ttf")[..],
@@ -301,7 +310,9 @@ impl Fonts {
             ],
             _ => &[(0, false), (2, false), (3, false), (4, false)],
         };
-        for (kind, bold) in order.iter().copied() {
+        let western = !st.code && matches!(ch as u32, 0x0100..=0x052F | 0x1E00..=0x1EFF);
+        let first: &[(u8, bool)] = if western { &[(5, st.bold)] } else { &[] };
+        for (kind, bold) in first.iter().chain(order).copied() {
             let g = self.group(kind, bold);
             for (i, f) in self.open[g].1.iter().enumerate() {
                 let id = f.font().map_or(0, |f| f.charmap().map(ch));
