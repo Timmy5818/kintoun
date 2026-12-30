@@ -9,6 +9,7 @@ import 'chat.dart';
 import 'clock.dart';
 import 'i18n.dart';
 import 'model.dart';
+import 'setup.dart';
 import 'shell.dart';
 import 'settings_chat.dart';
 import 'win_frame.dart';
@@ -44,6 +45,8 @@ Future<void> main() async {
     chatShots();
     return runApp(const QuickApp());
   }
+  // 安裝檔的畫面（Windows）
+  if (Platform.environment['KINTOUN_UI'] == 'setup') return startSetup();
   tickTest();
   pressTest();
   Bridge.on('init', (a) {

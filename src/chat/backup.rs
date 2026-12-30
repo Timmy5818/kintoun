@@ -115,7 +115,7 @@ pub fn export(out: &Path, cfg: &Config, with_keys: bool) -> Result<String, Strin
     }
 
     // 我們自己存的對話
-    let mut chats = 0;
+    let (mut chats, mut total) = (0, 0);
     if let Ok(rd) = fs::read_dir(config::dir().join("chats")) {
         for d in rd.flatten().filter(|d| d.path().is_dir()) {
             let src = d.file_name().to_string_lossy().into_owned();
@@ -130,8 +130,18 @@ pub fn export(out: &Path, cfg: &Config, with_keys: bool) -> Result<String, Strin
                 if !super::store::ok(id) {
                     continue;
                 }
+                // 匯入時有大小上限：放不下的先拿掉圖片，還是太大就不放，不然整份備份都還原不了
+                let mut b = fs::read(f.path()).map_err(io)?;
+                let big = |b: &[u8]| b.len() as u64 > MAX_ENTRY || total + b.len() > MAX_TOTAL - (200 << 20);
+                if big(&b) {
+                    b = no_images(&b).unwrap_or_default();
+                }
+                if b.is_empty() || big(&b) {
+                    continue;
+                }
+                total += b.len();
                 z.start_file(format!("chats/{src}/{n}"), opt).map_err(zerr)?;
-                z.write_all(&fs::read(f.path()).map_err(io)?).map_err(io)?;
+                z.write_all(&b).map_err(io)?;
                 chats += 1;
             }
         }
@@ -193,6 +203,17 @@ pub fn export(out: &Path, cfg: &Config, with_keys: bool) -> Result<String, Strin
         prefs.added.len(),
         if with_keys { format!("、{} 把金鑰", m.keys.len()) } else { String::new() }
     ))
+}
+
+/// 對話紀錄拿掉圖片，只留文字
+fn no_images(b: &[u8]) -> Option<Vec<u8>> {
+    let mut l: super::store::Log = serde_json::from_slice(b).ok()?;
+    for m in &mut l.messages {
+        if let Some(p) = m["parts"].as_array_mut() {
+            p.retain(|p| p["type"] != "image");
+        }
+    }
+    serde_json::to_vec(&l).ok()
 }
 
 fn read_entry(z: &mut zip::ZipArchive<fs::File>, i: usize) -> Result<(String, Vec<u8>), String> {
@@ -271,7 +292,7 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
     }
     let mut prefs: Prefs = serde_json::from_value(pv).map_err(|_| NOT.to_owned())?;
     // 備份可能是別人給的：不合規定的自訂來源（例如會被 ssh 當成選項的主機）直接拿掉，會執行指令的先停用
-    prefs.untrust();
+    prefs.untrust(&Prefs::load(), |id| m.keys.contains_key(id));
 
     // 金鑰放回鑰匙圈（只放備份裡有的來源）
     let mut keys = 0;
@@ -302,6 +323,9 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
         let _ = fs::copy(&file, file.with_extension("json.bak"));
     }
     prefs.save();
+    if let Some(e) = super::store::take_error() {
+        return Err(e);
+    }
 
     let s = m.settings;
     if !s.glass.is_empty() {
@@ -412,6 +436,13 @@ mod tests {
         assert_eq!(super::super::api::key("api-test1").as_deref(), Some("sk-secret"));
         super::super::api::set_key("api-test1", "").unwrap();
         let _ = fs::remove_file(out);
+    }
+
+    #[test]
+    fn big_chats_lose_only_their_images() {
+        let b = br#"{"title":"t","cwd":"","time":1,"messages":[{"role":"user","parts":[{"type":"image","source":{}},{"type":"text","text":"hi"}]}]}"#;
+        let l: super::super::store::Log = serde_json::from_slice(&no_images(b).unwrap()).unwrap();
+        assert_eq!(l.messages[0]["parts"], serde_json::json!([{"type":"text","text":"hi"}]));
     }
 
     #[test]

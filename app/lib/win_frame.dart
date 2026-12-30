@@ -79,7 +79,8 @@ class WinDrag extends StatelessWidget {
 class WinCaption extends StatelessWidget {
   final bool dark;
   final double height;
-  const WinCaption({super.key, required this.dark, this.height = 32});
+  final bool closeOnly;
+  const WinCaption({super.key, required this.dark, this.height = 32, this.closeOnly = false});
   @override
   Widget build(BuildContext context) {
     if (!Platform.isWindows) return const SizedBox.shrink();
@@ -87,7 +88,8 @@ class WinCaption extends StatelessWidget {
       valueListenable: winMax,
       builder: (context, max, _) => Row(mainAxisSize: MainAxisSize.min, children: [
         _CapBtn('', tr('最小化'), 'min', dark, height),
-        _CapBtn(max ? '' : '', tr(max ? '還原' : '最大化'), 'max', dark, height),
+        if (!closeOnly)
+          _CapBtn(max ? '' : '', tr(max ? '還原' : '最大化'), 'max', dark, height),
         _CapBtn('', tr('關閉'), 'close', dark, height, close: true),
       ]),
     );

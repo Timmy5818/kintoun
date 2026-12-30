@@ -398,22 +398,29 @@ pub fn components() -> (bool, bool) {
             _ => (true, true),
         };
     }
-    let dir = if cfg!(target_os = "macos") {
-        Some(PathBuf::from(
-            "/Library/Application Support/KumohaneAI/components",
-        ))
-    } else {
-        std::env::current_exe()
-            .ok()
-            .and_then(|e| e.parent().map(|d| d.join("components")))
-    };
-    let Some(d) = dir.filter(|d| d.is_dir()) else {
+    let Some(d) = marks().filter(|d| d.is_dir()) else {
         return (true, true);
     };
     match (d.join("pet").exists(), d.join("chat").exists()) {
         (false, false) => (true, true),
         x => x,
     }
+}
+
+/// 安裝檔放記號的資料夾
+fn marks() -> Option<PathBuf> {
+    if cfg!(target_os = "macos") {
+        return Some("/Library/Application Support/KumohaneAI/components".into());
+    }
+    Some(std::env::current_exe().ok()?.parent()?.join("components"))
+}
+
+/// 第一次打開：用安裝時選的語言
+fn first() -> Config {
+    let l = marks().and_then(|d| fs::read_to_string(d.join("lang")).ok()).unwrap_or_default();
+    let mut c = Config { lang: l.trim().into(), ..Config::default() };
+    c.sanitize(); // 空的、不認得的會變回跟著系統
+    c
 }
 
 /// 設定資料夾；測試時可用 KINTOUN_DIR 換地方
@@ -701,7 +708,7 @@ impl Config {
     /// 第二個值：是不是從 1.0 升級上來的（要檢查舊的 Claude Code 連動）
     pub fn load() -> (Self, bool) {
         let Ok(bytes) = fs::read(Self::path()) else {
-            return (Self::default(), false);
+            return (first(), false);
         };
         // 用 Windows 的記事本存過的檔案開頭會有 BOM（EF BB BF），JSON 讀不進去；先拿掉
         let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes);

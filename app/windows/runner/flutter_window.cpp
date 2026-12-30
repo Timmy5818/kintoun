@@ -57,7 +57,7 @@ LRESULT CALLBACK TopEdge(HWND h, UINT msg, WPARAM w, LPARAM l, UINT_PTR, DWORD_P
     HWND top = reinterpret_cast<HWND>(ref);
     POINT pt{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
     ScreenToClient(top, &pt);
-    if (!IsZoomed(top) && pt.y >= 0 && pt.y < FrameY(top) && !InCaption(top, pt.x)) return HTTRANSPARENT;
+    if ((GetWindowLong(top, GWL_STYLE) & WS_MAXIMIZEBOX) && !IsZoomed(top) && pt.y >= 0 && pt.y < FrameY(top) && !InCaption(top, pt.x)) return HTTRANSPARENT;
   }
   return DefSubclassProc(h, msg, w, l);
 }
@@ -131,6 +131,10 @@ bool FlutterWindow::OnCreate() {
       // 有回答了：搬到螢幕中間偏上（跟 Siri 一樣），之後都留在那
       if (num("screen") > 0) quick_screen_ = true;
       Fit(num("w"), num("h"), m == "setup");
+      if (num("fixed") > 0) {
+        // 安裝畫面：大小固定，不能拉、不能放到最大
+        SetWindowLongPtr(GetHandle(), GWL_STYLE, GetWindowLongPtr(GetHandle(), GWL_STYLE) & ~WS_MAXIMIZEBOX);
+      }
       if (m == "setup") {
         Show();
         Front();
@@ -228,6 +232,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       break;
     case WM_NCHITTEST:
       if (frame_) {
+        if (!(GetWindowLong(hwnd, GWL_STYLE) & WS_MAXIMIZEBOX)) return HTCLIENT;
         const LRESULT hit = DefWindowProc(hwnd, message, wparam, lparam);
         if (hit != HTCLIENT) return hit;
         POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};

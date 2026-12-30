@@ -47,10 +47,9 @@ pub fn load(source: &str, id: &str) -> Option<Log> {
     serde_json::from_slice(&fs::read(file(source, id)?).ok()?).ok()
 }
 
-pub fn save(source: &str, id: &str, log: &Log) {
-    if let (Some(f), Ok(b)) = (file(source, id), serde_json::to_vec(log)) {
-        write(&f, &b);
-    }
+pub fn save(source: &str, id: &str, log: &Log) -> bool {
+    let (Some(f), Ok(b)) = (file(source, id), serde_json::to_vec(log)) else { return false };
+    write(&f, &b)
 }
 
 /// 上次存檔失敗的原因；聊天視窗會拿走並顯示出來

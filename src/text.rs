@@ -360,6 +360,11 @@ fn complex(c: char) -> Option<Script> {
     })
 }
 
+/// 阿拉伯文、波斯文自己的數字：在由右到左的句子裡，數字還是由左到右
+fn arabic_digit(c: char) -> bool {
+    matches!(c, '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}')
+}
+
 fn rtl(c: char) -> bool {
     complex(c) == Some(Script::Arabic)
 }
@@ -367,6 +372,8 @@ fn rtl(c: char) -> bool {
 /// 一行裡不能再拆的一小塊：一個字，或一個阿拉伯文的詞
 struct Unit {
     glyphs: Vec<Glyph>,
+    /// 括號：放在由右到左的地方要左右相反
+    flip: Option<Vec<Glyph>>,
     w: f32,
     ruby: bool,
     /// Some(true)＝由右到左；None＝空白和標點，跟著旁邊的走
@@ -382,7 +389,7 @@ fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, 
     let i = fonts.open[g].1.iter().position(|f| {
         f.font().is_some_and(|f| word.chars().all(|c| matches!(c, '\u{200c}' | '\u{200d}') || f.charmap().map(c) != 0))
     })?;
-    let right = script == Script::Arabic;
+    let right = script == Script::Arabic && !word.chars().all(arabic_digit);
     let mut shaper = ctx
         .builder(fonts.open[g].1[i].font()?)
         .script(script)
@@ -402,7 +409,7 @@ fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, 
                 g
             })
             .collect();
-        out.push(Unit { glyphs, w, ruby: false, rtl: Some(right), stay: false });
+        out.push(Unit { glyphs, flip: None, w, ruby: false, rtl: Some(right), stay: false });
     });
     if matches!(script, Script::Khmer | Script::Myanmar) {
         return Some(out);
@@ -411,7 +418,7 @@ fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, 
     if right {
         out.reverse();
     }
-    let mut one = Unit { glyphs: vec![], w: 0.0, ruby: false, rtl: Some(right), stay: false };
+    let mut one = Unit { glyphs: vec![], flip: None, w: 0.0, ruby: false, rtl: Some(right), stay: false };
     for u in out {
         one.glyphs.extend(u.glyphs.into_iter().map(|g| Glyph { x: g.x + one.w, ..g }));
         one.w += u.w;
@@ -439,6 +446,11 @@ fn visual(units: Vec<Unit>, right: bool) -> Vec<Unit> {
     }
     for r in runs.iter_mut().filter(|r| r.0) {
         r.1.reverse();
+        for u in &mut r.1 {
+            if let Some(g) = u.flip.take() {
+                u.glyphs = g;
+            }
+        }
     }
     if right {
         runs.reverse();
@@ -498,23 +510,25 @@ fn no_start(c: char) -> bool {
     "、。，．！？：；）」』】》〉・ーぁぃぅぇぉっゃゅょァィゥェォッャュョ…,.!?:;)]}".contains(c)
 }
 
-/// 一個字（或標了假名的詞）排成一塊
-fn unit(fonts: &mut Fonts, it: &Item, heading: bool, size: f32, right: bool) -> Unit {
-    let bold = |st: Style| Style { bold: st.bold || heading, ..st };
-    let mirror = |c: char| match c {
-        _ if !right => c,
+fn mirror(c: char) -> Option<char> {
+    Some(match c {
         '(' => ')',
         ')' => '(',
         '[' => ']',
         ']' => '[',
         '«' => '»',
         '»' => '«',
-        c => c,
-    };
+        _ => return None,
+    })
+}
+
+/// 一個字（或標了假名的詞）排成一塊
+fn unit(fonts: &mut Fonts, it: &Item, heading: bool, size: f32) -> Unit {
+    let bold = |st: Style| Style { bold: st.bold || heading, ..st };
     let gs: Vec<_> = it
         .base
         .iter()
-        .map(|(c, st)| (bold(*st), advance(fonts, mirror(*c), bold(*st), size)))
+        .map(|(c, st)| (bold(*st), advance(fonts, *c, bold(*st), size)))
         .collect();
     let base_w: f32 = gs.iter().map(|g| g.1.1).sum();
     let rs: Vec<_> = it
@@ -537,8 +551,14 @@ fn unit(fonts: &mut Fonts, it: &Item, heading: bool, size: f32, right: bool) -> 
         x += adv;
     }
     let first = it.base.first().map_or(' ', |b| b.0);
+    let flip = mirror(first).filter(|_| it.base.len() == 1).map(|c| {
+        let st = bold(it.base[0].1);
+        let (at, adv) = advance(fonts, c, st, size);
+        vec![Glyph { x: 0.0, up: 0.0, size, at, st, adv }]
+    });
     Unit {
         glyphs,
+        flip,
         w,
         ruby,
         rtl: first.is_alphanumeric().then_some(false),
@@ -564,7 +584,7 @@ fn layout(fonts: &mut Fonts, paras: &[Para], size: f32, max_w: f32) -> Vec<Row> 
                 let word: String = p.items[i..]
                     .iter()
                     .map_while(|it| it.base.first().filter(|b| it.ruby.is_empty() && b.1 == st))
-                    .map_while(|b| (complex(b.0) == Some(script) || matches!(b.0, '\u{200c}' | '\u{200d}')).then_some(b.0))
+                    .map_while(|b| (complex(b.0) == Some(script) && arabic_digit(b.0) == arabic_digit(c) || matches!(b.0, '\u{200c}' | '\u{200d}')).then_some(b.0))
                     .collect();
                 let bold = Style { bold: st.bold || p.heading, ..st };
                 if let Some(u) = shape(fonts, &mut ctx, &word, script, bold, size) {
@@ -573,7 +593,7 @@ fn layout(fonts: &mut Fonts, paras: &[Para], size: f32, max_w: f32) -> Vec<Row> 
                     continue;
                 }
             }
-            units.push(unit(fonts, &p.items[i], p.heading, size, right));
+            units.push(unit(fonts, &p.items[i], p.heading, size));
             i += 1;
         }
         let mut lines: Vec<(f32, Vec<Unit>)> = vec![(indent, vec![])];
@@ -753,7 +773,7 @@ mod tests {
     #[test]
     fn joined_scripts() {
         let line = |t: &str| Line { text: t.into(), font: String::new(), size: 30, color: "#000000".into() };
-        let words = ["حان وقت الجد (3 مرات)!", "اب سنجیدہ ہونے کا وقت ہے!", "अब गंभीर होने का समय है!", "এবার মন দিয়ে কাজ!", "ដល់ពេលយកចិត្តទុកដាក់ហើយ!", "အလုပ်လုပ်ချိန်ရောက်ပြီ!"];
+        let words = ["حان وقت (Claude (beta) Code) ۲۰۲۶ الجد (3 مرات)!", "اب سنجیدہ ہونے کا وقت ہے!", "अब गंभीर होने का समय है!", "এবার মন দিয়ে কাজ!", "ដល់ពេលយកចិត្តទុកដាក់ហើយ!", "အလုပ်လုပ်ချိန်ရောက်ပြီ!"];
         for (i, w) in words.iter().enumerate() {
             let p = draw(&line(w), false, 2.0, 300.0);
             // KINTOUN_TEXT_OUT=資料夾：存成圖用眼睛看
@@ -766,7 +786,7 @@ mod tests {
             assert!(p.px.as_chunks::<4>().0.iter().filter(|c| c[3] > 128).count() > 500, "{w}");
         }
         // 由右到左：先讀到的在右邊；裡面的數字還是由左到右
-        let u = |rtl, w| Unit { glyphs: vec![], w, ruby: false, rtl, stay: false };
+        let u = |rtl, w| Unit { glyphs: vec![], flip: None, w, ruby: false, rtl, stay: false };
         let v = visual(vec![u(Some(true), 1.0), u(None, 2.0), u(Some(false), 3.0), u(Some(false), 4.0), u(None, 5.0)], true);
         assert_eq!(v.iter().map(|u| u.w).collect::<Vec<_>>(), [5.0, 3.0, 4.0, 2.0, 1.0]);
     }

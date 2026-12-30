@@ -61,11 +61,12 @@ fn endpoint(url: &str) -> String {
     }
 }
 
-/// 我們存的對話 → OpenAI 的 messages（只拿文字；最新一則可以帶圖片）
+/// 我們存的對話 → OpenAI 的 messages。以前的圖片只送有回答過的：AI 不收的圖不能一直卡在對話裡
 pub fn messages(history: &[Value], text: &str, images: &[Value]) -> Vec<Value> {
     let mut out: Vec<Value> = history
         .iter()
-        .filter_map(|m| {
+        .enumerate()
+        .filter_map(|(i, m)| {
             let role = m["role"].as_str()?;
             let t: Vec<&str> = m["parts"]
                 .as_array()?
@@ -73,7 +74,8 @@ pub fn messages(history: &[Value], text: &str, images: &[Value]) -> Vec<Value> {
                 .filter(|p| p["type"] == "text")
                 .filter_map(|p| p["text"].as_str())
                 .collect();
-            let pics: Vec<Value> = m["parts"].as_array()?.iter().filter(|p| p["type"] == "image").cloned().collect();
+            let answered = history.get(i + 1).is_some_and(|n| n["role"] == "assistant");
+            let pics: Vec<Value> = m["parts"].as_array()?.iter().filter(|p| answered && p["type"] == "image").cloned().collect();
             (!t.is_empty()).then(|| json!({"role": role, "content": content(&t.join("\n\n"), &pics)}))
         })
         .collect();
@@ -180,6 +182,8 @@ pub fn start(
                 return;
             }
             match line {
+                // 說完了就不用等對方關連線：有的伺服器關得不乾淨，會被當成中斷
+                Ok(l) if l.strip_prefix("data:").is_some_and(|d| d.trim() == "[DONE]") => break,
                 Ok(l) => {
                     if let Some(t) = sse_text(&l) {
                         got(Ev::Text(t));
@@ -227,7 +231,9 @@ mod tests {
         assert_eq!(m.len(), 3);
         assert_eq!(m[1]["content"], "b");
         let pic = json!({"type": "image", "source": {"media_type": "image/png", "data": "AA"}});
-        let m = messages(&[json!({"role": "user", "parts": [pic, {"type": "text", "text": "看"}]})], "c", &[]);
+        let asked = json!({"role": "user", "parts": [pic, {"type": "text", "text": "看"}]});
+        assert_eq!(messages(std::slice::from_ref(&asked), "c", &[])[0]["content"], "看"); // 沒回答過：圖不再送
+        let m = messages(&[asked, json!({"role": "assistant", "parts": [{"type": "text", "text": "好"}]})], "c", &[]);
         assert_eq!(m[0]["content"][0]["image_url"]["url"], "data:image/png;base64,AA");
         assert_eq!(m[0]["content"][1]["text"], "看");
     }

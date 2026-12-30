@@ -407,7 +407,7 @@ impl Settings {
     /// 把聊天設定整份送回畫面（有錯誤時順便帶上）
     fn chat_reply(&mut self, error: Option<String>) {
         let mut v = crate::chat::describe();
-        v["error"] = json!(error);
+        v["error"] = json!(error.or_else(crate::chat::store::take_error));
         self.call("chatPrefs", &v);
     }
 

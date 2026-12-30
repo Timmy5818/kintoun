@@ -18,7 +18,7 @@ mod git;
 mod history;
 pub mod prefs;
 pub mod remote;
-mod store;
+pub mod store;
 mod tools;
 
 use crate::{
@@ -831,6 +831,7 @@ impl Chat {
         // ponytail: 兩邊在同一瞬間存檔還是會少一則，真的遇到再加鎖
         let more = store::load(&src.id, &id).and_then(|l| store::merge(&l.messages, &self.cur.msgs, self.cur.saved));
         let changed = more.is_some();
+        let log_len = more.as_ref().map_or(0, |m| m.len() - self.cur.msgs.len().saturating_sub(self.cur.saved));
         if let Some(m) = more {
             self.cur.msgs = m;
         }
@@ -840,8 +841,12 @@ impl Chat {
             time: store::now(),
             messages: self.cur.msgs.clone(),
         };
-        store::save(&src.id, &id, &log);
-        self.cur.saved = self.cur.msgs.len();
+        // 沒存成功就不能算存過，不然下次會蓋掉別的視窗加的
+        if store::save(&src.id, &id, &log) {
+            self.cur.saved = self.cur.msgs.len();
+        } else if changed {
+            self.cur.saved = log_len;
+        }
         if changed {
             self.show_history();
         }
@@ -1316,7 +1321,17 @@ impl Chat {
     fn fresh(&mut self) {
         let disk = std::fs::read(prefs::Prefs::file()).unwrap_or_default();
         if !disk.is_empty() && disk != serde_json::to_vec_pretty(&self.prefs).unwrap_or_default() {
-            self.prefs = prefs::Prefs::load();
+            self.take_prefs();
+        }
+    }
+
+    /// 換成硬碟上的設定。目前的來源在新設定裡不見了：先用舊的設定把回答到一半的存起來
+    fn take_prefs(&mut self) {
+        let old = std::mem::replace(&mut self.prefs, prefs::Prefs::load());
+        if self.source(&self.cur.source).is_none() {
+            let new = std::mem::replace(&mut self.prefs, old);
+            self.flush_live();
+            self.prefs = new;
         }
     }
 
@@ -1787,7 +1802,7 @@ pub fn run(mode: &str) {
             let mine = serde_json::to_vec_pretty(&chat.prefs).unwrap_or_default();
             if seen != mine {
                 let old = (chat.prefs.model.clone(), chat.prefs.effort.clone(), chat.prefs.mode.clone());
-                chat.prefs = prefs::Prefs::load();
+                chat.take_prefs();
                 // 設定視窗改了預設模型／思考／權限：下面的選單跟著換，正在跑的 claude 下次送出時用新的
                 if old != (chat.prefs.model.clone(), chat.prefs.effort.clone(), chat.prefs.mode.clone()) {
                     chat.ui.call("opts", &chat.opts_json());

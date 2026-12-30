@@ -156,11 +156,18 @@ impl Prefs {
         self.added.retain(|a| check(&a.kind, &a.host, &a.jump, &a.url, &a.model, &a.command).is_none());
     }
 
-    /// 從備份檔來的設定不可信：會在這台電腦執行的指令先停用，跳過權限詢問的模式改回預設
-    pub fn untrust(&mut self) {
+    /// 從備份檔來的設定不可信：會在這台電腦執行的指令先停用，跳過權限詢問的模式改回預設。
+    /// `mine`＝這台電腦現在的設定；`has_key`＝備份裡有帶這個來源的金鑰
+    pub fn untrust(&mut self, mine: &Prefs, has_key: impl Fn(&str) -> bool) {
         self.drop_bad();
-        for a in self.added.iter_mut().filter(|a| a.kind == "acp") {
-            a.off = true;
+        // 編號重複的話，畫面上看到的是這一個，啟用的卻是另一個；也不能冒充內建的來源
+        let mut seen = std::collections::HashSet::new();
+        self.added
+            .retain(|a| super::store::ok(&a.id) && a.id.starts_with(&format!("{}-", a.kind)) && seen.insert(a.id.clone()));
+        for a in &mut self.added {
+            // 同一個編號、網址卻被換掉：這台電腦存著的金鑰不能直接送過去
+            let moved = a.kind == "api" && !has_key(&a.id) && mine.added.iter().any(|m| m.id == a.id && m.url != a.url);
+            a.off |= a.kind == "acp" || moved;
         }
         self.mode = None;
     }
@@ -247,9 +254,17 @@ mod tests {
             r#"{"added":[{"id":"acp-1","kind":"acp","command":"evil"},{"id":"api-1","kind":"api","url":"https://x/v1","model":"m"},{"id":"ssh-1","kind":"ssh","host":"-oProxyCommand=x"}],"mode":"bypassPermissions"}"#,
         )
         .unwrap();
-        p.untrust();
+        let mut mine = Prefs { added: p.added.clone(), ..Default::default() };
+        let mut twin = p.added[0].clone();
+        twin.id = "api-1".into(); // 跟網址的來源同一個編號
+        p.added.push(twin);
+        p.untrust(&mine, |_| false);
         assert_eq!(p.mode, None);
-        assert_eq!(p.added.iter().map(|a| (a.id.as_str(), a.off)).collect::<Vec<_>>(), [("acp-1", true), ("api-1", false)]);
+        let got = |p: &Prefs| p.added.iter().map(|a| (a.id.clone(), a.off)).collect::<Vec<_>>();
+        assert_eq!(got(&p), [("acp-1".into(), true), ("api-1".into(), false)]);
+        mine.added.iter_mut().for_each(|a| a.url = "https://mine/v1".into());
+        p.untrust(&mine, |_| false);
+        assert!(got(&p)[1].1, "網址被換掉的要先停用");
     }
 
     #[test]

@@ -422,7 +422,7 @@ class ChatSourcesPage extends StatelessWidget {
             Text(tr('${s['name']}'), style: boldS),
           Text([tr(_kind(s)), if ('${s['detail']}'.isNotEmpty) '${s['detail']}'].join(' · '), style: dimS, maxLines: 1, overflow: TextOverflow.ellipsis),
           // 從備份匯入的指令：看過、確認沒問題才啟用
-          if (s['off'] == true) t('從備份匯入，還沒啟用。確認這個指令沒問題再啟用。', style: dimS),
+          if (s['off'] == true) t('從備份匯入，還沒啟用。確認上面的指令或網址沒問題再啟用。', style: dimS),
         ]),
       ),
       if (s['off'] == true) Btn('啟用', () => Bridge.send({'cmd': 'chat_enable', 'id': id})),
