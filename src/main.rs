@@ -247,7 +247,7 @@ impl App {
     fn start(&mut self, el: &ActiveEventLoop) {
         let attr = platform::window_attributes(
             Window::default_attributes()
-                .with_title("Goku Pet")
+                .with_title("Kumohane AI")
                 .with_decorations(false)
                 .with_transparent(cfg!(target_os = "macos")) // Windows 用分層視窗，不靠 winit
                 .with_resizable(false)

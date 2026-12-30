@@ -176,6 +176,8 @@ struct Cur {
     theirs: bool,
     /// theirs 的內容讀進來了沒
     loaded: bool,
+    /// 前幾則已經存在硬碟上；硬碟比這個多，就是別的視窗加的
+    saved: usize,
 }
 
 impl Cur {
@@ -192,6 +194,7 @@ impl Cur {
             answering: false,
             theirs: false,
             loaded: false,
+            saved: 0,
         }
     }
 }
@@ -277,6 +280,34 @@ pub(crate) fn which(name: &str, path: Option<&str>) -> Option<PathBuf> {
     dirs.iter()
         .flat_map(|d| names.iter().map(move |n| d.join(n)))
         .find(|f| f.is_file())
+}
+
+/// 「這次對話都允許」記住的是什麼：一般工具記名稱；執行指令只記住同一個指令，不能一次放行全部
+fn allow_key(tool: &str, input: &Value) -> String {
+    match (tool, input["command"].as_str()) {
+        ("Bash" | "PowerShell", c) => format!("{tool}\n{}", c.unwrap_or("")),
+        _ => tool.to_owned(),
+    }
+}
+
+/// 先前聊過的內容，給接不上舊對話的 AI 看；太長只留後面
+fn transcript(msgs: &[Value]) -> String {
+    const MAX: usize = 20_000;
+    let t: Vec<String> = msgs
+        .iter()
+        .filter_map(|m| {
+            let who = if m["role"] == "user" { "User" } else { "Assistant" };
+            let t: Vec<&str> = m["parts"].as_array()?.iter().filter_map(|p| p["text"].as_str()).collect();
+            (!t.is_empty()).then(|| format!("{who}: {}", t.join("\n")))
+        })
+        .collect();
+    if t.is_empty() {
+        return String::new();
+    }
+    let t = t.join("\n\n");
+    let skip = t.chars().count().saturating_sub(MAX);
+    let t: String = t.chars().skip(skip).collect();
+    format!("Earlier messages in this conversation, for context only:\n\n{t}\n\n---\nThe new message follows.")
 }
 
 fn split_key(key: &str) -> (&str, &str) {
@@ -367,7 +398,9 @@ pub fn quick_list() -> Value {
 pub fn describe() -> Value {
     let p = prefs::Prefs::load();
     let path = claude::login_path();
-    let list: Vec<Value> = all_sources(&p, path.as_deref())
+    let mut all = p.clone(); // 還沒啟用的也要列出來
+    all.added.iter_mut().for_each(|a| a.off = false);
+    let list: Vec<Value> = all_sources(&all, path.as_deref())
         .into_iter()
         .map(|s| {
             let custom = p.sources.get(&s.id).cloned().unwrap_or_default();
@@ -379,6 +412,7 @@ pub fn describe() -> Value {
                 "symbol": s.symbol,
                 "image": custom.icon,
                 "removable": s.removable,
+                "off": added.is_some_and(|a| a.off),
                 "kind": added.map(|a| a.kind.clone()).unwrap_or_else(|| "builtin".into()),
                 "detail": added.map(|a| match a.kind.as_str() {
                     "ssh" => if a.jump.is_empty() { a.host.clone() } else { format!("{}（經過 {}）", a.host, a.jump) },
@@ -451,7 +485,7 @@ fn all_sources(prefs: &prefs::Prefs, path: Option<&str>) -> Vec<Source> {
                 removable: false,
             });
         }
-        for a in &prefs.added {
+        for a in prefs.added.iter().filter(|a| !a.off) {
             let backend = match a.kind.as_str() {
                 "ssh" => Backend::Claude(Some(remote::Ssh {
                     host: a.host.clone(),
@@ -736,6 +770,13 @@ impl Chat {
         self.untell_pet();
         // 正在產生的回覆先存起來
         self.flush_live();
+        if self.cur.answering {
+            match &mut self.cur.run {
+                Some(Runner::Claude(r)) => r.kill_tree(),
+                Some(Runner::Acp(a)) => a.kill_tree(),
+                _ => {}
+            }
+        }
         self.cur.run = None; // 關掉程式
         self.cur.answering = false;
         for (_, p) in std::mem::take(&mut self.asks) {
@@ -786,6 +827,13 @@ impl Chat {
         if !src.stored() || self.cur.theirs {
             return;
         }
+        // 聊天視窗和快速提問可能同時開著同一段：先把對方加的接進來，不要蓋掉
+        // ponytail: 兩邊在同一瞬間存檔還是會少一則，真的遇到再加鎖
+        let more = store::load(&src.id, &id).and_then(|l| store::merge(&l.messages, &self.cur.msgs, self.cur.saved));
+        let changed = more.is_some();
+        if let Some(m) = more {
+            self.cur.msgs = m;
+        }
         let log = store::Log {
             title: self.cur.title.clone(),
             cwd: self.cur.cwd.clone(),
@@ -793,16 +841,21 @@ impl Chat {
             messages: self.cur.msgs.clone(),
         };
         store::save(&src.id, &id, &log);
+        self.cur.saved = self.cur.msgs.len();
+        if changed {
+            self.show_history();
+        }
     }
 
     fn ask(&mut self, tool: String, input: Value, p: Pending) {
+        #[cfg(debug_assertions)]
         if let Ok(v) = std::env::var("KINTOUN_CHAT_AUTO") {
             // 開發用：KINTOUN_CHAT_AUTO=allow|deny 自動回答（測試權限詢問有沒有接通）
             eprintln!("auto-{v} {tool}");
             self.reply(p, if v == "allow" { "allow" } else { "deny" });
             return;
         }
-        if self.allowed.contains(&tool) {
+        if self.allowed.contains(&allow_key(&tool, &input)) {
             return self.reply(p, "always");
         }
         // 快速提問已經收起來（點到外面或按了放大），AI 還在跑卻要問權限：把視窗叫回來讓使用者回答，
@@ -881,7 +934,16 @@ impl Chat {
                     self.cur.round = 0;
                 }
             }
+            Event::Ai(g, claude::Ev::Note(t)) if g == self.cur.round => self.ui.call("toast", &json!(t)),
             Event::Ai(g, ev) if g == self.cur.round => {
+                // AI 還沒回答完就結束了：把原因說出來，不要只是停在那裡
+                let ev = match ev {
+                    claude::Ev::Exited(e) if self.cur.answering => {
+                        self.cur.run = None;
+                        claude::Ev::Done { cost: 0.0, error: Some(e.unwrap_or_else(|| "AI 沒有回答完就結束了".into())) }
+                    }
+                    e => e,
+                };
                 acp::record(&mut self.cur.live, &ev);
                 match &ev {
                     claude::Ev::Session(id) => {
@@ -890,6 +952,7 @@ impl Chat {
                             // 編號本來就是 AI 工具的
                         } else if stored {
                             // 紀錄檔用我們自己的編號；AI 的 session 編號記下來，下次接著聊
+                            self.fresh();
                             if let Some(our) = &self.cur.id {
                                 self.prefs
                                     .acp
@@ -942,23 +1005,24 @@ impl Chat {
                             self.source(&self.cur.source).map(|s| s.backend),
                             Some(Backend::Claude(_))
                         ) {
+                            self.fresh();
                             self.prefs.commands = commands.clone();
                             self.prefs.save();
                         }
                     }
-                    claude::Ev::Exited => {
+                    claude::Ev::Exited(_) => {
                         self.flush_live();
                         self.cur.run = None;
                     }
                     _ => {}
                 }
-                if matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
+                if matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited(_)) {
                     if self.cur.answering && !matches!(ev, claude::Ev::Done { error: None, .. }) {
                         self.untell_pet();
                     }
                     self.cur.answering = false;
                 }
-                if self.leaving && matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited) {
+                if self.leaving && matches!(ev, claude::Ev::Done { .. } | claude::Ev::Exited(_)) {
                     if let Some(k) = self.key().filter(|_| !self.quiet) {
                         open_in_chat(&k);
                     }
@@ -1067,6 +1131,9 @@ impl Chat {
                 c.current_dir(&cwd);
                 // 接續：用上次記下的 ACP session 編號；AI 工具自己存的對話，編號就是它的
                 let theirs = self.cur.theirs;
+                // 剛送出的那句不算先前的內容
+                let old = self.cur.msgs.len().saturating_sub(1);
+                let before = if theirs { String::new() } else { transcript(&self.cur.msgs[..old]) };
                 let resume = self.cur.id.as_ref().and_then(|id| {
                     if theirs {
                         Some(id.clone())
@@ -1075,7 +1142,7 @@ impl Chat {
                     }
                 });
                 Runner::Acp(
-                    acp::Acp::start(c, &cwd, resume.as_deref(), theirs, got).map_err(|e| e.to_string())?,
+                    acp::Acp::start(c, &cwd, resume.as_deref(), theirs, before, got).map_err(|e| e.to_string())?,
                 )
             }
             Backend::Api { .. } => return Ok(()), // 每一句話各自送出
@@ -1114,8 +1181,18 @@ impl Chat {
                 self.cur.run = None;
             }
         }
+        let local = matches!(src.backend, Backend::Claude(None) | Backend::Acp(_));
+        // 專案資料夾不見了：停下來，不能跑到家目錄去改檔案
+        if local && !self.cur.cwd.is_empty() && !std::path::Path::new(&self.cur.cwd).is_dir() {
+            let e = format!("找不到專案資料夾：{}", self.cur.cwd);
+            self.ui.call("ev", &json!({"kind": "done", "error": e}));
+            return;
+        }
         self.cur.answering = true;
-        let (text, blocks) = claude::attach(&files, &text);
+        let (text, blocks, lost) = claude::attach(&files, &text, local);
+        if !lost.is_empty() {
+            self.ui.call("toast", &json!(format!("這個 AI 讀不到這些檔案：{}", lost.join(", "))));
+        }
         let (sid, cwd) = (self.cur.source.clone(), self.cur.cwd.clone());
         self.prefs.used(&sid, &cwd);
         self.prefs.save();
@@ -1124,9 +1201,9 @@ impl Chat {
                 self.cur.id = Some(store::new_id());
                 self.cur.title = text.lines().next().unwrap_or("").chars().take(80).collect();
             }
-            self.cur
-                .msgs
-                .push(json!({"role": "user", "parts": [{"type": "text", "text": text}]}));
+            let mut parts = blocks.clone();
+            parts.push(json!({"type": "text", "text": text}));
+            self.cur.msgs.push(json!({"role": "user", "parts": parts}));
             self.save_log();
             self.sessions();
         }
@@ -1221,6 +1298,7 @@ impl Chat {
                     let log = log.unwrap_or_default();
                     self.cur = Cur::new(sid, log.cwd);
                     self.cur.title = title.unwrap_or(log.title);
+                    self.cur.saved = log.messages.len();
                     self.cur.msgs = log.messages;
                 }
             },
@@ -1234,12 +1312,16 @@ impl Chat {
         }
     }
 
-    fn cmd(&mut self, c: Cmd) {
-        // 設定視窗剛改過 chat.json（還沒被每秒的檢查看到）：先讀新的，免得等一下存檔把它蓋掉
+    /// 別的視窗剛改過 chat.json（還沒被每秒的檢查看到）：先讀新的，免得等一下存檔把它蓋掉
+    fn fresh(&mut self) {
         let disk = std::fs::read(prefs::Prefs::file()).unwrap_or_default();
         if !disk.is_empty() && disk != serde_json::to_vec_pretty(&self.prefs).unwrap_or_default() {
             self.prefs = prefs::Prefs::load();
         }
+    }
+
+    fn cmd(&mut self, c: Cmd) {
+        self.fresh();
         match c {
             Cmd::Ready => {
                 self.ui.call("config", &ui_config());
@@ -1503,9 +1585,9 @@ impl Chat {
             Cmd::Answer { id, choice } => {
                 if let Some(p) = self.asks.remove(&id) {
                     if choice == "always" {
-                        // 記住工具名稱：同一段對話再問就直接放行
+                        // 記住工具（指令要一模一樣）：同一段對話再問就直接放行
                         let tool = match &p {
-                            Pending::Mcp(a) => a.tool.clone(),
+                            Pending::Mcp(a) => allow_key(&a.tool, &a.input),
                             Pending::Acp { .. } => String::new(),
                         };
                         if !tool.is_empty() {
@@ -1674,6 +1756,9 @@ pub fn run(mode: &str) {
                 chat.tell_running();
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+        if let Some(e) = store::take_error() {
+            chat.ui.call("toast", &json!(e));
         }
         // 換了玻璃效果：先讓出單一視窗的位置（拿掉埠檔、關掉畫面），再開新的回到同一段對話
         if chat.restart && !quick {

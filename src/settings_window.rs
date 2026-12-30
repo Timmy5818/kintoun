@@ -132,6 +132,10 @@ enum Cmd {
     ChatRemove {
         id: String,
     },
+    /// 啟用從備份匯入的指令來源
+    ChatEnable {
+        id: String,
+    },
     ChatRename {
         id: String,
         name: String,
@@ -328,7 +332,7 @@ impl Settings {
             Err(e) => {
                 rfd::MessageDialog::new()
                     .set_level(rfd::MessageLevel::Error)
-                    .set_title("Goku Pet")
+                    .set_title("Kumohane AI")
                     .set_description(format!(
                         "設定視窗打不開，請重新安裝。\nCould not open the settings window. Please reinstall.\n\n{e}"
                     ))
@@ -555,6 +559,10 @@ impl Settings {
             Cmd::ChatRemove { id } => {
                 let mut p = crate::chat::prefs::Prefs::load();
                 p.remove_source(&id);
+                self.chat_reply(None);
+            }
+            Cmd::ChatEnable { id } => {
+                crate::chat::prefs::Prefs::load().enable(&id);
                 self.chat_reply(None);
             }
             Cmd::ChatRename { id, name } => {

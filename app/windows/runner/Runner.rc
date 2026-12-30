@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Goku Pet" "\0"
-            VALUE "FileDescription", "Goku Pet Settings" "\0"
+            VALUE "CompanyName", "Kumohane AI" "\0"
+            VALUE "FileDescription", "Kumohane AI Settings" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "kumohane_settings" "\0"
             VALUE "LegalCopyright", "Unofficial non-commercial fan work" "\0"
             VALUE "OriginalFilename", "kumohane_settings.exe" "\0"
-            VALUE "ProductName", "Goku Pet" "\0"
+            VALUE "ProductName", "Kumohane AI" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

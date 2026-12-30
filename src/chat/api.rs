@@ -73,23 +73,28 @@ pub fn messages(history: &[Value], text: &str, images: &[Value]) -> Vec<Value> {
                 .filter(|p| p["type"] == "text")
                 .filter_map(|p| p["text"].as_str())
                 .collect();
-            (!t.is_empty()).then(|| json!({"role": role, "content": t.join("\n\n")}))
+            let pics: Vec<Value> = m["parts"].as_array()?.iter().filter(|p| p["type"] == "image").cloned().collect();
+            (!t.is_empty()).then(|| json!({"role": role, "content": content(&t.join("\n\n"), &pics)}))
         })
         .collect();
-    if images.is_empty() {
-        out.push(json!({"role": "user", "content": text}));
-    } else {
-        let mut c: Vec<Value> = images
-            .iter()
-            .map(|b| {
-                let s = &b["source"];
-                json!({"type": "image_url", "image_url": {"url": format!("data:{};base64,{}", s["media_type"].as_str().unwrap_or("image/png"), s["data"].as_str().unwrap_or(""))}})
-            })
-            .collect();
-        c.push(json!({"type": "text", "text": text}));
-        out.push(json!({"role": "user", "content": c}));
-    }
+    out.push(json!({"role": "user", "content": content(text, images)}));
     out
+}
+
+/// 只有文字就是一個字串；有圖片就排在文字前面
+fn content(text: &str, images: &[Value]) -> Value {
+    if images.is_empty() {
+        return json!(text);
+    }
+    let mut c: Vec<Value> = images
+        .iter()
+        .map(|b| {
+            let s = &b["source"];
+            json!({"type": "image_url", "image_url": {"url": format!("data:{};base64,{}", s["media_type"].as_str().unwrap_or("image/png"), s["data"].as_str().unwrap_or(""))}})
+        })
+        .collect();
+    c.push(json!({"type": "text", "text": text}));
+    json!(c)
 }
 
 /// 串流裡的一行 `data: {...}`；回傳這段新的文字
@@ -149,7 +154,7 @@ pub fn start(
                     cost: 0.0,
                     error: Some(format!("連不上：{e}")),
                 });
-                return got(Ev::Exited);
+                return got(Ev::Exited(None));
             }
         };
         let status = res.status().as_u16();
@@ -167,20 +172,26 @@ pub fn start(
                     t.chars().take(300).collect::<String>()
                 )),
             });
-            return got(Ev::Exited);
+            return got(Ev::Exited(None));
         }
-        for line in rd.lines().map_while(Result::ok) {
+        let mut error = None;
+        for line in rd.lines() {
             if s.load(Ordering::Relaxed) {
                 return;
             }
-            if let Some(t) = sse_text(&line) {
-                got(Ev::Text(t));
+            match line {
+                Ok(l) => {
+                    if let Some(t) = sse_text(&l) {
+                        got(Ev::Text(t));
+                    }
+                }
+                Err(e) => {
+                    error = Some(format!("回答中斷：{e}"));
+                    break;
+                }
             }
         }
-        got(Ev::Done {
-            cost: 0.0,
-            error: None,
-        });
+        got(Ev::Done { cost: 0.0, error });
     });
     Call { stop }
 }
@@ -215,5 +226,9 @@ mod tests {
         let m = messages(&h, "c", &[]);
         assert_eq!(m.len(), 3);
         assert_eq!(m[1]["content"], "b");
+        let pic = json!({"type": "image", "source": {"media_type": "image/png", "data": "AA"}});
+        let m = messages(&[json!({"role": "user", "parts": [pic, {"type": "text", "text": "看"}]})], "c", &[]);
+        assert_eq!(m[0]["content"][0]["image_url"]["url"], "data:image/png;base64,AA");
+        assert_eq!(m[0]["content"][1]["text"], "看");
     }
 }

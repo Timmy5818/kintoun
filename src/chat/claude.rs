@@ -7,6 +7,7 @@ use std::{
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
+    sync::{Arc, Mutex},
     thread,
 };
 
@@ -38,8 +39,10 @@ pub enum Ev {
     Done { cost: f64, error: Option<String> },
     /// AI 工具重播的整段舊對話（ACP；格式同 history::load）
     History(Vec<Value>),
-    /// 程式結束了（被停止、出錯、或輸入關了）
-    Exited,
+    /// 程式結束了（被停止、出錯、或輸入關了）；有的話附上它最後說的錯誤
+    Exited(Option<String>),
+    /// 要讓使用者知道的事（右下角的小提示）
+    Note(String),
     /// ACP 的權限詢問：要回給 AI 的編號，以及「允許／都允許／拒絕」各自的選項編號
     AcpAsk {
         rpc: Value,
@@ -68,7 +71,8 @@ impl Ev {
             Ev::Usage(n) => json!({"kind": "usage", "used": n}),
             Ev::Done { cost, error } => json!({"kind": "done", "cost": cost, "error": error}),
             Ev::History(_) => json!({"kind": "history"}), // 管家自己處理，不會送到畫面
-            Ev::Exited => json!({"kind": "exited"}),
+            Ev::Exited(_) => json!({"kind": "exited"}),
+            Ev::Note(t) => json!({"kind": "note", "text": t}), // 管家自己處理，不會送到畫面
             Ev::AcpAsk { tool, input, .. } => json!({"kind": "ask", "tool": tool, "input": input}),
         }
     }
@@ -277,13 +281,10 @@ impl Run {
     pub fn spawn(mut c: Command, got: impl Fn(Ev) + Send + 'static) -> std::io::Result<Self> {
         c.stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            c.creation_flags(0x0800_0000); // 不要跳出黑色主控台
-        }
+            .stderr(Stdio::piped());
+        own_group(&mut c);
         let mut child = c.spawn()?;
+        let said = last_words(&mut child);
         let (Some(input), Some(out)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(std::io::Error::other("沒有管線"));
         };
@@ -295,7 +296,7 @@ impl Run {
                     }
                 }
             }
-            got(Ev::Exited);
+            got(Ev::Exited(said.get()));
         });
         Ok(Run { child, input })
     }
@@ -312,6 +313,77 @@ impl Run {
     }
 }
 
+impl Run {
+    pub fn kill_tree(&mut self) {
+        kill_tree(&self.child);
+    }
+}
+
+/// AI 工具最後在錯誤輸出說的幾行：連不上、沒登入、找不到指令…結束時拿來告訴使用者
+pub struct Said(Arc<Mutex<Vec<String>>>);
+
+impl Said {
+    pub fn get(&self) -> Option<String> {
+        thread::sleep(std::time::Duration::from_millis(100)); // 兩條管線不是同時讀完的
+        let v = self.0.lock().ok()?;
+        (!v.is_empty()).then(|| v.join("\n").chars().take(600).collect())
+    }
+}
+
+pub fn last_words(child: &mut Child) -> Said {
+    let said = Said(Arc::default());
+    if let Some(e) = child.stderr.take() {
+        let v = said.0.clone();
+        thread::spawn(move || {
+            for l in BufReader::new(e).split(b'\n').map_while(Result::ok) {
+                let l = String::from_utf8_lossy(&l).trim().to_owned();
+                if let Ok(mut v) = v.lock()
+                    && !l.is_empty()
+                {
+                    v.push(l);
+                    let n = v.len().saturating_sub(3);
+                    v.drain(..n);
+                }
+            }
+        });
+    }
+    said
+}
+
+/// 啟動前的準備：Windows 不要跳出黑色主控台；macOS 自成一組，停止時才能一起關
+pub fn own_group(c: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        c.process_group(0);
+    }
+}
+
+/// 按停止：連它正在跑的指令一起關掉。只在回答到一半時用；
+/// 平常關掉聊天時不用，不然 AI 幫忙打開、使用者還在用的程式也會被關
+pub fn kill_tree(child: &Child) {
+    let id = child.id();
+    let mut c;
+    #[cfg(windows)]
+    {
+        c = Command::new("taskkill");
+        c.args(["/T", "/F", "/PID", &id.to_string()]);
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    #[cfg(unix)]
+    {
+        c = Command::new("/bin/kill");
+        c.args(["-KILL", "--", &format!("-{id}")]);
+    }
+    let _ = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
 impl Drop for Run {
     fn drop(&mut self) {
         let _ = self.child.kill();
@@ -322,6 +394,37 @@ impl Drop for Run {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn attachments_the_ai_can_read() {
+        let d = std::env::temp_dir().join(format!("kintoun-attach-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = |n: &str, b: &[u8]| {
+            std::fs::write(d.join(n), b).unwrap();
+            d.join(n).to_string_lossy().into_owned()
+        };
+        let v = [f("a.png", b"x"), f("b.txt", "內容".as_bytes()), f("c.bin", &[0xff, 0xfe, 0])];
+        let (t, pics, lost) = attach(&v, "看", true);
+        assert!(pics.len() == 1 && lost.is_empty() && t.contains(&v[1]) && t.contains(&v[2]));
+        let (t, pics, lost) = attach(&v, "看", false);
+        assert!(pics.len() == 1 && lost == ["c.bin"] && t.contains("內容") && !t.contains(&v[1]));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stopping_also_stops_its_commands() {
+        let mut c = Command::new("sh");
+        c.args(["-c", "sleep 30 & echo $!; wait"]).stdout(Stdio::piped());
+        own_group(&mut c);
+        let mut k = c.spawn().unwrap();
+        let mut l = String::new();
+        BufReader::new(k.stdout.take().unwrap()).read_line(&mut l).unwrap();
+        kill_tree(&k);
+        k.wait().unwrap();
+        thread::sleep(std::time::Duration::from_millis(300));
+        assert!(!Command::new("/bin/kill").args(["-0", l.trim()]).stderr(Stdio::null()).status().unwrap().success());
+    }
 
     fn p(s: &str) -> Vec<Ev> {
         parse(&serde_json::from_str(s).unwrap())
@@ -403,11 +506,11 @@ mod tests {
     }
 }
 
-/// 附件：圖片做成圖片區塊（AI 看得到），其他檔案在訊息後面列出路徑（AI 自己去讀）
-pub fn attach(files: &[String], text: &str) -> (String, Vec<Value>) {
+/// 附件：圖片做成圖片區塊（AI 看得到）。其他檔案：AI 在這台電腦上（`local`）就列出路徑讓它自己去讀；
+/// 讀不到這台電腦的（SSH、AI 網址）就把文字檔的內容放進訊息，放不進去的列在第三個回傳值，要告訴使用者
+pub fn attach(files: &[String], text: &str, local: bool) -> (String, Vec<Value>, Vec<String>) {
     use base64::Engine;
-    let mut blocks = vec![];
-    let mut others = vec![];
+    let (mut blocks, mut paths, mut inline, mut lost) = (vec![], vec![], String::new(), vec![]);
     for f in files {
         let p = Path::new(f);
         let ext = p
@@ -422,24 +525,32 @@ pub fn attach(files: &[String], text: &str) -> (String, Vec<Value>) {
             "webp" => Some("image/webp"),
             _ => None,
         };
-        let small = std::fs::metadata(p).is_ok_and(|m| m.len() <= 5 << 20);
-        match (mime, small) {
-            (Some(m), true) => match std::fs::read(p) {
-                Ok(b) => blocks.push(json!({"type": "image", "source": {
-                    "type": "base64", "media_type": m,
-                    "data": base64::engine::general_purpose::STANDARD.encode(b),
-                }})),
-                Err(_) => others.push(f.clone()),
-            },
-            _ => others.push(f.clone()),
+        let size = std::fs::metadata(p).map_or(u64::MAX, |m| m.len());
+        let name = p.file_name().map_or(f.clone(), |n| n.to_string_lossy().into_owned());
+        if let Some(m) = mime
+            && size <= 5 << 20
+            && let Ok(b) = std::fs::read(p)
+        {
+            blocks.push(json!({"type": "image", "source": {
+                "type": "base64", "media_type": m,
+                "data": base64::engine::general_purpose::STANDARD.encode(b),
+            }}));
+        } else if local {
+            paths.push(f);
+        } else if size <= 200 << 10
+            && let Ok(t) = std::fs::read_to_string(p)
+        {
+            inline.push_str(&format!("\n\n附件 {name}：\n````\n{}\n````", t.trim_end()));
+        } else {
+            lost.push(name);
         }
     }
-    let mut t = text.to_owned();
-    if !others.is_empty() {
+    let mut t = format!("{text}{inline}");
+    if !paths.is_empty() {
         t.push_str("\n\n附件：\n");
-        for o in others {
+        for o in paths {
             t.push_str(&format!("- {o}\n"));
         }
     }
-    (t, blocks)
+    (t, blocks, lost)
 }

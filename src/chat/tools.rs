@@ -147,7 +147,7 @@ fn set_yaml_name(s: &str, title: &str) -> String {
     let name = format!("name: {}", serde_json::json!(title));
     let (mut out, mut done, mut skip) = (vec![], false, false);
     for l in s.lines() {
-        if skip && l.starts_with(' ') {
+        if skip && (l.is_empty() || l.starts_with([' ', '\t'])) {
             continue;
         }
         skip = l.starts_with("name:");

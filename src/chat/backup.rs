@@ -18,6 +18,8 @@ use std::{
 const FORMAT: &str = "kintoun-chat-1";
 /// 單一檔案最多 50 MB（防止被塞爆）
 const MAX_ENTRY: u64 = 50 << 20;
+/// 全部解開最多 1 GB
+const MAX_TOTAL: usize = 1 << 30;
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -117,7 +119,9 @@ pub fn export(out: &Path, cfg: &Config, with_keys: bool) -> Result<String, Strin
     if let Ok(rd) = fs::read_dir(config::dir().join("chats")) {
         for d in rd.flatten().filter(|d| d.path().is_dir()) {
             let src = d.file_name().to_string_lossy().into_owned();
-            if !super::store::ok(&src) {
+            // 已經移除的來源，留在硬碟上的對話不要跟著匯出
+            let gone = !src.starts_with("local-") && !prefs.added.iter().any(|a| a.id == src);
+            if gone || !super::store::ok(&src) {
                 continue;
             }
             for f in fs::read_dir(d.path()).map_err(io)?.flatten() {
@@ -198,7 +202,10 @@ fn read_entry(z: &mut zip::ZipArchive<fs::File>, i: usize) -> Result<(String, Ve
     }
     let name = f.name().to_owned();
     let mut b = Vec::new();
-    f.take(MAX_ENTRY).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    f.take(MAX_ENTRY + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
+    if b.len() as u64 > MAX_ENTRY {
+        return Err("備份裡有太大的檔案".into()); // 檔頭寫的大小不可信
+    }
     Ok((name, b))
 }
 
@@ -211,8 +218,13 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
     let mut icons: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut chats: Vec<(String, String, Vec<u8>)> = Vec::new();
     let mut bg_file: Option<(String, Vec<u8>)> = None;
+    let mut total = 0;
     for i in 0..z.len() {
         let (name, b) = read_entry(&mut z, i)?;
+        total += b.len();
+        if total > MAX_TOTAL {
+            return Err("備份檔太大".into());
+        }
         let parts: Vec<&str> = name.split('/').collect();
         match parts.as_slice() {
             ["chat-backup.json"] => manifest = Some(serde_json::from_slice(&b).map_err(|_| NOT.to_owned())?),
@@ -258,8 +270,8 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
         }
     }
     let mut prefs: Prefs = serde_json::from_value(pv).map_err(|_| NOT.to_owned())?;
-    // 備份可能是別人給的：不合規定的自訂來源（例如會被 ssh 當成選項的主機）直接拿掉
-    prefs.drop_bad();
+    // 備份可能是別人給的：不合規定的自訂來源（例如會被 ssh 當成選項的主機）直接拿掉，會執行指令的先停用
+    prefs.untrust();
 
     // 金鑰放回鑰匙圈（只放備份裡有的來源）
     let mut keys = 0;
@@ -271,7 +283,14 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
     }
 
     // 對話
+    let mut kept = 0;
     for (src, id, b) in &chats {
+        // 這台電腦上的比較新：留著，不要被舊備份蓋掉
+        let time = serde_json::from_slice::<super::store::Log>(b).map_or(0, |l| l.time);
+        if super::store::load(src, id).is_some_and(|l| l.time > time) {
+            kept += 1;
+            continue;
+        }
         if let Some(d) = super::store::dir(src) {
             fs::create_dir_all(&d).map_err(|e| e.to_string())?;
             fs::write(d.join(format!("{id}.json")), b).map_err(|e| e.to_string())?;
@@ -344,7 +363,7 @@ pub fn import(p: &Path, cfg: &mut Config) -> Result<String, String> {
     Ok(format!(
         "已匯入：{} 個自己加的來源、{} 段對話{}",
         prefs.added.len(),
-        chats.len(),
+        chats.len() - kept,
         if keys > 0 { format!("、{keys} 把金鑰") } else { String::new() }
     ))
 }

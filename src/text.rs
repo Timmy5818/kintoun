@@ -7,6 +7,8 @@ use memmap2::Mmap;
 use std::{fs::File, path::Path};
 use swash::{
     FontRef,
+    shape::{Direction, ShapeContext},
+    text::Script,
     scale::{Render, ScaleContext, Source, StrikeWith, image::Content},
     zeno::{Angle, Format, Transform},
 };
@@ -180,6 +182,16 @@ mod files {
     pub fn western(bold: bool) -> &'static [FontFile] {
         if bold { &[("Helvetica.ttc", 1)] } else { &[("Helvetica.ttc", 0)] }
     }
+    /// 字母會連在一起、上下疊的文字（阿拉伯、天城、孟加拉、高棉、緬甸）
+    pub const COMPLEX: &[FontFile] = &[
+        ("GeezaPro.ttc", 0),
+        ("Kohinoor.ttc", 0),
+        ("KohinoorBangla.ttc", 0),
+        ("Supplemental/Khmer Sangam MN.ttf", 0),
+        ("NotoSansMyanmar.ttc", 0),
+        ("Supplemental/Myanmar Sangam MN.ttc", 0),
+        ("Supplemental/Arial Unicode.ttf", 0),
+    ];
     pub const EMOJI: &[FontFile] = &[
         ("Apple Color Emoji.ttc", 0),
         ("Supplemental/Arial Unicode.ttf", 0),
@@ -222,6 +234,14 @@ mod files {
     pub fn western(bold: bool) -> &'static [FontFile] {
         if bold { &[("segoeuib.ttf", 0)] } else { &[("segoeui.ttf", 0)] }
     }
+    /// 字母會連在一起、上下疊的文字（阿拉伯、天城、孟加拉、高棉、緬甸）
+    pub const COMPLEX: &[FontFile] = &[
+        ("segoeui.ttf", 0),
+        ("Nirmala.ttc", 0),
+        ("Nirmala.ttf", 0),
+        ("LeelawUI.ttf", 0),
+        ("mmrtext.ttf", 0),
+    ];
     pub const EMOJI: &[FontFile] = &[("seguiemj.ttf", 0), ("seguisym.ttf", 0)];
 }
 
@@ -280,6 +300,7 @@ impl Fonts {
             2 => Self::open_list(files::family("", bold), bold),
             3 => Self::open_list(files::EMOJI, false),
             5 => Self::open_list(files::western(bold), bold),
+            6 => Self::open_list(files::COMPLEX, false),
             // 系統字型真的缺字時，內建台詞用的字還在
             _ => [
                 &include_bytes!("../assets/font/NotoSansJP-subset.ttf")[..],
@@ -323,6 +344,106 @@ impl Fonts {
         }
         None
     }
+}
+
+// ── 連在一起的文字 ────────────────────────────────
+
+/// 這個字屬於哪種「不能一個字一個字畫」的文字
+fn complex(c: char) -> Option<Script> {
+    Some(match c as u32 {
+        0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFE => Script::Arabic,
+        0x0900..=0x0963 | 0x0966..=0x097F => Script::Devanagari,
+        0x0964 | 0x0965 | 0x0980..=0x09FF => Script::Bengali,
+        0x1000..=0x109F => Script::Myanmar,
+        0x1780..=0x17FF => Script::Khmer,
+        _ => return None,
+    })
+}
+
+fn rtl(c: char) -> bool {
+    complex(c) == Some(Script::Arabic)
+}
+
+/// 一行裡不能再拆的一小塊：一個字，或一個阿拉伯文的詞
+struct Unit {
+    glyphs: Vec<Glyph>,
+    w: f32,
+    ruby: bool,
+    /// Some(true)＝由右到左；None＝空白和標點，跟著旁邊的走
+    rtl: Option<bool>,
+    /// 不能放在一行的開頭
+    stay: bool,
+}
+
+/// 整個詞交給字型排：連字、母音符號的位置都在字型裡。
+/// 阿拉伯、印地、孟加拉文以詞為單位換行；高棉、緬甸文詞之間沒有空白，每個音節都可以換行
+fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, st: Style, size: f32) -> Option<Vec<Unit>> {
+    let g = fonts.group(6, false);
+    let i = fonts.open[g].1.iter().position(|f| {
+        f.font().is_some_and(|f| word.chars().all(|c| matches!(c, '\u{200c}' | '\u{200d}') || f.charmap().map(c) != 0))
+    })?;
+    let right = script == Script::Arabic;
+    let mut shaper = ctx
+        .builder(fonts.open[g].1[i].font()?)
+        .script(script)
+        .direction(if right { Direction::RightToLeft } else { Direction::LeftToRight })
+        .size(size)
+        .build();
+    shaper.add_str(word);
+    let mut out: Vec<Unit> = vec![];
+    shaper.shape_with(|c| {
+        let mut w = 0.0;
+        let glyphs = c
+            .glyphs
+            .iter()
+            .map(|x| {
+                let g = Glyph { x: w + x.x, up: x.y, size, at: Some((g, i, x.id)), st, adv: x.advance };
+                w += x.advance;
+                g
+            })
+            .collect();
+        out.push(Unit { glyphs, w, ruby: false, rtl: Some(right), stay: false });
+    });
+    if matches!(script, Script::Khmer | Script::Myanmar) {
+        return Some(out);
+    }
+    // 併成一塊；由右到左的，先讀到的在右邊
+    if right {
+        out.reverse();
+    }
+    let mut one = Unit { glyphs: vec![], w: 0.0, ruby: false, rtl: Some(right), stay: false };
+    for u in out {
+        one.glyphs.extend(u.glyphs.into_iter().map(|g| Glyph { x: g.x + one.w, ..g }));
+        one.w += u.w;
+    }
+    Some(vec![one])
+}
+
+/// 一行裡由左到右的順序。`right`＝這一段是由右到左的
+fn visual(units: Vec<Unit>, right: bool) -> Vec<Unit> {
+    if !right && units.iter().all(|u| u.rtl != Some(true)) {
+        return units;
+    }
+    // 空白和標點：兩邊同方向就跟著，不同就照整段的方向
+    let near = |i: usize, back: bool| {
+        let v = if back { units[..i].iter().rev().find_map(|u| u.rtl) } else { units[i..].iter().find_map(|u| u.rtl) };
+        v.unwrap_or(right)
+    };
+    let dirs: Vec<bool> = (0..units.len()).map(|i| if near(i, true) == near(i, false) || units[i].rtl.is_some() { near(i, false) } else { right }).collect();
+    let mut runs: Vec<(bool, Vec<Unit>)> = vec![];
+    for (u, d) in units.into_iter().zip(dirs) {
+        match runs.last_mut().filter(|r| r.0 == d) {
+            Some(r) => r.1.push(u),
+            None => runs.push((d, vec![u])),
+        }
+    }
+    for r in runs.iter_mut().filter(|r| r.0) {
+        r.1.reverse();
+    }
+    if right {
+        runs.reverse();
+    }
+    runs.into_iter().flat_map(|r| r.1).collect()
 }
 
 // ── 排版 ────────────────────────────────────────
@@ -377,82 +498,109 @@ fn no_start(c: char) -> bool {
     "、。，．！？：；）」』】》〉・ーぁぃぅぇぉっゃゅょァィゥェォッャュョ…,.!?:;)]}".contains(c)
 }
 
+/// 一個字（或標了假名的詞）排成一塊
+fn unit(fonts: &mut Fonts, it: &Item, heading: bool, size: f32, right: bool) -> Unit {
+    let bold = |st: Style| Style { bold: st.bold || heading, ..st };
+    let mirror = |c: char| match c {
+        _ if !right => c,
+        '(' => ')',
+        ')' => '(',
+        '[' => ']',
+        ']' => '[',
+        '«' => '»',
+        '»' => '«',
+        c => c,
+    };
+    let gs: Vec<_> = it
+        .base
+        .iter()
+        .map(|(c, st)| (bold(*st), advance(fonts, mirror(*c), bold(*st), size)))
+        .collect();
+    let base_w: f32 = gs.iter().map(|g| g.1.1).sum();
+    let rs: Vec<_> = it
+        .ruby
+        .chars()
+        .map(|c| advance(fonts, c, Style::default(), size * RUBY))
+        .collect();
+    let ruby_w: f32 = rs.iter().map(|r| r.1).sum();
+    let w = base_w.max(ruby_w);
+    let mut glyphs = vec![];
+    let mut x = (w - base_w) / 2.0;
+    for (st, (at, adv)) in gs {
+        glyphs.push(Glyph { x, up: 0.0, size, at, st, adv });
+        x += adv;
+    }
+    let mut x = (w - ruby_w) / 2.0;
+    let ruby = !rs.is_empty();
+    for (at, adv) in rs {
+        glyphs.push(Glyph { x, up: size * 0.95, size: size * RUBY, at, st: Style::default(), adv });
+        x += adv;
+    }
+    let first = it.base.first().map_or(' ', |b| b.0);
+    Unit {
+        glyphs,
+        w,
+        ruby,
+        rtl: first.is_alphanumeric().then_some(false),
+        stay: no_start(first) || first == ' ',
+    }
+}
+
 fn layout(fonts: &mut Fonts, paras: &[Para], size: f32, max_w: f32) -> Vec<Row> {
     let mut rows = Vec::new();
+    let mut ctx = ShapeContext::new();
     for p in paras {
         let size = if p.heading { size * 1.25 } else { size };
         let indent = if p.bullet { size * 1.1 } else { 0.0 };
-        let new = || Row {
-            w: indent,
-            size,
-            left: p.bullet,
-            ..Row::default()
-        };
-        let mut row = new();
-        if p.bullet {
-            let (at, adv) = advance(fonts, '•', Style::default(), size);
-            row.glyphs.push(Glyph {
-                x: size * 0.2,
-                up: 0.0,
-                size,
-                at,
-                st: Style::default(),
-                adv,
-            });
+        // 第一個有方向的字決定整段的方向
+        let right = p.items.iter().flat_map(|i| &i.base).map(|b| b.0).find(|c| c.is_alphabetic()).is_some_and(rtl);
+        let mut units = vec![];
+        let mut i = 0;
+        while i < p.items.len() {
+            let head = p.items[i].base.first().filter(|_| p.items[i].ruby.is_empty()).copied();
+            if let Some((c, st)) = head
+                && let Some(script) = complex(c)
+            {
+                let word: String = p.items[i..]
+                    .iter()
+                    .map_while(|it| it.base.first().filter(|b| it.ruby.is_empty() && b.1 == st))
+                    .map_while(|b| (complex(b.0) == Some(script) || matches!(b.0, '\u{200c}' | '\u{200d}')).then_some(b.0))
+                    .collect();
+                let bold = Style { bold: st.bold || p.heading, ..st };
+                if let Some(u) = shape(fonts, &mut ctx, &word, script, bold, size) {
+                    units.extend(u);
+                    i += word.chars().count();
+                    continue;
+                }
+            }
+            units.push(unit(fonts, &p.items[i], p.heading, size, right));
+            i += 1;
         }
-        for it in &p.items {
-            let bold = |st: Style| Style {
-                bold: st.bold || p.heading,
-                ..st
-            };
-            let gs: Vec<_> = it
-                .base
-                .iter()
-                .map(|(c, st)| (*c, bold(*st), advance(fonts, *c, bold(*st), size)))
-                .collect();
-            let base_w: f32 = gs.iter().map(|g| g.2.1).sum();
-            let rs: Vec<_> = it
-                .ruby
-                .chars()
-                .map(|c| advance(fonts, c, Style::default(), size * RUBY))
-                .collect();
-            let ruby_w: f32 = rs.iter().map(|r| r.1).sum();
-            let w = base_w.max(ruby_w);
-            let stay = it
-                .base
-                .first()
-                .is_some_and(|(c, _)| no_start(*c) || *c == ' ');
-            if row.w + w > max_w && row.w > indent && !(stay && row.w + w < max_w * 1.1) {
-                rows.push(std::mem::replace(&mut row, new()));
+        let mut lines: Vec<(f32, Vec<Unit>)> = vec![(indent, vec![])];
+        for u in units {
+            let full = lines.last().is_some_and(|(w, l)| w + u.w > max_w && !l.is_empty() && !(u.stay && w + u.w < max_w * 1.1));
+            if full {
+                lines.push((indent, vec![]));
             }
-            let mut x = row.w + (w - base_w) / 2.0;
-            for (_, st, (at, adv)) in gs {
-                row.glyphs.push(Glyph {
-                    x,
-                    up: 0.0,
-                    size,
-                    at,
-                    st,
-                    adv,
-                });
-                x += adv;
+            if let Some((w, l)) = lines.last_mut() {
+                *w += u.w;
+                l.push(u);
             }
-            let mut x = row.w + (w - ruby_w) / 2.0;
-            for (at, adv) in rs {
-                row.ruby = true;
-                row.glyphs.push(Glyph {
-                    x,
-                    up: size * 0.95,
-                    size: size * RUBY,
-                    at,
-                    st: Style::default(),
-                    adv,
-                });
-                x += adv;
-            }
-            row.w += w;
         }
-        rows.push(row);
+        for (n, (w, l)) in lines.into_iter().enumerate() {
+            let mut row = Row { w, size, left: p.bullet, ..Row::default() };
+            if p.bullet && n == 0 {
+                let (at, adv) = advance(fonts, '•', Style::default(), size);
+                row.glyphs.push(Glyph { x: size * 0.2, up: 0.0, size, at, st: Style::default(), adv });
+            }
+            let mut x = indent;
+            for u in visual(l, right) {
+                row.ruby |= u.ruby;
+                row.glyphs.extend(u.glyphs.into_iter().map(|g| Glyph { x: g.x + x, ..g }));
+                x += u.w;
+            }
+            rows.push(row);
+        }
     }
     rows
 }
@@ -600,6 +748,27 @@ mod tests {
         let p = parse("# 標題\n- 清單\n{強|つよ}い", true);
         assert!(p[0].heading && p[1].bullet && p[2].items[0].ruby == "つよ");
         assert!(parse("{強|つよ}い", false)[0].items[0].ruby.is_empty());
+    }
+
+    #[test]
+    fn joined_scripts() {
+        let line = |t: &str| Line { text: t.into(), font: String::new(), size: 30, color: "#000000".into() };
+        let words = ["حان وقت الجد (3 مرات)!", "اب سنجیدہ ہونے کا وقت ہے!", "अब गंभीर होने का समय है!", "এবার মন দিয়ে কাজ!", "ដល់ពេលយកចិត្តទុកដាក់ហើយ!", "အလုပ်လုပ်ချိန်ရောက်ပြီ!"];
+        for (i, w) in words.iter().enumerate() {
+            let p = draw(&line(w), false, 2.0, 300.0);
+            // KINTOUN_TEXT_OUT=資料夾：存成圖用眼睛看
+            if let Ok(d) = std::env::var("KINTOUN_TEXT_OUT") {
+                let g: Vec<u8> = p.px.as_chunks::<4>().0.iter().map(|c| 255 - c[3]).collect();
+                let mut e = png::Encoder::new(std::fs::File::create(format!("{d}/{i}.png")).unwrap(), p.w as u32, p.h as u32);
+                e.set_color(png::ColorType::Grayscale);
+                e.write_header().unwrap().write_image_data(&g).unwrap();
+            }
+            assert!(p.px.as_chunks::<4>().0.iter().filter(|c| c[3] > 128).count() > 500, "{w}");
+        }
+        // 由右到左：先讀到的在右邊；裡面的數字還是由左到右
+        let u = |rtl, w| Unit { glyphs: vec![], w, ruby: false, rtl, stay: false };
+        let v = visual(vec![u(Some(true), 1.0), u(None, 2.0), u(Some(false), 3.0), u(Some(false), 4.0), u(None, 5.0)], true);
+        assert_eq!(v.iter().map(|u| u.w).collect::<Vec<_>>(), [5.0, 3.0, 4.0, 2.0, 1.0]);
     }
 
     #[test]

@@ -25,9 +25,12 @@ pub struct Added {
     pub url: String,
     pub model: String,
     pub command: String,
+    /// 從備份匯入的指令：使用者在設定裡按「啟用」之前不會執行
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub off: bool,
 }
 
-#[derive(Serialize, Deserialize, Default, Debug)]
+#[derive(Serialize, Deserialize, Default, Debug, Clone)]
 #[serde(default)]
 pub struct Prefs {
     pub added: Vec<Added>,
@@ -119,6 +122,7 @@ impl Prefs {
             url: s.url.trim().into(),
             model: s.model.trim().into(),
             command: s.command.trim().into(),
+            off: false,
         });
         self.save();
         Ok(())
@@ -152,16 +156,26 @@ impl Prefs {
         self.added.retain(|a| check(&a.kind, &a.host, &a.jump, &a.url, &a.model, &a.command).is_none());
     }
 
-    pub fn save(&self) {
-        let f = Self::file();
-        if let Some(d) = f.parent() {
-            let _ = fs::create_dir_all(d);
+    /// 從備份檔來的設定不可信：會在這台電腦執行的指令先停用，跳過權限詢問的模式改回預設
+    pub fn untrust(&mut self) {
+        self.drop_bad();
+        for a in self.added.iter_mut().filter(|a| a.kind == "acp") {
+            a.off = true;
         }
+        self.mode = None;
+    }
+
+    /// 使用者確認過，啟用匯入的來源
+    pub fn enable(&mut self, id: &str) {
+        for a in self.added.iter_mut().filter(|a| a.id == id) {
+            a.off = false;
+        }
+        self.save();
+    }
+
+    pub fn save(&self) {
         if let Ok(b) = serde_json::to_vec_pretty(self) {
-            let tmp = f.with_extension("json.tmp");
-            if fs::write(&tmp, b).is_ok() {
-                let _ = fs::rename(tmp, f);
-            }
+            super::store::write(&Self::file(), &b);
         }
     }
 
@@ -226,6 +240,17 @@ pub fn check(kind: &str, host: &str, jump: &str, url: &str, model: &str, command
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_commands_wait_for_the_user() {
+        let mut p: Prefs = serde_json::from_str(
+            r#"{"added":[{"id":"acp-1","kind":"acp","command":"evil"},{"id":"api-1","kind":"api","url":"https://x/v1","model":"m"},{"id":"ssh-1","kind":"ssh","host":"-oProxyCommand=x"}],"mode":"bypassPermissions"}"#,
+        )
+        .unwrap();
+        p.untrust();
+        assert_eq!(p.mode, None);
+        assert_eq!(p.added.iter().map(|a| (a.id.as_str(), a.off)).collect::<Vec<_>>(), [("acp-1", true), ("api-1", false)]);
+    }
 
     #[test]
     fn the_newest_rename_wins() {

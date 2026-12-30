@@ -67,8 +67,7 @@ pub fn parse_status(out: &str) -> Value {
             ahead = num("ahead ");
             behind = num("behind ");
         } else if l.len() > 3 {
-            let (x, y) = (&l[0..1], &l[1..2]);
-            let p = &l[3..];
+            let (Some(x), Some(y), Some(p)) = (l.get(0..1), l.get(1..2), l.get(3..)) else { continue };
             let p = p.split(" -> ").last().unwrap_or(p).trim_matches('"');
             files.push(json!({"path": p, "x": x, "y": y}));
         }
@@ -164,6 +163,7 @@ mod tests {
         assert_eq!(v["files"][0]["x"], "M");
         assert_eq!(v["files"][1]["y"], "M");
         assert_eq!(v["files"][3]["path"], "new2");
+        assert_eq!(parse_status("中文\n?? 中文.txt\n")["files"][0]["path"], "中文.txt"); // 看不懂的行跳過，不能當掉
         assert_eq!(
             parse_status("## No commits yet on main\n")["branch"],
             "main"

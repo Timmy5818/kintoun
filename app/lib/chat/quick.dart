@@ -785,7 +785,7 @@ class _QuickState extends State<_Quick> with _Render<_Quick>, TickerProviderStat
           Icon(ic, size: 22, color: Colors.white.withValues(alpha: .92)),
           const SizedBox(width: 18),
           Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s(16, h: 1.2))),
-          Text(key, style: _s(14, c: Colors.white.withValues(alpha: .38), h: 1.2)),
+          Text(key, textDirection: TextDirection.ltr, style: _s(14, c: Colors.white.withValues(alpha: .38), h: 1.2)),
           const SizedBox(width: 14),
         ]),
       );

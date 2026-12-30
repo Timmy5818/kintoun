@@ -300,7 +300,7 @@ fn forward(
     };
     let res = match sent {
         Ok(r) => r,
-        Err(_) => return reply(s, 502, "could not reach the API address set in Goku Pet"),
+        Err(_) => return reply(s, 502, "could not reach the API address set in Kumohane AI"),
     };
     let mut w = BufWriter::new(s);
     write!(

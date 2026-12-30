@@ -20,6 +20,20 @@ pub fn sq(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
+/// 跑完再印出結束代碼。放在子 shell 裡：指令自己 `exit` 也印得到
+fn with_code(script: &str) -> String {
+    format!("(\n{script}\n)\nc=$?; echo; echo __EXIT=$c")
+}
+
+/// 遠端的資料夾：開頭的 `~` 要留在引號外面，shell 才會換成家目錄
+fn dir(p: &str) -> String {
+    match p.strip_prefix('~') {
+        Some("") => "~".into(),
+        Some(rest) if rest.starts_with('/') => format!("~/{}", sq(&rest[1..])),
+        _ => sq(p),
+    }
+}
+
 fn id_ok(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
@@ -106,7 +120,7 @@ impl Ssh {
     /// 跑一段指令，連結束代碼一起拿回來（看登入狀態用）
     pub fn run(&self, script: &str) -> Result<(i32, String), String> {
         let mut c = self.base();
-        self.remote(&mut c, &format!("{script}\necho; echo __EXIT=$?"));
+        self.remote(&mut c, &with_code(script));
         let o = c.output().map_err(|e| format!("ssh 打不開：{e}"))?;
         let out = String::from_utf8_lossy(&o.stdout).into_owned();
         let Some((body, code)) = out.rsplit_once("__EXIT=") else {
@@ -194,7 +208,8 @@ impl Ssh {
         let cd = if cwd.is_empty() {
             String::new()
         } else {
-            format!("cd {} 2>/dev/null; ", sq(cwd))
+            // 找不到資料夾就停下來，不能在別的地方動手改檔案
+            format!("cd {} && ", dir(cwd))
         };
         self.remote(&mut c, &format!("{cd}exec claude {}", args.join(" ")));
         c
@@ -224,6 +239,19 @@ mod tests {
     fn quotes_for_remote_shell() {
         assert_eq!(sq("a b"), "'a b'");
         assert_eq!(sq("it's"), r"'it'\''s'");
+    }
+
+    #[test]
+    fn remote_folders_and_exit_codes() {
+        assert_eq!(dir("~"), "~");
+        assert_eq!(dir("~/my app"), "~/'my app'");
+        assert_eq!(dir("~bob/x"), "'~bob/x'");
+        assert_eq!(dir("/a b"), "'/a b'");
+        #[cfg(unix)]
+        for (s, want) in [("true", "0"), ("sh -c 'exit 7'", "7"), ("exit 127\necho no", "127")] {
+            let o = Command::new("bash").args(["-c", &with_code(s)]).output().unwrap();
+            assert_eq!(String::from_utf8_lossy(&o.stdout).trim().rsplit_once("__EXIT=").unwrap().1, want);
+        }
     }
 
     #[test]

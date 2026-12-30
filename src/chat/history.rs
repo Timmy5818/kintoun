@@ -300,25 +300,20 @@ pub fn usage(msg: &Value) -> Option<u64> {
     Some(n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens"))
 }
 
-/// "2026-12-25T10:00:00.123Z" → 毫秒（只比較先後，用不到時區）
+/// "2026-12-25T10:00:00.123Z" → 毫秒
 fn ms(t: &str) -> Option<i64> {
-    let (d, rest) = t.split_once('T')?;
-    let p: Vec<i64> = d.split('-').map(|x| x.parse().ok()).collect::<Option<_>>()?;
-    let rest = rest.trim_end_matches('Z');
-    let (hms, frac) = rest.split_once('.').unwrap_or((rest, "0"));
-    let q: Vec<i64> = hms.split(':').map(|x| x.parse().ok()).collect::<Option<_>>()?;
-    if p.len() != 3 || q.len() != 3 {
-        return None;
-    }
-    let f: i64 = format!("{:0<3}", &frac[..frac.len().min(3)]).parse().ok()?;
-    // 用簡單的日數換算，只要同一段對話內先後正確就好
-    let days = p[0] * 372 + p[1] * 31 + p[2];
-    Some(((days * 24 + q[0]) * 60 + q[1]) * 60_000 + q[2] * 1000 + f)
+    chrono::DateTime::parse_from_rfc3339(t).ok().map(|t| t.timestamp_millis())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_broken_time_is_skipped() {
+        assert_eq!(ms("1970-01-01T00:00:01.5Z"), Some(1500));
+        assert!(ms("2026-12-25T10:00:00.一二Z").is_none() && ms("2026-12-25").is_none());
+    }
 
     #[test]
     fn a_late_rename_wins() {

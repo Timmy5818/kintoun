@@ -57,7 +57,7 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
   Timer? _toastTimer;
   void _toast() {
     _toastTimer?.cancel();
-    if (chat.toast.value != null) _toastTimer = Timer(const Duration(milliseconds: 1600), () => chat.toast.value = null);
+    if (chat.toast.value != null) _toastTimer = Timer(Duration(milliseconds: (1200 + tr(chat.toast.value!).length * 60).clamp(1600, 7000)), () => chat.toast.value = null);
     setState(() {});
   }
 
@@ -366,6 +366,18 @@ class _PaneState extends State<_Pane> with _Render<_Pane> {
   Widget _user(Msg m) => _Hover(
         builder: (hover) => Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           for (final f in m.files) Padding(padding: const EdgeInsets.only(bottom: 8), child: _fileCard(f)),
+          for (final x in m.parts)
+            if (x.type == 'image')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280, maxHeight: 280),
+                    child: Image.memory(x.bytes, gaplessPlayback: true, cacheWidth: 560, errorBuilder: (_, _, _) => const SizedBox()),
+                  ),
+                ),
+              ),
           if (_text(m).trim().isNotEmpty) Align(
             alignment: Alignment.centerRight,
             child: ConstrainedBox(

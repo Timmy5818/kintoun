@@ -35,6 +35,8 @@ struct State {
     replay: Vec<Value>,
     cwd: String,
     resume: Option<String>,
+    /// 先前聊過的內容（接不上舊的 session 時才用）
+    before: String,
 }
 
 /// 拿掉（None）就是關掉 AI 的輸入。Windows 上 npm 裝的工具外面包了一層 cmd，
@@ -222,12 +224,8 @@ fn replayed(updates: &[Value]) -> Vec<Value> {
 fn spawn(cmd: &mut Command) -> std::io::Result<(Child, ChildStdin, ChildStdout)> {
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
+        .stderr(Stdio::piped());
+    super::claude::own_group(cmd);
     let mut child = cmd.spawn()?;
     match (child.stdin.take(), child.stdout.take()) {
         (Some(i), Some(o)) => Ok((child, i, o)),
@@ -263,6 +261,7 @@ fn listed(s: &Value) -> Option<Item> {
 /// 工具不支援列清單就回空的
 pub fn list(mut cmd: Command) -> Result<Vec<Item>, String> {
     let (mut child, mut input, out) = spawn(&mut cmd).map_err(|e| e.to_string())?;
+    super::claude::last_words(&mut child); // 有人讀，才不會塞住
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         for line in BufReader::new(out).lines().map_while(Result::ok) {
@@ -318,20 +317,24 @@ pub fn list(mut cmd: Command) -> Result<Vec<Item>, String> {
 
 impl Acp {
     /// `cmd` 是 `agy acp` 這類指令；`resume` 有的話接著舊對話（AI 不支援時就開新的）。
-    /// `theirs`＝這段對話是 AI 工具自己存的：讀完送出 Ev::History，讀不到就回報錯誤
+    /// `theirs`＝這段對話是 AI 工具自己存的：讀完送出 Ev::History，讀不到就回報錯誤。
+    /// `before`＝先前聊過的內容：接不上、只好開新的時，附在第一句前面
     pub fn start(
         mut cmd: Command,
         cwd: &str,
         resume: Option<&str>,
         theirs: bool,
+        before: String,
         got: impl Fn(Ev) + Send + 'static,
     ) -> std::io::Result<Self> {
-        let (child, input, out) = spawn(&mut cmd)?;
+        let (mut child, input, out) = spawn(&mut cmd)?;
+        let said = super::claude::last_words(&mut child);
         let w = Arc::new(Mutex::new(Some(input)));
         let st = Arc::new(Mutex::new(State {
             cwd: cwd.to_owned(),
             resume: resume.map(str::to_owned),
             theirs,
+            before,
             ..Default::default()
         }));
         if let Ok(mut s) = st.lock() {
@@ -347,7 +350,7 @@ impl Acp {
                     got(e);
                 }
             }
-            got(Ev::Exited);
+            got(Ev::Exited(said.get()));
         });
         Ok(Acp { child, w, st })
     }
@@ -384,6 +387,12 @@ impl Acp {
             &self.w,
             &json!({"jsonrpc": "2.0", "id": rpc, "result": {"outcome": outcome}}),
         );
+    }
+}
+
+impl Acp {
+    pub fn kill_tree(&mut self) {
+        super::claude::kill_tree(&self.child);
     }
 }
 
@@ -528,6 +537,11 @@ fn handle(w: &Input, st: &Arc<Mutex<State>>, m: &Value) -> Vec<Ev> {
                 m["result"]["sessionId"].as_str().unwrap_or("").to_owned()
             };
             s.session = Some(sid.clone());
+            let before = std::mem::take(&mut s.before);
+            let lost = kind == Kind::New && !before.is_empty();
+            if lost && let Some(p) = s.queue.first_mut().and_then(Value::as_array_mut) {
+                p.insert(0, json!({"type": "text", "text": before}));
+            }
             for p in std::mem::take(&mut s.queue) {
                 request(
                     w,
@@ -538,6 +552,9 @@ fn handle(w: &Input, st: &Arc<Mutex<State>>, m: &Value) -> Vec<Ev> {
                 );
             }
             let mut v = vec![Ev::Session(sid)];
+            if lost {
+                v.push(Ev::Note("接不上之前的對話，已經把前面的內容附給 AI".into()));
+            }
             if s.theirs {
                 v.push(Ev::History(replayed(&std::mem::take(&mut s.replay))));
             }

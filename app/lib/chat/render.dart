@@ -42,7 +42,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
             const SizedBox(width: 8),
             Text(tr(v?.$1 ?? x.name), style: _s(13, c: _C.dim)),
             const SizedBox(width: 6),
-            Flexible(child: Text(target, style: _m(12.5, _C.ink), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(target, style: _m(12.5, _C.ink), textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 6),
             if (x.ok == true) Icon(Icons.check, size: 14, color: _C.green),
             if (x.ok == false) Icon(Icons.close, size: 14, color: _C.red),
@@ -69,6 +69,8 @@ mixin _Render<T extends StatefulWidget> on State<T> {
 
   // ── 權限詢問 ──
 
+  static bool _cmd(Part x) => x.name == 'Bash' || x.name == 'PowerShell';
+
   Widget _ask(Part x) {
     final v = _verbs[x.name];
     final inp = x.input is Map ? x.input as Map : const {};
@@ -93,7 +95,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
           const SizedBox(width: 8),
           Expanded(child: Text(tr('AI 想要$verb'), style: _s(13, w: FontWeight.w600))),
           if (done)
-            Text(tr(switch (x.answer) { 'deny' => '已拒絕', 'expired' => '已取消', 'always' => '這次對話都允許', _ => '已允許' }),
+            Text(tr(switch (x.answer) { 'deny' => '已拒絕', 'expired' => '已取消', 'always' => _cmd(x) ? '這次對話都允許這個指令' : '這次對話都允許', _ => '已允許' }),
                 style: _s(12, c: _C.dim)),
         ]),
         if (detail.isNotEmpty) ...[
@@ -102,7 +104,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(color: _C.code, borderRadius: BorderRadius.circular(8)),
-            child: Text(detail.length > 2000 ? '${detail.substring(0, 2000)}…' : detail, style: _m(12.5, _C.ink)),
+            child: Text(detail.length > 2000 ? '${detail.substring(0, 2000)}…' : detail, style: _m(12.5, _C.ink), textDirection: TextDirection.ltr),
           ),
         ],
         if (!done) ...[
@@ -110,7 +112,8 @@ mixin _Render<T extends StatefulWidget> on State<T> {
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             _pill('拒絕', () => answer(x, 'deny')),
             const SizedBox(width: 8),
-            _pill('這次對話都允許', () => answer(x, 'always')),
+            // 執行指令只記住同一個指令，其他的還是會再問
+            _pill(_cmd(x) ? '這次對話都允許這個指令' : '這次對話都允許', () => answer(x, 'always')),
             const SizedBox(width: 8),
             _pill('允許', () => answer(x, 'allow'), primary: true),
           ]),
@@ -138,7 +141,10 @@ mixin _Render<T extends StatefulWidget> on State<T> {
         ),
       );
 
-  Widget _box(String s, {String? lang, bool copy = false}) => Container(
+  /// 程式碼在哪種語言都是由左到右
+  Widget _box(String s, {String? lang, bool copy = false}) => Directionality(textDirection: TextDirection.ltr, child: _codeBox(s, lang, copy));
+
+  Widget _codeBox(String s, String? lang, bool copy) => Container(
         width: double.infinity,
         decoration: BoxDecoration(color: _C.code, borderRadius: BorderRadius.circular(10), border: Border.all(color: _C.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

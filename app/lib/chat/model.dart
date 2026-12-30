@@ -3,7 +3,7 @@ part of '../chat.dart';
 // 聊天的資料：訊息、訊息裡的一段（文字、工具、權限詢問），以及整個聊天的狀態（ChatModel）
 
 class Part {
-  final String type; // text | tool
+  final String type; // text | tool | ask | image
   String text;
   final String id, name;
   final dynamic input;
@@ -16,14 +16,19 @@ class Part {
   Part.text(this.text) : type = 'text', id = '', name = '', input = null;
   Part.ask(this.askId, this.name, this.input) : type = 'ask', text = '', id = '';
   Part.tool(this.id, this.name, this.input) : type = 'tool', text = '';
+  Part.image(this.text) : type = 'image', id = '', name = '', input = null;
   factory Part.from(Map m) {
     if (m['type'] == 'tool') {
       return Part.tool('${m['id']}', '${m['name']}', m['input'])
         ..ok = m['ok'] as bool?
         ..output = m['output'] as String?;
     }
+    if (m['type'] == 'image') return Part.image('${(m['source'] as Map?)?['data'] ?? ''}');
     return Part.text('${m['text'] ?? ''}');
   }
+
+  /// 圖片（base64）；只解一次
+  late final Uint8List bytes = base64Decode(text);
 }
 
 class Msg {

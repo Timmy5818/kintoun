@@ -2,6 +2,7 @@
 // macOS：側欄（對話清單）和上方工具列是系統元件（MainFlutterWindow.swift 的 ChatWindowParts），
 // 這裡只畫右邊的對話，清單資料透過 goku/chat 交給系統側欄。
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 import 'dart:ui' as ui;
