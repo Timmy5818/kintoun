@@ -302,7 +302,7 @@ Activa Ajustes → Mascota del chat y el personaje se sienta en una esquina de l
 |:---:|:---:|
 | <img src="docs/screenshots/es/pet-happy.png" width="300" alt="Contento"> | <img src="docs/screenshots/es/pet-working.png" width="300" alt="Trabajando"> |
 
-*Los bocadillos muestran frases que puedes editar (arriba: japonés con una línea en español debajo). Las frases del personaje incluido están en japonés con traducción al chino.*
+*Los bocadillos muestran frases que puedes editar (arriba: japonés con una línea en español debajo). Las frases del personaje incluido están en japonés con una traducción al idioma de la interfaz (solo japonés si la interfaz está en japonés).*
 
 <a name="upgrading"></a>
 

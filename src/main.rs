@@ -10,6 +10,7 @@ mod hooks;
 mod i18n;
 mod layout;
 mod library;
+mod lines;
 mod link;
 mod menu;
 mod platform;

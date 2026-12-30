@@ -302,7 +302,7 @@ Turn on Settings → Chat pet and the character sits in a corner of the chat win
 |:---:|:---:|
 | <img src="docs/screenshots/pet-happy.png" width="300" alt="Happy"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Working"> |
 
-*Speech bubbles show lines you can edit (above: Japanese with an English line under it). The bundled character's lines are Japanese with a Chinese translation.*
+*Speech bubbles show lines you can edit (above: Japanese with an English line under it). The bundled character's lines are Japanese with a translation in your interface language (Japanese only when the interface is Japanese).*
 
 <a name="upgrading"></a>
 

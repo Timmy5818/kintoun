@@ -199,7 +199,10 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 
 ## 常做的事
 
-**改內建台詞**：改 `config.rs` 的 `Profile::default()` → `tools/make_font.py <NotoSansJP[wght].ttf> <NotoSansTC[wght].ttf>` → `cargo test`。內嵌的字型只是系統缺字時的備用。
+**改內建台詞**：改 `src/lines.rs`（日文 `JA` ＋ 21 種語言的翻譯 `TR`，順序跟 `Lang` 一樣，日文那格空著）→ `tools/make_font.py <NotoSansJP[wght].ttf> <NotoSansTC[wght].ttf>`（只有日文或繁中變了才要）→ `cargo test`。內嵌的字型只是系統缺字時的備用。
+- 台詞＝日文一行＋介面語言一行（日文介面只有日文）。`Config::sanitize` 會呼叫 `lines::localize`：跟任何一種語言的內建台詞完全一樣的才換，使用者改過的不動；所以換語言、舊版的繁中台詞都會自動跟著換。`Profile::default()` 用系統語言。
+- 泡泡換行：有空白的語言（拉丁、西里爾、韓文…）整個詞一起換行（`Unit.word`、`in_word`），整行都是同一個詞才從中間斷；中日文、泰文照舊每個字都能斷。À–ÿ 和西里爾、希臘字母先用西文字型（中文字型裡是全形）。
+- 用 `--snapshot` 看泡泡前一定要先 `cargo build --release`：`cargo test`／`clippy` 不會更新 `target/release/kumohane`，會拿舊版畫圖。
 
 **換動畫**：準備 800×800、透明背景、頭尾相接的 `goku-<狀態>.mov` → `tools/make_clips.py <資料夾>`（無損壓縮，一支約 5 分鐘）→ 圖示要更新就跑 `tools/make_icon.py` → `cargo test`。
 速度寫在 `make_clips.py` 的 `FPS`。五支動畫要同一套衣服、腳踩同一條線（底部往上 42 px）。

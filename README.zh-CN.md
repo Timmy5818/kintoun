@@ -302,7 +302,7 @@ gh attestation verify KumohaneAI-3.0.2-Windows-x64-Setup.exe --repo Timmy5818/ku
 |:---:|:---:|
 | <img src="docs/screenshots/cn/pet-happy.png" width="300" alt="开心"> | <img src="docs/screenshots/cn/pet-working.png" width="300" alt="工作中"> |
 
-*气泡里是可以自己编辑的台词（上图是日文加中文）。内置角色的台词是日文加中文翻译。*
+*气泡里是可以自己编辑的台词（上图是日文加中文）。内置角色的台词是日文，下面加上界面语言的翻译（界面是日文时只有日文）。*
 
 <a name="upgrading"></a>
 

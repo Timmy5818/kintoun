@@ -302,7 +302,7 @@ Activez Réglages → Mini-compagnon et le personnage s'installe dans un coin de
 |:---:|:---:|
 | <img src="docs/screenshots/fr/pet-happy.png" width="300" alt="Content"> | <img src="docs/screenshots/fr/pet-working.png" width="300" alt="Au travail"> |
 
-*Les bulles affichent des répliques modifiables (ci-dessus : japonais avec une ligne en français dessous). Les répliques du personnage fourni sont en japonais avec une traduction en chinois.*
+*Les bulles affichent des répliques modifiables (ci-dessus : japonais avec une ligne en français dessous). Les répliques du personnage fourni sont en japonais, avec une traduction dans la langue de l'interface (japonais seul si l'interface est en japonais).*
 
 <a name="upgrading"></a>
 

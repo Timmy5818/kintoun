@@ -178,7 +178,7 @@ mod files {
             _ => HEI,
         }
     }
-    /// 西里爾、希臘、擴充拉丁字母：中文字型裡這些字是全形的，會一個字一格
+    /// 西里爾、希臘、有重音的拉丁字母：中文字型裡這些字是全形的，會一個字一格
     pub fn western(bold: bool) -> &'static [FontFile] {
         if bold { &[("Helvetica.ttc", 1)] } else { &[("Helvetica.ttc", 0)] }
     }
@@ -230,7 +230,7 @@ mod files {
             _ => HEI,
         }
     }
-    /// 西里爾、希臘、擴充拉丁字母：中文字型裡這些字是全形的，會一個字一格
+    /// 西里爾、希臘、有重音的拉丁字母：中文字型裡這些字是全形的，會一個字一格
     pub fn western(bold: bool) -> &'static [FontFile] {
         if bold { &[("segoeuib.ttf", 0)] } else { &[("segoeui.ttf", 0)] }
     }
@@ -331,7 +331,7 @@ impl Fonts {
             ],
             _ => &[(0, false), (2, false), (3, false), (4, false)],
         };
-        let western = !st.code && matches!(ch as u32, 0x0100..=0x052F | 0x1E00..=0x1EFF);
+        let western = !st.code && matches!(ch as u32, 0x00C0..=0x052F | 0x1E00..=0x1EFF);
         let first: &[(u8, bool)] = if western { &[(5, st.bold)] } else { &[] };
         for (kind, bold) in first.iter().chain(order).copied() {
             let g = self.group(kind, bold);
@@ -380,6 +380,8 @@ struct Unit {
     rtl: Option<bool>,
     /// 不能放在一行的開頭
     stay: bool,
+    /// 用空白隔開的詞的一部分（拉丁、西里爾、韓文…）：換行時整個詞一起搬
+    word: bool,
 }
 
 /// 整個詞交給字型排：連字、母音符號的位置都在字型裡。
@@ -409,7 +411,7 @@ fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, 
                 g
             })
             .collect();
-        out.push(Unit { glyphs, flip: None, w, ruby: false, rtl: Some(right), stay: false });
+        out.push(Unit { glyphs, flip: None, w, ruby: false, rtl: Some(right), stay: false, word: false });
     });
     if matches!(script, Script::Khmer | Script::Myanmar) {
         return Some(out);
@@ -418,7 +420,7 @@ fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, 
     if right {
         out.reverse();
     }
-    let mut one = Unit { glyphs: vec![], flip: None, w: 0.0, ruby: false, rtl: Some(right), stay: false };
+    let mut one = Unit { glyphs: vec![], flip: None, w: 0.0, ruby: false, rtl: Some(right), stay: false, word: false };
     for u in out {
         one.glyphs.extend(u.glyphs.into_iter().map(|g| Glyph { x: g.x + one.w, ..g }));
         one.w += u.w;
@@ -563,7 +565,14 @@ fn unit(fonts: &mut Fonts, it: &Item, heading: bool, size: f32) -> Unit {
         ruby,
         rtl: first.is_alphanumeric().then_some(false),
         stay: no_start(first) || first == ' ',
+        word: it.ruby.is_empty() && it.base.len() == 1 && in_word(first),
     }
+}
+
+/// 詞之間用空白分開的文字。中日文、泰文本來就可以在任何字之間換行
+fn in_word(c: char) -> bool {
+    let anywhere = matches!(c as u32, 0x0E00..=0x0E7F | 0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF | 0x20000..);
+    (c.is_alphanumeric() && !anywhere) || matches!(c, '\'' | '’' | '-')
 }
 
 fn layout(fonts: &mut Fonts, paras: &[Para], size: f32, max_w: f32) -> Vec<Row> {
@@ -600,7 +609,18 @@ fn layout(fonts: &mut Fonts, paras: &[Para], size: f32, max_w: f32) -> Vec<Row> 
         for u in units {
             let full = lines.last().is_some_and(|(w, l)| w + u.w > max_w && !l.is_empty() && !(u.stay && w + u.w < max_w * 1.1));
             if full {
-                lines.push((indent, vec![]));
+                // 詞換到下一行時整個詞一起搬；整行都是同一個詞才從中間斷
+                let mut tail = vec![];
+                if u.word
+                    && let Some((w, l)) = lines.last_mut()
+                    && let Some(sp) = l.iter().rposition(|x| !x.word)
+                    && sp + 1 < l.len()
+                {
+                    tail = l.split_off(sp + 1);
+                    *w -= tail.iter().map(|x| x.w).sum::<f32>();
+                }
+                let w = indent + tail.iter().map(|x| x.w).sum::<f32>();
+                lines.push((w, tail));
             }
             if let Some((w, l)) = lines.last_mut() {
                 *w += u.w;
@@ -771,6 +791,22 @@ mod tests {
     }
 
     #[test]
+    fn wraps_whole_words() {
+        let mut fonts = Fonts { key: String::new(), open: vec![] };
+        let rows = layout(&mut fonts, &parse("Ich will gegen jemand noch Stärkeren kämpfen!", false), 13.0, 150.0);
+        let n: Vec<usize> = rows.iter().map(|r| r.glyphs.len()).collect();
+        // 每一行都在空白後面斷，最後一行是完整的「kämpfen!」或更多
+        assert!(rows.len() >= 2, "{n:?}");
+        let mut fonts = Fonts { key: String::new(), open: vec![] };
+        let last = layout(&mut fonts, &parse("aaaa bbbbbbbb", false), 13.0, 75.0);
+        assert_eq!(last.iter().map(|r| r.glyphs.len()).collect::<Vec<_>>(), [5, 8]);
+        // 中文照舊一個字一個字換行
+        let mut fonts = Fonts { key: String::new(), open: vec![] };
+        let zh = layout(&mut fonts, &parse("好想跟更強的傢伙打一場", false), 13.0, 40.0);
+        assert!(zh.iter().all(|r| r.glyphs.len() <= 3));
+    }
+
+    #[test]
     fn joined_scripts() {
         let line = |t: &str| Line { text: t.into(), font: String::new(), size: 30, color: "#000000".into() };
         let words = ["حان وقت (Claude (beta) Code) ۲۰۲۶ الجد (3 مرات)!", "اب سنجیدہ ہونے کا وقت ہے!", "अब गंभीर होने का समय है!", "এবার মন দিয়ে কাজ!", "ដល់ពេលយកចិត្តទុកដាក់ហើយ!", "အလုပ်လုပ်ချိန်ရောက်ပြီ!"];
@@ -786,7 +822,7 @@ mod tests {
             assert!(p.px.as_chunks::<4>().0.iter().filter(|c| c[3] > 128).count() > 500, "{w}");
         }
         // 由右到左：先讀到的在右邊；裡面的數字還是由左到右
-        let u = |rtl, w| Unit { glyphs: vec![], flip: None, w, ruby: false, rtl, stay: false };
+        let u = |rtl, w| Unit { glyphs: vec![], flip: None, w, ruby: false, rtl, stay: false, word: false };
         let v = visual(vec![u(Some(true), 1.0), u(None, 2.0), u(Some(false), 3.0), u(Some(false), 4.0), u(None, 5.0)], true);
         assert_eq!(v.iter().map(|u| u.w).collect::<Vec<_>>(), [5.0, 3.0, 4.0, 2.0, 1.0]);
     }

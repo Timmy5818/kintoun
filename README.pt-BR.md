@@ -302,7 +302,7 @@ Ative Ajustes → Pet do chat e o personagem fica num canto da janela do chat, a
 |:---:|:---:|
 | <img src="docs/screenshots/pt/pet-happy.png" width="300" alt="Feliz"> | <img src="docs/screenshots/pt/pet-working.png" width="300" alt="Trabalhando"> |
 
-*Os balões mostram falas que você pode editar (acima: japonês com uma linha em português embaixo). As falas do personagem incluído são em japonês com tradução para o chinês.*
+*Os balões mostram falas que você pode editar (acima: japonês com uma linha em português embaixo). As falas do personagem incluído são em japonês, com tradução no idioma da interface (só japonês quando a interface está em japonês).*
 
 <a name="upgrading"></a>
 

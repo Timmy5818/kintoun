@@ -267,13 +267,14 @@ const VERSION: u8 = 2;
 impl Default for Profile {
     fn default() -> Self {
         use Trigger::*;
-        let st = |key: &str, when: &[Trigger], lines: &[&str]| StateCfg {
+        // 內建台詞跟著系統語言；設定了別的語言時 sanitize 會再換
+        let lang = crate::i18n::Lang::pick("sys");
+        let st = |key: &str, when: &[Trigger], lines: std::ops::Range<usize>| StateCfg {
             key: key.into(),
             when: when.to_vec(),
             lines: lines
-                .iter()
-                .map(|t| Line {
-                    text: (*t).into(),
+                .map(|i| Line {
+                    text: crate::lines::text(i, lang),
                     ..Line::default()
                 })
                 .collect(),
@@ -286,34 +287,11 @@ impl Default for Profile {
             done: 8,
             front: false,
             states: vec![
-                st(
-                    "working",
-                    &[Think, Tool],
-                    &[
-                        "オラ、わくわくしてきたぞ！\n我開始興奮起來了！",
-                        "いまから{本気|ほんき}{出|だ}すぞ！\n現在要拿出真本事了！",
-                    ],
-                ),
-                st(
-                    "happy",
-                    &[Done, Free],
-                    &[
-                        "やったー！\n成功啦！",
-                        "さすがだな！\n真有你的！",
-                        "おっす！オラ{悟空|ごくう}！\n嘿！我是悟空！",
-                        "もっと{強|つよ}いやつと{戦|たたか}いてえ！\n好想跟更強的傢伙打一場！",
-                    ],
-                ),
-                st("sleeping", &[Idle, Away], &["むにゃむにゃ…\n呼嚕呼嚕…"]),
-                st("waiting", &[Ask], &["どうする？\n換你決定囉！"]),
-                st(
-                    "idle",
-                    &[],
-                    &[
-                        "{腹|はら}へったなあ…\n肚子餓了啊…",
-                        "そろそろ{寝|ね}たほうがいいぞ\n差不多該去睡了喔",
-                    ],
-                ),
+                st("working", &[Think, Tool], 0..2),
+                st("happy", &[Done, Free], 2..6),
+                st("sleeping", &[Idle, Away], 6..7),
+                st("waiting", &[Ask], 7..8),
+                st("idle", &[], 8..10),
             ],
         }
     }
@@ -689,8 +667,10 @@ impl Config {
             self.profiles.push(Profile::default());
         }
         let mut names = HashSet::new();
+        let lang = crate::i18n::Lang::pick(&self.lang);
         for p in &mut self.profiles {
             p.sanitize();
+            crate::lines::localize(p, lang);
             p.name = unique(&p.name, |n| names.contains(n));
             names.insert(p.name.clone());
         }

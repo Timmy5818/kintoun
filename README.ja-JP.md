@@ -302,7 +302,7 @@ macOS では、スイッチ、メニュー、ポップアップはシステム�
 |:---:|:---:|
 | <img src="docs/screenshots/ja/pet-happy.png" width="300" alt="うれしい"> | <img src="docs/screenshots/ja/pet-working.png" width="300" alt="作業中"> |
 
-*吹き出しのセリフは自由に編集できます（上の画像は日本語）。付属キャラクターのセリフは日本語＋中国語訳です。*
+*吹き出しのセリフは自由に編集できます（上の画像は日本語）。付属キャラクターのセリフは日本語で、表示言語の訳が下に付きます（日本語表示のときは日本語だけ）。*
 
 <a name="upgrading"></a>
 

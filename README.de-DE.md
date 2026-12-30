@@ -302,7 +302,7 @@ Schalte Einstellungen → Chat-Haustier ein, dann sitzt die Figur in einer Ecke 
 |:---:|:---:|
 | <img src="docs/screenshots/de/pet-happy.png" width="300" alt="Fröhlich"> | <img src="docs/screenshots/de/pet-working.png" width="300" alt="Arbeitet"> |
 
-*Die Sprechblasen zeigen Sprüche, die du bearbeiten kannst (oben: Japanisch mit einer deutschen Zeile darunter). Die Sprüche der mitgelieferten Figur sind Japanisch mit chinesischer Übersetzung.*
+*Die Sprechblasen zeigen Sprüche, die du bearbeiten kannst (oben: Japanisch mit einer deutschen Zeile darunter). Die Sprüche der mitgelieferten Figur sind Japanisch mit einer Übersetzung in der Sprache der Oberfläche (nur Japanisch, wenn die Oberfläche Japanisch ist).*
 
 <a name="upgrading"></a>
 
