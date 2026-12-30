@@ -238,7 +238,7 @@ Todo está en una sola barra lateral: **General** arriba, después las secciones
 
 En macOS, los interruptores, menús y ventanas emergentes son los controles del propio sistema. En Windows, la app dibuja el mismo diseño, con una barra de título al estilo del nuevo Bloc de notas y del Explorador de archivos:
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Ajustes en Windows">
+<img src="docs/screenshots/es/windows-settings.png" width="640" alt="Ajustes en Windows">
 
 **Idiomas**: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

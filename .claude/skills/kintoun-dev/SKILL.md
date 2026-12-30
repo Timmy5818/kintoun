@@ -224,6 +224,7 @@ GOKU_SHOT=<資料夾> GOKU_SHOT_SEQ=misc,ai,who,who:working,look,about,child:lin
 **單獨開設定視窗**（不用悟空，直接讀寫設定檔）：`kintoun --settings-alone [頁面|lines:狀態|when:狀態|import:pack|transfer:export]`；頁面是側欄的代號（`misc`、`c_look`、`c_sources`、`ai`、`who`、`look`、`c_pet`、`about`…），直接打開那一頁。
 
 **README 截圖（每種語言一套）**：英文放 `docs/screenshots/`，其他語言放 `docs/screenshots/<語言代碼>/`（zh cn ja ko es fr de pt ru，和設定的 `lang` 一樣），README 翻譯版指向自己那一套。示範對話也要換成該語言。不用模擬滑鼠的開發開關：`KINTOUN_CHAT_NEW=1`（打開就是選 AI 的畫面）、`KINTOUN_CHAT_SCROLL=像素`（打開對話後從最下面往上捲）、`KINTOUN_QUICK_DRAFT=文字`（快速提問先填好字、不送出）。
+- Windows 設定截圖：使用者用遠端桌面、視窗縮小時整個螢幕截出來是白的，改用 `GOKU_SHOT=資料夾 GOKU_SHOT_SEQ=misc KINTOUN_DIR=暫存 kumohane.exe --settings-alone`（Windows 的標題列也是 Flutter 畫的，存出來的圖就是完整視窗）。
 - 泡泡字型：西里爾、希臘、擴充拉丁字母（U+0100–052F、1E00–1EFF）先用 Helvetica／Segoe UI（`files::western`），中文字型裡這些字是全形，俄文會一個字一格。
 **README 截圖**：假資料放 `/Users/Shared/Demo`（`HOME`、`KINTOUN_DIR` 指過去，`lang=en`），用 `screencapture -o -l<視窗編號>` 只拍視窗。`KINTOUN_WALLPAPER=off` 讓「外觀與位置」的預覽不拍自己的桌面。台詞泡泡用 `kumohane --snapshot 檔.webp 狀態 格數 大小 "台詞"` 離線畫，不用動桌面。
 

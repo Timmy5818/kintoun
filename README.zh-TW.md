@@ -238,7 +238,7 @@ gh attestation verify KumohaneAI-3.0.2-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 在 macOS 上，開關、選單和彈出視窗都是系統本身的控制項。在 Windows 上則由 App 自行繪製相同的版面，標題列採用新版記事本與檔案總管的風格：
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Windows 上的設定">
+<img src="docs/screenshots/zh/windows-settings.png" width="640" alt="Windows 上的設定">
 
 **語言**：English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

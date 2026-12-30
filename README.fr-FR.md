@@ -238,7 +238,7 @@ Tout se trouve dans une seule barre latérale : **Général** en haut, puis les 
 
 Sous macOS, les interrupteurs, menus et fenêtres contextuelles sont les commandes du système. Sous Windows, la même disposition est dessinée par l'app, avec une barre de titre dans le style du nouveau Bloc-notes et de l'Explorateur de fichiers :
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Réglages sous Windows">
+<img src="docs/screenshots/fr/windows-settings.png" width="640" alt="Réglages sous Windows">
 
 **Langues** : English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

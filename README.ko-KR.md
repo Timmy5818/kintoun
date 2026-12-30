@@ -238,7 +238,7 @@ VPS나 개발 서버에서 Claude Code를 실행하고 있다면 데스크톱에
 
 macOS에서는 스위치, 메뉴, 팝업이 시스템 자체 컨트롤입니다. Windows에서는 같은 레이아웃을 앱이 직접 그리며, 새 메모장과 파일 탐색기 스타일의 제목 표시줄을 사용합니다:
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Windows의 설정">
+<img src="docs/screenshots/ko/windows-settings.png" width="640" alt="Windows의 설정">
 
 **언어**: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

@@ -238,7 +238,7 @@ Tudo fica em uma só barra lateral: **Geral** no topo, depois as seções **Chat
 
 No macOS, interruptores, menus e pop-ups são os controles do próprio sistema. No Windows, o mesmo layout é desenhado pelo app, com uma barra de título no estilo do novo Bloco de Notas e do Explorador de Arquivos:
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Configurações no Windows">
+<img src="docs/screenshots/pt/windows-settings.png" width="640" alt="Configurações no Windows">
 
 **Idiomas**: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

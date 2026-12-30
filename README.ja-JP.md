@@ -238,7 +238,7 @@ VPS や開発サーバーで Claude Code を使っているなら、デスクト
 
 macOS では、スイッチ、メニュー、ポップアップはシステム自身のコントロールです。Windows では同じレイアウトをアプリが描画し、タイトルバーは新しいメモ帳やエクスプローラーのスタイルになっています：
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Windows での設定画面">
+<img src="docs/screenshots/ja/windows-settings.png" width="640" alt="Windows での設定画面">
 
 **言語**：English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

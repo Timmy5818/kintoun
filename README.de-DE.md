@@ -238,7 +238,7 @@ Alles befindet sich in einer Seitenleiste: oben **Allgemein**, dann die Bereiche
 
 Unter macOS sind Schalter, Menüs und Pop-ups die Bedienelemente des Systems. Unter Windows zeichnet die App dasselbe Layout selbst, mit einer Titelleiste im Stil des neuen Editors und Datei-Explorers:
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Einstellungen unter Windows">
+<img src="docs/screenshots/de/windows-settings.png" width="640" alt="Einstellungen unter Windows">
 
 **Sprachen**: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 

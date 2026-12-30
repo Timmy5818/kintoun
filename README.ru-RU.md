@@ -238,7 +238,7 @@ gh attestation verify KumohaneAI-3.0.2-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 В macOS переключатели, меню и всплывающие окна — это собственные элементы управления системы. В Windows тот же макет рисует само приложение, с заголовком окна в стиле нового Блокнота и Проводника:
 
-<img src="docs/screenshots/windows-settings.png" width="640" alt="Настройки в Windows">
+<img src="docs/screenshots/ru/windows-settings.png" width="640" alt="Настройки в Windows">
 
 **Языки**: English, 繁體中文, 简体中文, 日本語, 한국어, Español, Français, Deutsch, Português, Русский, Tiếng Việt, Bahasa Indonesia, Bahasa Melayu, Filipino, ไทย, ខ្មែរ, မြန်မာ, हिन्दी, বাংলা, العربية, اردو.
 
