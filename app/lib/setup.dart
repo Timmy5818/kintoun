@@ -292,9 +292,9 @@ class _SetupAppState extends State<SetupApp> {
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Row(children: [Expanded(child: Text(t['ing']!, style: _s(14))), Text('${(done * 100).round()}%', style: _s(14))]),
+          Row(children: [Expanded(child: Text(t['ing']!, style: _s(14))), if (done > 0) Text('${(done * 100).round()}%', style: _s(14))]),
           const SizedBox(height: 10),
-          LinearProgressIndicator(value: done, minHeight: 6, borderRadius: BorderRadius.circular(3), color: _blue, backgroundColor: const Color(0xffe3e2ee)),
+          LinearProgressIndicator(value: done > 0 ? done : null, minHeight: 6, borderRadius: BorderRadius.circular(3), color: _blue, backgroundColor: const Color(0xffe3e2ee)),
         ]),
       ),
     ]);

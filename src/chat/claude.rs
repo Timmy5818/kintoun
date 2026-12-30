@@ -350,7 +350,7 @@ pub fn last_words(child: &mut Child) -> Said {
     said
 }
 
-/// 啟動前的準備：Windows 不要跳出黑色主控台；macOS 自成一組，停止時才能一起關
+/// 啟動前的準備：Windows 不要跳出黑色主控台；macOS 自成一組
 pub fn own_group(c: &mut Command) {
     #[cfg(windows)]
     {
@@ -380,8 +380,30 @@ pub fn kill_tree(child: &Child) {
     {
         c = Command::new("/bin/kill");
         c.args(["-KILL", "--", &format!("-{id}")]);
+        c.args(descendants(id).iter().map(u32::to_string));
     }
     let _ = c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+/// 這個程序底下的所有程序。Claude Code 會讓每個指令自成一組，只關自己那一組會漏掉它們
+#[cfg(unix)]
+fn descendants(id: u32) -> Vec<u32> {
+    let out = Command::new("/bin/ps").args(["-axo", "pid=,ppid="]).output();
+    let all: Vec<(u32, u32)> = String::from_utf8_lossy(&out.map(|o| o.stdout).unwrap_or_default())
+        .lines()
+        .filter_map(|l| {
+            let mut n = l.split_whitespace().map(str::parse);
+            Some((n.next()?.ok()?, n.next()?.ok()?))
+        })
+        .collect();
+    let mut found = vec![id];
+    let mut i = 0;
+    while i < found.len() {
+        let me = found[i];
+        found.extend(all.iter().filter(|p| p.1 == me && p.0 != me).map(|p| p.0));
+        i += 1;
+    }
+    found.split_off(1)
 }
 
 impl Drop for Run {
@@ -415,7 +437,8 @@ mod tests {
     #[test]
     fn stopping_also_stops_its_commands() {
         let mut c = Command::new("sh");
-        c.args(["-c", "sleep 30 & echo $!; wait"]).stdout(Stdio::piped());
+        // set -m：指令自成一組，跟 Claude Code 一樣
+        c.args(["-c", "set -m; sh -c 'sleep 30 & echo $!; wait' & wait"]).stdout(Stdio::piped());
         own_group(&mut c);
         let mut k = c.spawn().unwrap();
         let mut l = String::new();
