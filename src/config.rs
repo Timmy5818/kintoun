@@ -398,6 +398,11 @@ pub fn components() -> (bool, bool) {
             _ => (true, true),
         };
     }
+    // Mac 的 dmg：全部都有
+    let all = |e: PathBuf| Some(e.parent()?.parent()?.join("Resources/all").exists());
+    if cfg!(target_os = "macos") && std::env::current_exe().ok().and_then(all) == Some(true) {
+        return (true, true);
+    }
     let Some(d) = marks().filter(|d| d.is_dir()) else {
         return (true, true);
     };

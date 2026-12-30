@@ -67,15 +67,15 @@ Claude Code, GitHub Copilot, Google Antigravity, ИИ-инструменты н�
 
 # Скачать
 
-Последняя версия: **3.0.0** · [Все выпуски](https://github.com/Timmy5818/kumohane-ai/releases)
+Последняя версия: **3.0.1** · [Все выпуски](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | Ваш компьютер | Файл |
 |---|---|
-| Windows 10 / 11 (64-бит) | **[KumohaneAI-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Setup.exe)** (установщик) |
-| Windows, развёртывание через MSI | **[KumohaneAI-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64.msi)** |
-| Windows, без установки | **[KumohaneAI-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Portable.zip)** |
-| Mac с Apple Silicon (M1 и новее) | **[KumohaneAI-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-AppleSilicon.pkg)** |
-| Mac с Intel | **[KumohaneAI-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-Intel.pkg)** |
+| Windows 10 / 11 (64-бит) | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)** (установщик) |
+| Windows, развёртывание через MSI | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
+| Windows, без установки | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
+| Mac с Apple Silicon (M1 и новее) | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
+| Mac с Intel | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
 
 Требуется macOS 11 или новее. Не знаете, какой у вас Mac? Меню Apple → Об этом Mac → посмотрите на «Чип» или «Процессор». В Windows используйте либо `.exe`, либо `.msi`, но не оба: они устанавливаются в одно и то же место.
 
@@ -85,11 +85,23 @@ Claude Code, GitHub Copilot, Google Antigravity, ИИ-инструменты н�
 
 | Установщик | Как выбрать | Как изменить позже |
 |---|---|---|
-| `.exe` | Страница «Выбор компонентов» | Запустите установщик ещё раз |
-| `.msi` | «Выборочная установка»: для ненужной части выберите «Компонент будет полностью недоступен» | Параметры → Приложения → Kumohane AI → Изменить |
-| `.pkg` | «Тип установки» → **Настроить** | Запустите pkg ещё раз |
+| `.exe` | Выберите язык, затем отметьте нужное | Запустите установщик ещё раз |
+| `.msi` | «Custom Setup»: для ненужной части выберите «Entire feature will be unavailable» (только на английском) | Параметры → Приложения → Kumohane AI → Изменить |
+| `.pkg` | Отметьте нужное на странице с картинками | Запустите pkg ещё раз |
+| `.dmg` | Устанавливает всё: перетащите приложение в «Программы» | Запустите pkg |
 
 Если установить только окно чата, в меню и настройках не будет ничего о питомце. В боковой панели настроек останется лишь пункт «Установить настольного питомца», ведущий обратно на страницу загрузки.
+
+<details>
+<summary><b>Установка на множество компьютеров с Windows</b></summary>
+
+```bat
+start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=ru
+msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+```
+
+Окна не показываются. `/PET=0` пропускает настольного питомца, `/CHAT=0` — окно чата, `/UILANG=` задаёт язык при первом запуске. Код завершения 0 означает успех. Приложение устанавливается для пользователя, который выполнил команду.
+</details>
 
 ### Предупреждения при первом запуске
 
@@ -120,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 Каждый выпуск содержит `SHA256SUMS.txt`, созданный облачной сборкой. Чтобы убедиться, что файл действительно собран из этого исходного кода на GitHub и не был подменён позже, установите [GitHub CLI](https://cli.github.com) и выполните:
 
 ```bash
-gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 
@@ -316,7 +328,7 @@ cd kumohane-ai
 cargo run --release
 ```
 
-Установщики выпусков собираются в облаке с помощью `.github/workflows/build.yml`: для Windows — `.exe` (NSIS), `.msi` (WiX 5) и портативный zip, а также два файла `.pkg` для Mac. Чтобы собрать pkg на своём Mac: `tools/setup-mac.sh` (в первый раз), затем `tools/package.sh`.
+Установщики выпусков собираются в облаке с помощью `.github/workflows/build.yml`: для Windows — `.exe` (NSIS), `.msi` (WiX 5) и портативный zip, а также файлы `.dmg` и `.pkg` для Mac. Чтобы собрать pkg на своём Mac: `tools/setup-mac.sh` (в первый раз), затем `tools/package.sh`.
 
 <details>
 <summary><b>Структура проекта</b></summary>

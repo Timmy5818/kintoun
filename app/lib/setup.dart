@@ -9,11 +9,14 @@ import 'dart:ui' as ui;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'chat.dart' show chatShots;
 import 'i18n.dart' as i18n;
 import 'ui.dart' show baseFont, fonts;
 import 'win_frame.dart';
 
 const _ink = Color(0xff1b1a3a), _mute = Color(0xff5b5a75), _line = Color(0xffd9d8e6), _blue = Color(0xff3a4fd0), _foot = Color(0xfff3f3f7), _night = Color(0xff16143f);
+
+final _key = GlobalKey();
 
 /// 每種語言的截圖合成一張，這是各張的位置（跟 packaging/setup/pic-*.webp 一起改）
 const shots = {
@@ -34,27 +37,30 @@ Future<void> startSetup() async {
   final t = Map<String, String>.from(all[l] as Map);
   final pic = await decodeImageFromList(await File('$dir/pic-$l.webp').readAsBytes());
   winFrameInit();
-  runApp(SetupApp(t: t, dir: dir, target: target, pic: pic, chat: !again || has('chat'), pet: !again || has('pet'), run: _run));
+  // 開發用：KINTOUN_SETUP_SHOT=資料夾 時把畫面存成圖（實機測試用）
+  chatShots(env: 'KINTOUN_SETUP_SHOT', prefix: 'u', key: _key);
+  runApp(RepaintBoundary(key: _key, child: SetupApp(t: t, dir: dir, target: target, pic: pic, chat: !again || has('chat'), pet: !again || has('pet'), run: _run)));
   await const MethodChannel('goku/win').invokeMethod('setup', {'title': t['title'], 'w': 820.0, 'h': 562.0, 'minW': 820.0, 'minH': 562.0, 'fixed': 1.0});
 }
 
 /// 裝好了沒；`seen` 回報 0～1 的進度
 Future<bool> _run(String to, bool chat, bool pet, void Function(double) seen) async {
   final env = {...Platform.environment, 'KINTOUN_SETUP_DIR': to};
-  int size(Directory d) {
+  int size() {
+    var n = 0;
     try {
-      return d.listSync(recursive: true).whereType<File>().fold(0, (n, f) => n + f.lengthSync());
-    } catch (_) {
-      return 0; // 正在換檔案
-    }
+      n += File('$to\\kumohane.exe').lengthSync();
+      n += Directory('$to\\settings').listSync(recursive: true).whereType<File>().fold(0, (n, f) => n + f.lengthSync());
+    } catch (_) {} // 還沒有，或正在換檔案
+    return n;
   }
 
-  final want = size(File(Platform.resolvedExecutable).parent), out = Directory('$to\\settings');
+  final want = (int.tryParse(env['KINTOUN_SETUP_KB'] ?? '') ?? 0) * 1024;
   // 更新時舊檔案還在，等它被清掉才開始算
-  final old = size(out);
+  final old = size();
   var fresh = old == 0;
   final timer = Timer.periodic(const Duration(milliseconds: 120), (_) {
-    final n = size(out);
+    final n = size();
     if (n < old) fresh = true;
     seen(fresh && want > 0 ? (n / want).clamp(0, .99) : 0);
   });

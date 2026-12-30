@@ -50,19 +50,8 @@ LangString SEC_PET ${LANG_JAPANESE} "デスクトップペット"
 !define OLDKEY2 "Software\Microsoft\Windows\CurrentVersion\Uninstall\Kintoun"
 
 !macro StopApp
-  nsExec::Exec 'taskkill /F /IM kumohane.exe'
-  Pop $0
-  nsExec::Exec 'taskkill /F /IM kumohane_settings.exe'
-  Pop $0
-  ; 3.0.0 以前叫筋斗雲（Kintoun）
-  nsExec::Exec 'taskkill /F /IM kintoun.exe'
-  Pop $0
-  nsExec::Exec 'taskkill /F /IM kintoun_settings.exe'
-  Pop $0
-  ; 1.2.0 以前的檔名
-  nsExec::Exec 'taskkill /F /IM goku-pet.exe'
-  Pop $0
-  nsExec::Exec 'taskkill /F /IM goku_settings.exe'
+  ; 一次關完（一次一個的話，有防毒軟體的電腦每次要等 2 秒）。kintoun 是 3.0.0 以前、goku 是 1.2.0 以前的檔名
+  nsExec::Exec 'taskkill /F /IM kumohane.exe /IM kumohane_settings.exe /IM kintoun.exe /IM kintoun_settings.exe /IM goku-pet.exe /IM goku_settings.exe'
   Pop $0
   Sleep 500
 !macroend
@@ -96,22 +85,42 @@ LangString SEC_PET ${LANG_JAPANESE} "デスクトップペット"
 !macroend
 
 Var UiLang
+; 放在最前面：不用先解開整包，選語言的視窗馬上就能出現
+ReserveFile /plugin LangDLL.dll
+ReserveFile /plugin System.dll
+ReserveFile /plugin Banner.dll
+ReserveFile /plugin nsExec.dll
+; 解開安裝畫面（也要在最前面）
+Function Unpack
+  SetOutPath "$PLUGINSDIR\ui"
+  Banner::show /NOUNLOAD "Kumohane AI"
+  File /r "${UI}\*.*"
+  ; 換個名字：安裝時會關掉所有 kumohane_settings.exe，不能把自己也關了
+  Rename "$PLUGINSDIR\ui\kumohane_settings.exe" "$PLUGINSDIR\ui\KumohaneSetup.exe"
+  SetOutPath "$PLUGINSDIR\art"
+  File "setup\*.*"
+  File "/oname=LICENSE.txt" "..\LICENSE"
+  SetOutPath "$PLUGINSDIR\ui"
+  Banner::destroy
+FunctionEnd
 
 ; 本體一定裝（隱藏，不能取消）；下面兩個元件只放記號，程式依記號決定要顯示什麼
-Section "-core"
+Section "-core" SecCore
   SectionIn RO
   CreateDirectory "$INSTDIR"
   !insertmacro StopApp
   !insertmacro RemoveOld
   SetOutPath "$INSTDIR"
+  ; 先清掉舊的：避免留下用不到的檔案，安裝畫面也才算得出進度
+  Delete "$INSTDIR\kumohane.exe"
+  RMDir /r "$INSTDIR\settings"
   ClearErrors
   File "/oname=kumohane.exe" "${EXE}"
   IfErrors failed
   ; 舊版的設定視窗元件，已經不用了
   Delete "$INSTDIR\WebView2Loader.dll"
   RMDir /r "$APPDATA\KumohaneAI\webview"
-  ; 設定視窗（Flutter）放在 settings 資料夾；先清掉舊的，避免留下用不到的檔案
-  RMDir /r "$INSTDIR\settings"
+  ; 設定視窗（Flutter）放在 settings 資料夾
   SetOutPath "$INSTDIR\settings"
   ClearErrors
   File /r "${UI}\*.*"
@@ -287,27 +296,21 @@ Function .onInit
   StrCmp $2 "32" 0 +2
     StrCpy $UiLang "ur"
   InitPluginsDir
-  SetOutPath "$PLUGINSDIR\ui"
-  Banner::show /NOUNLOAD "Kumohane AI"
-  File /r "${UI}\*.*"
-  ; 換個名字：安裝時會關掉所有 kumohane_settings.exe，不能把自己也關了
-  Rename "$PLUGINSDIR\ui\kumohane_settings.exe" "$PLUGINSDIR\ui\KumohaneSetup.exe"
-  SetOutPath "$PLUGINSDIR\art"
-  File "setup\*.*"
-  File "/oname=LICENSE.txt" "..\LICENSE"
-  SetOutPath "$PLUGINSDIR\ui"
-  Banner::destroy
+  Call Unpack
   !insertmacro Env "KINTOUN_UI" "setup"
   !insertmacro Env "KINTOUN_SETUP" "$PLUGINSDIR\art"
   !insertmacro Env "KINTOUN_SETUP_EXE" "$EXEPATH"
   !insertmacro Env "KINTOUN_SETUP_DIR" "$INSTDIR"
   !insertmacro Env "KINTOUN_SETUP_LANG" "$UiLang"
+  SectionGetSize ${SecCore} $1
+  !insertmacro Env "KINTOUN_SETUP_KB" "$1"
   ClearErrors
   ExecWait '"$PLUGINSDIR\ui\KumohaneSetup.exe"' $0
   SetOutPath "$TEMP" ; 不然暫存資料夾刪不掉
   ; 正常關掉就結束；畫面打不開的話，改用下面系統內建的安裝步驟
   ${IfNot} ${Errors}
   ${AndIf} $0 == 0
+    SetErrorLevel 0
     Quit
   ${EndIf}
   !insertmacro Env "KINTOUN_UI" ""

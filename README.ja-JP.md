@@ -67,15 +67,15 @@ AI ツールを置き換えるものではなく、新しいアカウントも�
 
 # ダウンロード
 
-最新バージョン：**3.0.0** · [すべてのリリース](https://github.com/Timmy5818/kumohane-ai/releases)
+最新バージョン：**3.0.1** · [すべてのリリース](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | お使いのコンピュータ | ファイル |
 |---|---|
-| Windows 10 / 11（64 ビット） | **[KumohaneAI-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Setup.exe)**（インストーラ） |
-| Windows、MSI で展開 | **[KumohaneAI-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64.msi)** |
-| Windows、インストール不要 | **[KumohaneAI-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Portable.zip)** |
-| Apple シリコン搭載の Mac（M1 以降） | **[KumohaneAI-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-AppleSilicon.pkg)** |
-| Intel 搭載の Mac | **[KumohaneAI-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-Intel.pkg)** |
+| Windows 10 / 11（64 ビット） | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)**（インストーラ） |
+| Windows、MSI で展開 | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
+| Windows、インストール不要 | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
+| Apple シリコン搭載の Mac（M1 以降） | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
+| Intel 搭載の Mac | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
 
 macOS 11 以降が必要です。お使いの Mac がどちらかわからない場合は、アップルメニュー → このMacについて →「チップ」または「プロセッサ」を確認してください。Windows では `.exe` と `.msi` のどちらか一方だけを使ってください。両方を入れないでください。同じ場所にインストールされます。
 
@@ -85,11 +85,23 @@ macOS 11 以降が必要です。お使いの Mac がどちらかわからない
 
 | インストーラ | 選び方 | 後から変更するには |
 |---|---|---|
-| `.exe` | 「コンポーネントの選択」ページ | インストーラをもう一度実行 |
-| `.msi` | 「カスタム セットアップ」：不要な部分を「機能全体を使用不可にします」に設定 | 設定 → アプリ → Kumohane AI → 変更 |
-| `.pkg` | 「インストールの種類」→ **カスタマイズ** | pkg をもう一度実行 |
+| `.exe` | 言語を選んでから、必要な機能にチェック | インストーラをもう一度実行 |
+| `.msi` | 「Custom Setup」：不要な部分を「Entire feature will be unavailable」に設定（英語のみ） | 設定 → アプリ → Kumohane AI → 変更 |
+| `.pkg` | 画像付きのページで必要な機能にチェック | pkg をもう一度実行 |
+| `.dmg` | すべてインストール：アプリを「アプリケーション」にドラッグ | pkg を実行 |
 
 チャットウィンドウだけをインストールした場合、メニューや設定にペット関連の項目は一切表示されません。設定のサイドバーには「デスクトップペットをインストール」という項目がひとつだけ残り、ダウンロードページにリンクしています。
+
+<details>
+<summary><b>多数の Windows パソコンにインストールする</b></summary>
+
+```bat
+start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=ja
+msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+```
+
+ウインドウは表示されません。`/PET=0` でデスクトップペットを、`/CHAT=0` でチャットウィンドウを省きます。`/UILANG=` は初回起動時の言語です。終了コード 0 なら成功です。コマンドを実行したユーザーにインストールされます。
+</details>
 
 ### 初回起動時の警告
 
@@ -120,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 各リリースには、クラウドビルドで作成された `SHA256SUMS.txt` が含まれています。ファイルが本当に GitHub 上でこのソースコードからビルドされ、その後すり替えられていないことを確かめるには、[GitHub CLI](https://cli.github.com) をインストールして次を実行します：
 
 ```bash
-gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 
@@ -316,7 +328,7 @@ cd kumohane-ai
 cargo run --release
 ```
 
-リリース用のインストーラは `.github/workflows/build.yml` によってクラウドでビルドされます。Windows の `.exe`（NSIS）、`.msi`（WiX 5）、ポータブル版 zip、そして 2 つの Mac 用 `.pkg` ファイルです。自分の Mac で pkg を作るには、`tools/setup-mac.sh`（初回のみ）を実行してから `tools/package.sh` を実行します。
+リリース用のインストーラは `.github/workflows/build.yml` によってクラウドでビルドされます。Windows の `.exe`（NSIS）、`.msi`（WiX 5）、ポータブル版 zip、そして Mac 用の `.dmg` と `.pkg` ファイルです。自分の Mac で pkg を作るには、`tools/setup-mac.sh`（初回のみ）を実行してから `tools/package.sh` を実行します。
 
 <details>
 <summary><b>プロジェクトの構成</b></summary>

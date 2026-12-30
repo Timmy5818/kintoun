@@ -1,6 +1,6 @@
 #!/bin/zsh
-# 做出 Mac 的兩個 pkg 安裝檔 → dist/（要有 Xcode 與 Flutter）。
-# pkg 的「自訂」可以勾選要裝「AI 聊天視窗」「桌面寵物」；之後再執行一次就能改選。
+# 做出 Mac 的安裝檔 → dist/（要有 Xcode 與 Flutter），每種晶片各兩個：
+# dmg：拖到「應用程式」就好，兩個功能都有。pkg：可以選要裝「AI 聊天視窗」「桌面寵物」；之後再執行一次就能改選。
 # 正式發布一律用雲端打包（.github/workflows/build.yml），Windows 版也在那裡做。
 set -e; setopt null_glob
 cd "$(dirname "$0")/.."; ROOT=$PWD; T=$ROOT/.tools
@@ -9,6 +9,7 @@ export PATH=$T/flutter/bin:$T/bin:$T/venv/bin:$HOME/.cargo/bin:$PATH MACOSX_DEPL
 export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
 V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); N=KumohaneAI-$V
 mkdir -p dist
+[ -x $T/venv/bin/dmgbuild ] || { python3 -m venv $T/venv && $T/venv/bin/pip install -q dmgbuild==1.6.5; }
 
 # 設定畫面（Flutter）只做一次，兩種晶片都在裡面；裝進 dmg 前再拆成單一晶片，檔案比較小
 ui_mac() {
@@ -32,6 +33,10 @@ mac() { # 目標 晶片 檔名
   codesign --force --deep --sign - "$A/Contents/Resources/KumohaneSettings.app"
   codesign --force --sign - "$A"; codesign --verify --strict --deep "$A"
   pkg "$A" $2 $3
+  # dmg 是全部安裝：App 裡放個記號，以前用 pkg 少裝了什麼都不算數
+  touch "$A/Contents/Resources/all"; codesign --force --sign - "$A"; codesign --verify --strict --deep "$A"
+  rm -f dist/$N-$3.dmg
+  $T/venv/bin/dmgbuild -s packaging/dmg.py -D app="$A" -D icon=assets/icon.icns -D bg=packaging/dmg.png "Kumohane AI" dist/$N-$3.dmg
   rm -rf "$D"
 }
 
@@ -58,18 +63,38 @@ if [ -n "\$H" ] && [ -f "\$H/Library/LaunchAgents/Kintoun.plist" ]; then
 fi
 exit 0
 SH
-  for c in chat pet; do printf '#!/bin/sh\nmkdir -p "%s"; touch "%s/%s"; exit 0\n' "$C" "$C" $c > $R/s-$c/postinstall; done
+  # 選擇畫面（packaging/pane）把勾選的寫在使用者的檔案裡，只認一小時內的；沒有這個檔案（用指令安裝）就照 pkg 的選項。
+  # pet 是最後一個，用完就刪掉，下次才不會用到舊的選擇
+  for c in chat pet; do cat > $R/s-$c/postinstall <<SH
+#!/bin/sh
+U=\$(stat -f %Su /dev/console); H=\$(dscl . -read "/Users/\$U" NFSHomeDirectory 2>/dev/null | awk '{print \$2}')
+F="\$H/Library/Preferences/io.github.timmy5818.kumohane.setup"; ok=1
+if [ -n "\$H" ] && [ -n "\$(find "\$F" -mmin -60 2>/dev/null)" ] && ! grep -qx $c "\$F"; then ok=0; fi
+[ $c = pet ] && rm -f "\$F"
+[ \$ok = 1 ] && mkdir -p "$C" && touch "$C/$c"
+exit 0
+SH
+  done
   chmod +x $R/s-*/*
   pkgbuild --quiet --root $R/root --component-plist $R/comp.plist --install-location /Applications \
     --scripts $R/s-app --identifier io.github.timmy5818.kintoun --version $V $R/app.pkg
   for c in chat pet; do
     pkgbuild --quiet --nopayload --scripts $R/s-$c --identifier io.github.timmy5818.kintoun.$c --version $V $R/$c.pkg
   done
+  # 有圖片的選擇畫面
+  local P=$R/plugins/Kumohane.bundle/Contents
+  mkdir -p $P/MacOS $P/Resources $R/res
+  clang -fobjc-arc -O2 -bundle -arch x86_64 -arch arm64 ${=PANE_FLAGS:-} -framework Cocoa -framework InstallerPlugins -o $P/MacOS/Kumohane packaging/pane/Pane.m
+  ibtool --compile $P/Resources/Pane.nib packaging/pane/Pane.xib
+  cp packaging/pane/Info.plist $P/; cp packaging/pane/InstallerSections.plist $R/plugins/; cp -R packaging/setup $P/Resources/
+  codesign --force --sign - $R/plugins/Kumohane.bundle
+  cp packaging/pkg-side.png $R/res/side.png
   cat > $R/dist.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
   <title>Kumohane AI $V</title>
-  <options customize="always" require-scripts="false" hostArchitectures="$2"/>
+  <background file="side.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+  <options customize="never" require-scripts="false" hostArchitectures="$2"/>
   <domains enable_localSystem="true"/>
   <choices-outline>
     <line choice="app"/>
@@ -85,7 +110,7 @@ SH
 </installer-gui-script>
 XML
   rm -f dist/$N-$3.pkg
-  productbuild --quiet --distribution $R/dist.xml --package-path $R dist/$N-$3.pkg
+  productbuild --quiet --distribution $R/dist.xml --package-path $R --plugins $R/plugins --resources $R/res dist/$N-$3.pkg
   rm -rf $R
 }
 

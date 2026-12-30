@@ -1,4 +1,4 @@
-# 雲端打包：Windows 安裝檔（.exe、.msi）、免安裝版，以及 Mac 的兩個 pkg。
+# 雲端打包：Windows 安裝檔（.exe、.msi）、免安裝版，以及 Mac 的 dmg、pkg。
 # 推上 v* 標籤或手動執行；做好的檔案在這次執行的 Artifacts 裡，確認後再放上 Releases。
 # action 一律鎖 commit SHA：標籤（@v4 這種）隨時會被改指向，安裝檔沒有付費簽章，不能再把信任交給可變標籤。
 name: build
@@ -78,7 +78,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos
-          path: dist/*.pkg
+          path: |
+            dist/*.pkg
+            dist/*.dmg
   # 雜湊與建置來源證明：由雲端產生，不再手動算。
   # SHA256SUMS.txt 只能確認下載完整；要確認「這個檔案真的是這份原始碼編出來的」，
   # 用 gh attestation verify（做法寫在 README）。

@@ -67,15 +67,15 @@ Sie ersetzt deine KI-Tools nicht und braucht kein neues Konto. Sie startet die K
 
 # Download
 
-Neueste Version: **3.0.0** · [Alle Versionen](https://github.com/Timmy5818/kumohane-ai/releases)
+Neueste Version: **3.0.1** · [Alle Versionen](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | Dein Computer | Datei |
 |---|---|
-| Windows 10 / 11 (64-Bit) | **[KumohaneAI-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Setup.exe)** (Installationsprogramm) |
-| Windows, Verteilung per MSI | **[KumohaneAI-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64.msi)** |
-| Windows, ohne Installation | **[KumohaneAI-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Portable.zip)** |
-| Mac mit Apple Silicon (M1 und neuer) | **[KumohaneAI-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-AppleSilicon.pkg)** |
-| Mac mit Intel | **[KumohaneAI-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-Intel.pkg)** |
+| Windows 10 / 11 (64-Bit) | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)** (Installationsprogramm) |
+| Windows, Verteilung per MSI | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
+| Windows, ohne Installation | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
+| Mac mit Apple Silicon (M1 und neuer) | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
+| Mac mit Intel | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
 
 Erfordert macOS 11 oder neuer. Du weißt nicht, welchen Mac du hast? Apple-Menü → Über diesen Mac → schau bei „Chip“ oder „Prozessor“ nach. Verwende unter Windows entweder die `.exe` oder die `.msi`, nicht beide: Sie installieren an denselben Ort.
 
@@ -85,11 +85,23 @@ Im Installationsprogramm kannst du **KI-Chatfenster**, **Desktop-Haustier** oder
 
 | Installationsprogramm | So wählst du aus | Später ändern |
 |---|---|---|
-| `.exe` | Die Seite „Komponenten auswählen“ | Installationsprogramm erneut ausführen |
-| `.msi` | „Benutzerdefiniertes Setup“: Setze den Teil, den du nicht möchtest, auf „Gesamtes Feature ist nicht verfügbar“ | Einstellungen → Apps → Kumohane AI → Ändern |
-| `.pkg` | „Installationstyp“ → **Anpassen** | Das pkg erneut ausführen |
+| `.exe` | Sprache wählen, dann ankreuzen, was du möchtest | Installationsprogramm erneut ausführen |
+| `.msi` | „Custom Setup“: Setze den Teil, den du nicht möchtest, auf „Entire feature will be unavailable“ (nur Englisch) | Einstellungen → Apps → Kumohane AI → Ändern |
+| `.pkg` | Auf der Seite mit den Bildern ankreuzen, was du möchtest | Das pkg erneut ausführen |
+| `.dmg` | Installiert alles: App in „Programme“ ziehen | Das pkg ausführen |
 
 Wenn du nur das Chatfenster installierst, taucht in Menüs und Einstellungen nichts zum Haustier auf. Die Seitenleiste der Einstellungen behält nur einen Eintrag „Desktop-Haustier installieren“, der zurück zur Download-Seite führt.
+
+<details>
+<summary><b>Auf vielen Windows-Computern installieren</b></summary>
+
+```bat
+start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=de
+msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+```
+
+Es werden keine Fenster angezeigt. `/PET=0` lässt das Desktop-Haustier weg, `/CHAT=0` das Chatfenster, `/UILANG=` legt die Sprache beim ersten Start fest. Exitcode 0 bedeutet Erfolg. Die App wird für den Benutzer installiert, der den Befehl ausführt.
+</details>
 
 ### Warnungen beim ersten Start
 
@@ -120,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 Jede Version enthält `SHA256SUMS.txt`, erstellt vom Cloud-Build. Um zu prüfen, ob eine Datei wirklich auf GitHub aus diesem Quellcode gebaut und nicht nachträglich ausgetauscht wurde, installiere die [GitHub CLI](https://cli.github.com) und führe aus:
 
 ```bash
-gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 
@@ -316,7 +328,7 @@ cd kumohane-ai
 cargo run --release
 ```
 
-Die Installationsprogramme für Releases werden in der Cloud von `.github/workflows/build.yml` gebaut: die Windows-`.exe` (NSIS), die `.msi` (WiX 5) und die portable ZIP-Datei sowie die beiden Mac-`.pkg`-Dateien. Um auf deinem eigenen Mac ein pkg zu erstellen: `tools/setup-mac.sh` (beim ersten Mal), dann `tools/package.sh`.
+Die Installationsprogramme für Releases werden in der Cloud von `.github/workflows/build.yml` gebaut: die Windows-`.exe` (NSIS), die `.msi` (WiX 5) und die portable ZIP-Datei sowie die `.dmg`- und `.pkg`-Dateien für Mac. Um auf deinem eigenen Mac ein pkg zu erstellen: `tools/setup-mac.sh` (beim ersten Mal), dann `tools/package.sh`.
 
 <details>
 <summary><b>Projektstruktur</b></summary>

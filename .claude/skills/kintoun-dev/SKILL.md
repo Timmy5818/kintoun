@@ -130,7 +130,13 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
 - 長對話：管家留全部訊息，畫面一次拿 30 則（`PAGE`），清單是倒過來的（一打開就在最下面）。
 - 會讀 `chat` 的 Flutter 元件不要 `const`（`_Pane`、`_Side`、`_Bar` 都踩過：資料變了畫面不動）。
 - 安裝的元件：Mac `/Library/Application Support/KumohaneAI/components/{pet,chat}`、Windows `<安裝資料夾>\components\`；沒有記號＝兩個都有。開發測試用 `KINTOUN_COMPONENTS=chat|pet|both` 假裝只裝了某一個（`config::components()`）。
-- 安裝檔：Windows `.exe`（`packaging/windows.nsi`，有中日文畫面）和 `.msi`（`packaging/windows.wxs`，WiX 5，畫面英文：MSI 字碼頁不能混中日文），兩個裝在同一個資料夾、擇一；Mac 兩個 `.pkg`（`tools/package.sh`）。三種都能勾元件，元件只是空的記號檔。WiX 5 的 build 不做 ICE 檢查（`-sval` 不存在，加了會失敗）；不要另外跑 `wix msi validate`，每人安裝的檔案在使用者資料夾，ICE38/64/91 一定報錯。
+- 安裝檔（3.0.1 起）：
+  - Windows `.exe`（`packaging/windows.nsi`）：先跳英文的選語言小視窗，再把 Flutter 畫面解到暫存資料夾執行（`app/lib/setup.dart`，用 `KINTOUN_UI=setup` 啟動），按「安裝」後它再用 `/S` 執行同一個 exe。畫面打不開會退回傳統的 NSIS 頁面。圖和文字在 `packaging/setup/`（`pic-<語言>.webp`、`texts.json`），`app/test/setup_test.dart` 檢查 21 種語言都放得下。
+  - Windows `.msi`（`packaging/windows.wxs`，WiX 5）：只有英文。
+  - Mac `.pkg`：圖片選擇頁是安裝程式外掛（`packaging/pane/`，由 `Pane.xib` 載入，內容用程式排），勾選結果寫在 `~/Library/Preferences/io.github.timmy5818.kumohane.setup`，由 postinstall 讀取。外掛要使用者先在系統的詢問視窗按同意才會載入。
+  - Mac `.dmg`：全部都裝，App 裡有 `Contents/Resources/all` 記號，`config::components()` 看到就當兩個都裝。
+  - 元件只是空的記號檔。WiX 5 的 build 不做 ICE 檢查（`-sval` 不存在，加了會失敗）；不要另外跑 `wix msi validate`，每人安裝的檔案在使用者資料夾，ICE38/64/91 一定報錯。
+  - 大量安裝：`Setup.exe /S [/PET=0] [/CHAT=0] [/UILANG=ja]`；`msiexec /i … /qn ADDLOCAL=Core,Chat`。
 
 **聊天的開發用開關**（都只影響這次執行）
 - `KINTOUN_CHAT_TEST="[來源|]資料夾|訊息"`：開新對話並送出；`KINTOUN_CHAT_OPEN=來源/編號`：直接打開；`KINTOUN_CHAT_CWD=資料夾`：在那裡開新對話。

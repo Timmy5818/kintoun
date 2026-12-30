@@ -67,15 +67,15 @@ AI 도구를 대체하지도, 새 계정을 요구하지도 않습니다. 이미
 
 # 다운로드
 
-최신 버전: **3.0.0** · [모든 릴리스](https://github.com/Timmy5818/kumohane-ai/releases)
+최신 버전: **3.0.1** · [모든 릴리스](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | 사용 중인 컴퓨터 | 파일 |
 |---|---|
-| Windows 10 / 11 (64비트) | **[KumohaneAI-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Setup.exe)** (설치 프로그램) |
-| Windows, MSI로 배포 | **[KumohaneAI-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64.msi)** |
-| Windows, 설치 없이 사용 | **[KumohaneAI-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Portable.zip)** |
-| Apple silicon Mac (M1 이상) | **[KumohaneAI-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-AppleSilicon.pkg)** |
-| Intel Mac | **[KumohaneAI-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-Intel.pkg)** |
+| Windows 10 / 11 (64비트) | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)** (설치 프로그램) |
+| Windows, MSI로 배포 | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
+| Windows, 설치 없이 사용 | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
+| Apple silicon Mac (M1 이상) | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
+| Intel Mac | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
 
 macOS 11 이상이 필요합니다. 어떤 Mac인지 모르겠다면 Apple 메뉴 → 이 Mac에 관하여 → "칩" 또는 "프로세서"를 확인하세요. Windows에서는 `.exe`와 `.msi` 중 하나만 사용하세요. 둘 다 같은 위치에 설치됩니다.
 
@@ -85,11 +85,23 @@ macOS 11 이상이 필요합니다. 어떤 Mac인지 모르겠다면 Apple 메�
 
 | 설치 프로그램 | 선택 방법 | 나중에 변경하려면 |
 |---|---|---|
-| `.exe` | "구성 요소 선택" 페이지 | 설치 프로그램을 다시 실행 |
-| `.msi` | "사용자 지정 설치": 원하지 않는 항목을 "전체 기능을 사용할 수 없음"으로 설정 | 설정 → 앱 → Kumohane AI → 수정 |
-| `.pkg` | "설치 유형" → **사용자화** | pkg를 다시 실행 |
+| `.exe` | 언어를 고른 다음 원하는 기능을 선택 | 설치 프로그램을 다시 실행 |
+| `.msi` | "Custom Setup": 원하지 않는 항목을 "Entire feature will be unavailable"로 설정(영어만 지원) | 설정 → 앱 → Kumohane AI → 수정 |
+| `.pkg` | 그림이 있는 페이지에서 원하는 기능을 선택 | pkg를 다시 실행 |
+| `.dmg` | 모두 설치: 앱을 응용 프로그램으로 드래그 | pkg를 실행 |
 
 채팅 창만 설치하면 메뉴나 설정에 펫 관련 항목이 전혀 나타나지 않습니다. 설정 사이드바에는 다운로드 페이지로 연결되는 "데스크톱 펫 설치" 항목 하나만 남습니다.
+
+<details>
+<summary><b>여러 대의 Windows 컴퓨터에 설치하기</b></summary>
+
+```bat
+start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=ko
+msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+```
+
+창이 표시되지 않습니다. `/PET=0`은 데스크톱 펫을, `/CHAT=0`은 채팅 창을 제외하며, `/UILANG=`은 처음 실행할 때의 언어를 정합니다. 종료 코드 0이면 성공입니다. 명령을 실행한 사용자에게 설치됩니다.
+</details>
 
 ### 처음 실행할 때 나타나는 경고
 
@@ -120,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 모든 릴리스에는 클라우드 빌드에서 생성한 `SHA256SUMS.txt`가 포함되어 있습니다. 파일이 GitHub에 있는 이 소스 코드로 실제로 빌드되었고 이후에 바뀌지 않았는지 확인하려면 [GitHub CLI](https://cli.github.com)를 설치하고 다음을 실행하세요:
 
 ```bash
-gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 
@@ -316,7 +328,7 @@ cd kumohane-ai
 cargo run --release
 ```
 
-릴리스 설치 프로그램은 `.github/workflows/build.yml`을 통해 클라우드에서 빌드됩니다. Windows용 `.exe`(NSIS), `.msi`(WiX 5), 포터블 zip, 그리고 Mac용 `.pkg` 파일 두 개입니다. 내 Mac에서 pkg를 만들려면 `tools/setup-mac.sh`(최초 1회)를 실행한 다음 `tools/package.sh`를 실행하세요.
+릴리스 설치 프로그램은 `.github/workflows/build.yml`을 통해 클라우드에서 빌드됩니다. Windows용 `.exe`(NSIS), `.msi`(WiX 5), 포터블 zip, 그리고 Mac용 `.dmg`와 `.pkg` 파일입니다. 내 Mac에서 pkg를 만들려면 `tools/setup-mac.sh`(최초 1회)를 실행한 다음 `tools/package.sh`를 실행하세요.
 
 <details>
 <summary><b>프로젝트 구조</b></summary>

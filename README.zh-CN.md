@@ -67,15 +67,15 @@ Claude Code、GitHub Copilot、Google Antigravity、通过 SSH 连接的服务�
 
 # 下载
 
-最新版本：**3.0.0** · [所有版本](https://github.com/Timmy5818/kumohane-ai/releases)
+最新版本：**3.0.1** · [所有版本](https://github.com/Timmy5818/kumohane-ai/releases)
 
 | 你的电脑 | 文件 |
 |---|---|
-| Windows 10 / 11（64 位） | **[KumohaneAI-3.0.0-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Setup.exe)**（安装程序） |
-| Windows，使用 MSI 部署 | **[KumohaneAI-3.0.0-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64.msi)** |
-| Windows，免安装 | **[KumohaneAI-3.0.0-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-Windows-x64-Portable.zip)** |
-| 搭载 Apple 芯片的 Mac（M1 及更新机型） | **[KumohaneAI-3.0.0-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-AppleSilicon.pkg)** |
-| 搭载 Intel 的 Mac | **[KumohaneAI-3.0.0-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.0/KumohaneAI-3.0.0-macOS-Intel.pkg)** |
+| Windows 10 / 11（64 位） | **[KumohaneAI-3.0.1-Windows-x64-Setup.exe](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Setup.exe)**（安装程序） |
+| Windows，使用 MSI 部署 | **[KumohaneAI-3.0.1-Windows-x64.msi](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64.msi)** |
+| Windows，免安装 | **[KumohaneAI-3.0.1-Windows-x64-Portable.zip](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-Windows-x64-Portable.zip)** |
+| 搭载 Apple 芯片的 Mac（M1 及更新机型） | **[KumohaneAI-3.0.1-macOS-AppleSilicon.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.pkg)**<br>[KumohaneAI-3.0.1-macOS-AppleSilicon.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-AppleSilicon.dmg) |
+| 搭载 Intel 的 Mac | **[KumohaneAI-3.0.1-macOS-Intel.pkg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.pkg)**<br>[KumohaneAI-3.0.1-macOS-Intel.dmg](https://github.com/Timmy5818/kumohane-ai/releases/download/v3.0.1/KumohaneAI-3.0.1-macOS-Intel.dmg) |
 
 需要 macOS 11 或更高版本。不确定自己的 Mac 是哪种？苹果菜单 → 关于本机 → 查看“芯片”或“处理器”。在 Windows 上 `.exe` 和 `.msi` 二选一即可，不要同时安装：它们会安装到同一位置。
 
@@ -85,11 +85,23 @@ Claude Code、GitHub Copilot、Google Antigravity、通过 SSH 连接的服务�
 
 | 安装程序 | 如何选择 | 之后如何更改 |
 |---|---|---|
-| `.exe` | “选择组件”页面 | 再次运行安装程序 |
-| `.msi` | “自定义安装”：把不需要的部分设为“整个功能将不可用” | 设置 → 应用 → Kumohane AI → 修改 |
-| `.pkg` | “安装类型”→ **自定** | 再次运行 pkg |
+| `.exe` | 先选语言，再勾选想要的功能 | 再次运行安装程序 |
+| `.msi` | “Custom Setup”：把不需要的部分设为“Entire feature will be unavailable”（仅英文界面） | 设置 → 应用 → Kumohane AI → 修改 |
+| `.pkg` | 在有图片的那一页勾选想要的功能 | 再次运行 pkg |
+| `.dmg` | 全部安装：把 App 拖到“应用程序” | 运行 pkg |
 
 如果只安装聊天窗口，菜单和设置中不会出现任何与宠物相关的内容。设置侧边栏只会保留一个“安装桌面宠物”入口，链接回下载页面。
+
+<details>
+<summary><b>批量安装到多台 Windows 电脑</b></summary>
+
+```bat
+start /wait KumohaneAI-3.0.1-Windows-x64-Setup.exe /S /PET=0 /UILANG=cn
+msiexec /i KumohaneAI-3.0.1-Windows-x64.msi /qn ADDLOCAL=Core,Chat
+```
+
+过程中不会弹出窗口。`/PET=0` 不安装桌面宠物，`/CHAT=0` 不安装聊天窗口，`/UILANG=` 指定首次启动时的语言。退出代码 0 表示成功。App 会安装给运行命令的用户。
+</details>
 
 ### 首次启动时的警告
 
@@ -120,7 +132,7 @@ xattr -dr com.apple.quarantine "/Applications/Kumohane AI.app"
 每个版本都附带由云端构建生成的 `SHA256SUMS.txt`。要确认文件确实是在 GitHub 上由这份源代码构建、之后没有被替换，请安装 [GitHub CLI](https://cli.github.com) 并运行：
 
 ```bash
-gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
+gh attestation verify KumohaneAI-3.0.1-Windows-x64-Setup.exe --repo Timmy5818/kumohane-ai
 ```
 </details>
 
@@ -316,7 +328,7 @@ cd kumohane-ai
 cargo run --release
 ```
 
-正式版安装程序由 `.github/workflows/build.yml` 在云端构建：Windows 的 `.exe`（NSIS）、`.msi`（WiX 5）和免安装 zip，以及两个 Mac `.pkg` 文件。要在自己的 Mac 上制作 pkg：先运行 `tools/setup-mac.sh`（首次），再运行 `tools/package.sh`。
+正式版安装程序由 `.github/workflows/build.yml` 在云端构建：Windows 的 `.exe`（NSIS）、`.msi`（WiX 5）和免安装 zip，以及 Mac 的 `.dmg` 和 `.pkg` 文件。要在自己的 Mac 上制作 pkg：先运行 `tools/setup-mac.sh`（首次），再运行 `tools/package.sh`。
 
 <details>
 <summary><b>项目结构</b></summary>
