@@ -17,6 +17,8 @@ mod relay;
 mod sessions;
 mod settings_window;
 mod text;
+#[cfg(target_os = "macos")]
+mod uninstall;
 mod update;
 mod wallpaper;
 
@@ -178,6 +180,9 @@ struct App {
     hotkey_now: Option<global_hotkey::hotkey::HotKey>,
     /// 聊天視窗的選單「結束 Kumohane AI」要求整個結束
     quit_now: bool,
+    /// 解除安裝：結束後要收拾的；true = 聊天和設定也刪
+    #[cfg(target_os = "macos")]
+    uninstall: Option<bool>,
     /// 這次是開機自動啟動的（不是自己點開）
     login: bool,
     /// 安裝了哪些元件：(桌面寵物, AI 聊天)
@@ -239,6 +244,8 @@ impl App {
             hotkeys: None,
             hotkey_now: None,
             quit_now: false,
+            #[cfg(target_os = "macos")]
+            uninstall: None,
             login: std::env::args().any(|a| a == "--login"),
             comps: config::components(),
         }
@@ -591,6 +598,14 @@ impl App {
                 self.open_settings_at(area);
             } else if req == "quit" {
                 self.quit_now = true;
+            } else if req.starts_with("uninstall") {
+                // App 已經在垃圾桶裡了：拿掉通知和開機啟動，然後結束
+                #[cfg(target_os = "macos")]
+                {
+                    remove_traces();
+                    self.uninstall = Some(req.ends_with(":wipe"));
+                    self.quit_now = true;
+                }
             } else if let Some(n) = req.strip_prefix("chat_font:").and_then(|n| n.parse::<u32>().ok()) {
                 // 聊天視窗的選單「放大／縮小文字」
                 let mut c = self.config.clone();
@@ -1046,6 +1061,13 @@ fn adopt_old_autostart() {
     }
 }
 
+/// 解除安裝時拿掉留在別處的東西，避免 AI 工具和系統之後一直找不到程式
+#[cfg(target_os = "macos")]
+fn remove_traces() {
+    hooks::sync(false, &config::Tools::default());
+    set_autostart(false);
+}
+
 fn autostart_on() -> bool {
     autostart()
         .and_then(|a| a.is_enabled().ok())
@@ -1130,6 +1152,19 @@ fn main() {
             let failed = hooks::sync(false, &config::Tools::default());
             std::process::exit(i32::from(!failed.is_empty()));
         }
+        // 用指令解除安裝：--uninstall [--wipe]
+        #[cfg(target_os = "macos")]
+        "--uninstall" => match uninstall::remove_app("Kumohane AI") {
+            Ok(true) => {
+                remove_traces();
+                return uninstall::finish(arg(1) == "--wipe");
+            }
+            Ok(false) => std::process::exit(1),
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        },
         "--settings" => return settings_window::run(true, ""),
         "--chat" => return chat::run(arg(1)),
         "--perm-mcp" => return chat::approve::serve(arg(1), arg(2)),
@@ -1160,4 +1195,8 @@ fn main() {
     let el = platform::event_loop::<Event>();
     let mut app = App::new(el.create_proxy());
     el.run_app(&mut app).expect("事件迴圈異常結束");
+    #[cfg(target_os = "macos")]
+    if let Some(wipe) = app.uninstall {
+        uninstall::finish(wipe);
+    }
 }

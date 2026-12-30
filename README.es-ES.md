@@ -365,7 +365,7 @@ El logotipo se dibuja con `tools/make_logo.swift`; `tools/make_icon.py` genera a
 
 **Quiero añadir la mascota de escritorio más adelante.** Vuelve a ejecutar el instalador de la misma versión y marca "Mascota de escritorio" (`.msi`: Configuración → Aplicaciones → Modificar). Tus chats y ajustes se mantienen.
 
-**¿Cómo la desinstalo?** Windows: Configuración → Aplicaciones → Desinstalar. macOS: desactiva "Conexiones de IA" y "Abrir al iniciar sesión" en los ajustes y luego mueve la app a la Papelera.
+**¿Cómo la desinstalo?** Windows: Configuración → Aplicaciones → Desinstalar. macOS: Ajustes → Acerca de → **Desinstalar…**. Tú eliges si conservar tus chats y ajustes.
 
 **La mascota ha desaparecido.** Icono de la bandeja → Volver abajo a la derecha. Si sigues sin verla, pon la capa en "Siempre visible".
 

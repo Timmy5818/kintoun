@@ -122,6 +122,12 @@ enum Cmd {
         to: String,
     },
     CheckUpdate,
+    /// 解除安裝（macOS）；prompt = 要密碼時顯示的說明
+    #[cfg(target_os = "macos")]
+    Uninstall {
+        wipe: bool,
+        prompt: String,
+    },
     /// 聊天的設定（存在 chat.json）：讀、加來源、移除、改名、換圖示、預設模型
     ChatGet,
     /// 快速提問的設定：最近的對話和每個來源用過的資料夾
@@ -197,6 +203,9 @@ enum Event {
     Imported(Outcome, Option<Box<Config>>),
     Opened(Box<Result<Backup, String>>),
     Checked(Result<Option<String>, String>),
+    /// App 移走了沒（false = 按了取消），以及資料要不要一起刪
+    #[cfg(target_os = "macos")]
+    Uninstalled(Result<bool, String>, bool),
     /// 某個 AI 工具的帳號狀態查好了
     Auth(String, Value),
 }
@@ -669,6 +678,13 @@ impl Settings {
                     let _ = tx.send(Event::Checked(update::check()));
                 });
             }
+            #[cfg(target_os = "macos")]
+            Cmd::Uninstall { wipe, prompt } => {
+                let tx = self.tx.clone();
+                thread::spawn(move || {
+                    let _ = tx.send(Event::Uninstalled(crate::uninstall::remove_app(&prompt), wipe));
+                });
+            }
         }
         true
     }
@@ -733,6 +749,15 @@ impl Settings {
                 };
                 self.call("onUpdate", &v);
             }
+            #[cfg(target_os = "macos")]
+            Event::Uninstalled(r, wipe) => match r {
+                // 剩下的交給主程式（它結束時會連這個視窗一起關）
+                Ok(true) => {
+                    let _ = fs::write(config::dir().join("open-settings"), if wipe { "uninstall:wipe" } else { "uninstall" });
+                }
+                Ok(false) => self.call("onUninstall", &json!("")),
+                Err(e) => self.call("onUninstall", &json!(e)),
+            },
         }
         true
     }

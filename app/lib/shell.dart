@@ -33,6 +33,8 @@ class ShellState {
   bool hold = false;
   List packRes = [];
   bool updBusy = false, updGo = false;
+  bool uninstalling = false;
+  String uninstallErr = '';
   final body = ScrollController();
 
   // 小視窗
@@ -127,6 +129,13 @@ class ShellState {
   void onBusy(bool b) {
     busy = b;
     if (b) result = {'ok': true, 'lines': [], 'checking': true};
+    model.changed();
+  }
+
+  /// 解除安裝沒有完成：按了取消（空字串）或失敗的原因。成功的話程式會直接結束
+  void onUninstall(String e) {
+    uninstalling = false;
+    uninstallErr = e;
     model.changed();
   }
 

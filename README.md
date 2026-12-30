@@ -365,7 +365,7 @@ The logo is drawn by `tools/make_logo.swift`; `tools/make_icon.py` makes every i
 
 **I want to add the desktop pet later.** Run the same version's installer again and tick "Desktop pet" (`.msi`: Settings → Apps → Modify). Your chats and settings stay.
 
-**How do I uninstall?** Windows: Settings → Apps → Uninstall. macOS: turn off "AI connections" and "Start at login" in settings, then move the app to the Trash.
+**How do I uninstall?** Windows: Settings → Apps → Uninstall. macOS: Settings → About → **Uninstall…**. You choose whether to keep your chats and settings.
 
 **The pet disappeared.** Tray icon → Back to bottom right. If you still can't see it, set the layer to "Always on top".
 

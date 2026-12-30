@@ -365,7 +365,7 @@ O logotipo é desenhado por `tools/make_logo.swift`; `tools/make_icon.py` gera t
 
 **Quero adicionar o pet de desktop depois.** Execute de novo o instalador da mesma versão e marque "Pet de desktop" (`.msi`: Configurações → Aplicativos → Modificar). Seus chats e configurações são mantidos.
 
-**Como desinstalo?** Windows: Configurações → Aplicativos → Desinstalar. macOS: desative "Conexões de IA" e "Iniciar com o sistema" nas configurações e depois mova o app para a Lixeira.
+**Como desinstalo?** Windows: Configurações → Aplicativos → Desinstalar. macOS: Configurações → Sobre → **Desinstalar…**. Você escolhe se quer manter os chats e as configurações.
 
 **O pet sumiu.** Ícone da bandeja → Voltar para o canto inferior direito. Se ainda não conseguir vê-lo, defina a camada como "Sempre no topo".
 

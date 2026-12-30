@@ -974,6 +974,21 @@ class Desk extends StatelessWidget {
 
 // ───────────────────────── 關於 ─────────────────────────
 
+Future<void> _uninstall(BuildContext context) async {
+  final r = await askChoice(
+    context,
+    dark: p.dark,
+    title: tr('要解除安裝 Kumohane AI 嗎？'),
+    info: tr('App 會移到垃圾桶。聊天和設定可以留著，之後重新安裝就能接著用。AI 工具自己的對話紀錄不會動。'),
+    buttons: [tr('保留資料，解除安裝'), tr('資料也一起刪除'), tr('取消')],
+  );
+  if (r > 1) return;
+  shell.uninstalling = true;
+  shell.uninstallErr = '';
+  model.changed();
+  Bridge.send({'cmd': 'uninstall', 'wipe': r == 1, 'prompt': tr('輸入密碼就能移除 Kumohane AI。')});
+}
+
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
   @override
@@ -1010,6 +1025,14 @@ class AboutPage extends StatelessWidget {
           R([gt('回報問題'), Btn('打開 Issues', () => Bridge.send({'cmd': 'link', 'to': 'issues'}))]),
           R([gt('使用的開源軟體'), Btn('查看授權…', () => Bridge.send({'cmd': 'link', 'to': 'licenses'}))]),
         ]),
+        // Windows 由系統的「應用程式」清單解除安裝
+        if (model.mac)
+          Card2([
+            R([
+              gt('解除安裝 Kumohane AI', shell.uninstallErr.isEmpty ? '會關掉 App、取消開機啟動，並拿掉加在 AI 工具裡的通知。' : shell.uninstallErr),
+              Btn('解除安裝…', shell.uninstalling ? null : () => _uninstall(context)),
+            ]),
+          ]),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
           child: t('非官方、非營利的粉絲作品，與《七龍珠》權利人及各 AI 公司無關。角色動畫由 AI 產生；各 AI 工具的名稱與標誌屬於各公司。', style: dimS),

@@ -136,6 +136,7 @@ description: 開發、修改、測試、打包或發布「筋斗雲」時使用�
   - Mac `.pkg`：圖片選擇頁是安裝程式外掛（`packaging/pane/`，由 `Pane.xib` 載入，內容用程式排），勾選結果寫在 `~/Library/Preferences/io.github.timmy5818.kumohane.setup`，由 postinstall 讀取。外掛要使用者先在系統的詢問視窗按同意才會載入。
   - Mac `.dmg`：全部都裝，App 裡有 `Contents/Resources/all` 記號，`config::components()` 看到就當兩個都裝。
   - 元件只是空的記號檔。WiX 5 的 build 不做 ICE 檢查（`-sval` 不存在，加了會失敗）；不要另外跑 `wix msi validate`，每人安裝的檔案在使用者資料夾，ICE38/64/91 一定報錯。
+  - Mac 解除安裝（`src/uninstall.rs`，設定 → 關於）：先用系統密碼視窗把 App 移到垃圾桶（按取消就什麼都不動），再由主程式拿掉通知和開機啟動、結束。設定視窗用 `open-settings` 檔寫 `uninstall`／`uninstall:wipe` 通知主程式。也能用指令 `kumohane --uninstall [--wipe]`；要測就開一個磁碟映像放 App 和假的 `HOME`，不會動到真的安裝。
   - 大量安裝：`Setup.exe /S [/PET=0] [/CHAT=0] [/UILANG=ja]`；`msiexec /i … /qn ADDLOCAL=Core,Chat`。
 
 **聊天的開發用開關**（都只影響這次執行）

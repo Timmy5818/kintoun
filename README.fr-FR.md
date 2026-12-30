@@ -365,7 +365,7 @@ Le logo est dessiné par `tools/make_logo.swift` ; `tools/make_icon.py` en tire 
 
 **Je veux ajouter le compagnon de bureau plus tard.** Relancez le programme d'installation de la même version et cochez « Compagnon de bureau » (`.msi` : Paramètres → Applications → Modifier). Vos discussions et réglages sont conservés.
 
-**Comment désinstaller ?** Windows : Paramètres → Applications → Désinstaller. macOS : désactivez « Connexions d'IA » et « Lancer à l'ouverture de session » dans les réglages, puis placez l'app dans la Corbeille.
+**Comment désinstaller ?** Windows : Paramètres → Applications → Désinstaller. macOS : Réglages → À propos → **Désinstaller…**. Vous choisissez de garder ou non vos discussions et réglages.
 
 **Le compagnon a disparu.** Icône de la zone de notification → Revenir en bas à droite. Si vous ne le voyez toujours pas, réglez le calque sur « Toujours au premier plan ».
 

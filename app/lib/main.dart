@@ -77,6 +77,7 @@ Future<void> main() async {
   Bridge.on('onResult', (o) => shell.onResult(o));
   Bridge.on('onBusy', (b) => shell.onBusy(b == true));
   Bridge.on('onUpdate', (r) => shell.onUpdate(r));
+  Bridge.on('onUninstall', (e) => shell.onUninstall('$e'));
   Bridge.on('focus', (_) => Win.focus());
   Bridge.on('area', (a) => shell.goArea('$a', first: true));
   Bridge.on('chatPrefs', (a) => chatPrefs.take(a));

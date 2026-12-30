@@ -365,7 +365,7 @@ Das Logo wird von `tools/make_logo.swift` gezeichnet; `tools/make_icon.py` erzeu
 
 **Ich möchte das Desktop-Haustier später hinzufügen.** Führe das Installationsprogramm derselben Version erneut aus und setze den Haken bei „Desktop-Haustier“ (`.msi`: Einstellungen → Apps → Ändern). Deine Chats und Einstellungen bleiben erhalten.
 
-**Wie deinstalliere ich die App?** Windows: Einstellungen → Apps → Deinstallieren. macOS: Schalte in den Einstellungen „KI-Verbindungen“ und „Beim Anmelden starten“ aus und bewege die App dann in den Papierkorb.
+**Wie deinstalliere ich die App?** Windows: Einstellungen → Apps → Deinstallieren. macOS: Einstellungen → Info → **Deinstallieren…**. Du entscheidest, ob Chats und Einstellungen bleiben.
 
 **Das Haustier ist verschwunden.** Infobereich-Symbol → Zurück nach unten rechts. Wenn du es immer noch nicht siehst, setze die Ebene auf „Immer im Vordergrund“.
 
