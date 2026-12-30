@@ -47,6 +47,7 @@ class ShellState {
     py = (model.st['y'] as num?)?.toDouble() ?? 1;
     final i = start.indexOf(':');
     if (i > 0 && childSpec.containsKey(start.substring(0, i))) open(start.substring(0, i), start.substring(i + 1));
+    if (Side.nav.any((n) => n.$1 == start)) go(start); // 直接打開某一頁（截圖、測試用）
   }
 
   /// 進入某一區（從首頁的卡片、聊天視窗的「設定…」、悟空選單）
@@ -88,6 +89,7 @@ class ShellState {
     busy = hover = false;
     result = null;
     Bridge.send({'cmd': 'open', 'kind': kind, 'arg': a});
+    Win.lights(false);
     model.changed();
   }
 
@@ -100,6 +102,7 @@ class ShellState {
     model.flush();
     child = null;
     Bridge.send({'cmd': 'close'});
+    Win.lights(true);
     model.changed();
   }
 

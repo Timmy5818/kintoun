@@ -268,19 +268,29 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 **Используйте своего персонажа**: замените одно состояние или импортируйте целый набор из папки или ZIP в Настройки → Персонаж и состояния. Анимированный WebP, APNG, GIF или статичный PNG с прозрачным фоном; квадрат, 256–1024 px; 1–8 с. В окне импорта есть инструкции, подсказки (промпты) и примеры файлов для создания анимаций с помощью ИИ.
 
+### В окне чата
+
+Включите «Настройки → Питомец в чате», и персонаж сядет в угол окна чата и будет следить за ИИ: работает, ждёт вашего ответа, готово. У него своё место, поэтому он никогда не закрывает переписку и поле ввода, а в новых чатах скрыт.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="Персонаж в углу окна чата">
+</div>
+
 ### Скриншоты питомца
 
 | Персонаж и состояния | Оформление и положение |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="Персонаж и состояния"> | <img src="docs/settings-position.png" width="420" alt="Оформление и положение"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="Персонаж и состояния"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Оформление и положение"> |
 | **Когда показывать** | **Фразы** |
-| <img src="docs/settings-when.png" width="420" alt="Когда показывать"> | <img src="docs/settings-lines.png" width="420" alt="Фразы"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="Когда показывать"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Фразы"> |
+| **Подключения к ИИ** | **Питомец в чате** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Подключения к ИИ"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Питомец в чате"> |
 
-| В macOS | В Windows | Меню |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Контекстное меню"> |
+| Радуется | Работает |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="Радуется"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Работает"> |
 
-*(Скриншоты питомца выше сделаны в интерфейсе на традиционном китайском языке.)*
+*В облачках — фразы, которые можно редактировать (выше: японский со строкой на английском). Фразы встроенного персонажа — на японском с переводом на китайский.*
 
 <a name="upgrading"></a>
 

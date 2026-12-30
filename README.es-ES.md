@@ -268,19 +268,29 @@ Solo se registra una palabra, como "pensando" o "listo". **Tus conversaciones nu
 
 **Usa tu propio personaje**: sustituye un estado o importa un conjunto completo desde una carpeta o un ZIP en Ajustes → Personaje y estados. WebP animado, APNG, GIF o PNG estático con fondo transparente; cuadrado, de 256–1024 px; de 1–8 s. La ventana de importación incluye pasos, prompts y archivos de ejemplo para crear animaciones con IA.
 
+### En la ventana del chat
+
+Activa Ajustes → Mascota del chat y el personaje se sienta en una esquina de la ventana del chat y sigue a la IA: trabajando, esperándote, terminado. Tiene su propio sitio, así que nunca tapa el chat ni el cuadro de texto, y se oculta en los chats nuevos.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="El personaje en una esquina de la ventana del chat">
+</div>
+
 ### Capturas de la mascota
 
 | Personaje y estados | Apariencia y posición |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="Personaje y estados"> | <img src="docs/settings-position.png" width="420" alt="Apariencia y posición"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="Personaje y estados"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Apariencia y posición"> |
 | **Cuándo mostrar** | **Frases** |
-| <img src="docs/settings-when.png" width="420" alt="Cuándo mostrar"> | <img src="docs/settings-lines.png" width="420" alt="Frases"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="Cuándo mostrar"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Frases"> |
+| **Conexiones con IA** | **Mascota del chat** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Conexiones con IA"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Mascota del chat"> |
 
-| En macOS | En Windows | Menú |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Menú contextual"> |
+| Contento | Trabajando |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="Contento"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Trabajando"> |
 
-*(Las capturas de la mascota de arriba son de la interfaz en chino tradicional.)*
+*Los bocadillos muestran frases que puedes editar (arriba: japonés con una línea en inglés debajo). Las frases del personaje incluido están en japonés con traducción al chino.*
 
 <a name="upgrading"></a>
 

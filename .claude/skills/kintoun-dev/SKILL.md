@@ -211,7 +211,9 @@ GOKU_SHOT=<資料夾> GOKU_SHOT_SEQ=misc,ai,who,who:working,look,about,child:lin
 
 **macOS 的開關是系統真正的 NSSwitch**（`NativeSwitch.swift` 的 `NativeSwitchView`，Dart 端 `ui.dart` 的 `_MacSw` 用 `AppKitView` 放進來）。自己畫怎麼調都不像（按住變玻璃、拖曳、果凍感），所以不要改回自己畫。Windows 的開關還是 Flutter 畫的。
 
-**單獨開設定視窗**（不用悟空，直接讀寫設定檔）：`kintoun --settings-alone [lines:狀態|when:狀態|import:pack|transfer:export]`
+**單獨開設定視窗**（不用悟空，直接讀寫設定檔）：`kintoun --settings-alone [頁面|lines:狀態|when:狀態|import:pack|transfer:export]`；頁面是側欄的代號（`misc`、`c_look`、`c_sources`、`ai`、`who`、`look`、`c_pet`、`about`…），直接打開那一頁。
+
+**README 截圖**：假資料放 `/Users/Shared/Demo`（`HOME`、`KINTOUN_DIR` 指過去，`lang=en`），用 `screencapture -o -l<視窗編號>` 只拍視窗。`KINTOUN_WALLPAPER=off` 讓「外觀與位置」的預覽不拍自己的桌面。台詞泡泡用 `kumohane --snapshot 檔.webp 狀態 格數 大小 "台詞"` 離線畫，不用動桌面。
 
 **看畫面**：
 ```bash

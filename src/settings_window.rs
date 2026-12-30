@@ -770,7 +770,8 @@ pub fn run(linked: bool, start: &str) {
         } else {
             Config::load().0
         },
-        status: Status::default(),
+        // 人物沒在跑時，預覽先放在預設的右下角
+        status: Status { x: 1.0, y: 1.0, ..Status::default() },
         ui: None,
         child: None,
         backup: None,

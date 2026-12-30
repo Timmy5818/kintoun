@@ -51,8 +51,8 @@ Future<void> main() async {
     model.data(a, force: true);
     model.status(a['status']);
     model.ready = true;
-    shell.begin(a['start'] ?? '');
     shell.goArea('${a['area'] ?? ''}', first: true);
+    shell.begin(a['start'] ?? ''); // 放在後面：指定的頁面才不會被 goArea 蓋掉
     winFrameInit();
     Win.setup();
     if (Platform.isMacOS) {

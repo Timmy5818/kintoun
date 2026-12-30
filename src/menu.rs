@@ -208,8 +208,9 @@ impl AppMenu {
             ""
         };
         let name = state_name(v.config, self.lang, v.state);
-        self.head
-            .set_text(escape(&format!("{}　{name}{pin}", v.who)));
+        // 內建人物的名字跟著語言（Goku）；自己匯入的照原名
+        let who = crate::library::builtin_name(v.who).map_or(v.who, |n| self.lang.t(n));
+        self.head.set_text(escape(&format!("{who}　{name}{pin}")));
         for (item, a) in &self.checks {
             item.set_checked(v.checked(a));
         }

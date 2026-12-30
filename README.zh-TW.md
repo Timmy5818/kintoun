@@ -268,17 +268,29 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 **使用自己的角色**：在 設定 → 角色與狀態 中替換單一狀態，或從資料夾或 ZIP 匯入整組角色。支援透明背景的動態 WebP、APNG、GIF 或靜態 PNG；正方形、256–1024 px；1–8 秒。匯入視窗內附有用 AI 製作動畫的步驟、提示詞和範例檔案。
 
+### 在聊天視窗裡
+
+打開「設定 → 聊天寵物」，人物會坐在聊天視窗的角落，跟著 AI 變化：工作中、等你回覆、做完了。它有自己的位置，不會擋到對話和輸入框；新對話的畫面不會顯示。
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="聊天視窗角落的人物">
+</div>
+
 ### 寵物的截圖
 
 | 角色與狀態 | 外觀與位置 |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="角色與狀態"> | <img src="docs/settings-position.png" width="420" alt="外觀與位置"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="角色與狀態"> | <img src="docs/screenshots/pet-position.png" width="420" alt="外觀與位置"> |
 | **何時顯示** | **台詞** |
-| <img src="docs/settings-when.png" width="420" alt="何時顯示"> | <img src="docs/settings-lines.png" width="420" alt="台詞"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="何時顯示"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="台詞"> |
+| **AI 連動** | **聊天寵物** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 連動"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="聊天寵物"> |
 
-| 在 macOS 上 | 在 Windows 上 | 選單 |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="右鍵選單"> |
+| 開心 | 工作中 |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="開心"> | <img src="docs/screenshots/pet-working.png" width="300" alt="工作中"> |
+
+*泡泡裡是可以自己編輯的台詞（上圖是日文加英文）。內建人物的台詞是日文加中文翻譯。*
 
 <a name="upgrading"></a>
 

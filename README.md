@@ -268,19 +268,29 @@ Only a single word such as "thinking" or "done" is recorded. **Your conversation
 
 **Use your own character**: replace one state, or import a whole set from a folder or ZIP in Settings → Character & states. Animated WebP, APNG, GIF or still PNG with a transparent background; square, 256–1024 px; 1–8 s. The import window includes steps, prompts and sample files for making animations with AI.
 
+### In the chat window
+
+Turn on Settings → Chat pet and the character sits in a corner of the chat window and follows the AI: working, waiting for you, done. It keeps its own spot, so it never covers the chat or the input box, and it's hidden on new chats.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="The character in the corner of the chat window">
+</div>
+
 ### Screenshots of the pet
 
 | Character & states | Appearance & position |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="Character and states"> | <img src="docs/settings-position.png" width="420" alt="Appearance and position"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="Character & states"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Appearance & position"> |
 | **When to show** | **Lines** |
-| <img src="docs/settings-when.png" width="420" alt="When to show"> | <img src="docs/settings-lines.png" width="420" alt="Lines"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="When to show"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Lines"> |
+| **AI connections** | **Chat pet** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI connections"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Chat pet"> |
 
-| On macOS | On Windows | Menu |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Right-click menu"> |
+| Happy | Working |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="Happy"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Working"> |
 
-*(The pet screenshots above are from the Traditional Chinese interface.)*
+*Speech bubbles show lines you can edit (above: Japanese with an English line under it). The bundled character's lines are Japanese with a Chinese translation.*
 
 <a name="upgrading"></a>
 

@@ -268,19 +268,29 @@ Apenas uma única palavra, como "pensando" ou "pronto", é registrada. **Suas co
 
 **Use seu próprio personagem**: substitua um estado ou importe um conjunto inteiro de uma pasta ou de um ZIP em Configurações → Personagem e estados. WebP animado, APNG, GIF ou PNG estático com fundo transparente; quadrado, 256–1024 px; 1–8 s. A janela de importação traz passos, prompts e arquivos de exemplo para criar animações com IA.
 
+### Na janela do chat
+
+Ative Ajustes → Pet do chat e o personagem fica num canto da janela do chat, acompanhando a IA: trabalhando, esperando você, pronto. Ele tem o próprio espaço, então nunca cobre a conversa nem a caixa de texto, e some nas conversas novas.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="O personagem no canto da janela do chat">
+</div>
+
 ### Capturas de tela do pet
 
 | Personagem e estados | Aparência e posição |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="Personagem e estados"> | <img src="docs/settings-position.png" width="420" alt="Aparência e posição"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="Personagem e estados"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Aparência e posição"> |
 | **Quando mostrar** | **Falas** |
-| <img src="docs/settings-when.png" width="420" alt="Quando mostrar"> | <img src="docs/settings-lines.png" width="420" alt="Falas"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="Quando mostrar"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Falas"> |
+| **Conexões de IA** | **Pet do chat** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Conexões de IA"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Pet do chat"> |
 
-| No macOS | No Windows | Menu |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Menu do botão direito"> |
+| Feliz | Trabalhando |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="Feliz"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Trabalhando"> |
 
-*(As capturas de tela do pet acima são da interface em chinês tradicional.)*
+*Os balões mostram falas que você pode editar (acima: japonês com uma linha em inglês embaixo). As falas do personagem incluído são em japonês com tradução para o chinês.*
 
 <a name="upgrading"></a>
 

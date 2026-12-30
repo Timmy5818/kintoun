@@ -268,19 +268,29 @@ gh attestation verify KumohaneAI-3.0.0-Windows-x64-Setup.exe --repo Timmy5818/ku
 
 **使用自己的角色**：在 设置 → 角色与状态 中替换单个状态，或从文件夹或 ZIP 导入一整套角色。支持透明背景的动态 WebP、APNG、GIF 或静态 PNG；正方形，256–1024 px；1–8 秒。导入窗口中附有用 AI 制作动画的步骤、提示词和示例文件。
 
+### 在聊天窗口里
+
+打开“设置 → 聊天宠物”，角色会坐在聊天窗口的角落，跟着 AI 变化：工作中、等你回复、完成了。它有自己的位置，不会挡住对话和输入框；新对话的界面不会显示。
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="聊天窗口角落的角色">
+</div>
+
 ### 宠物截图
 
 | 角色与状态 | 外观与位置 |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="角色与状态"> | <img src="docs/settings-position.png" width="420" alt="外观与位置"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="角色与状态"> | <img src="docs/screenshots/pet-position.png" width="420" alt="外观与位置"> |
 | **何时显示** | **台词** |
-| <img src="docs/settings-when.png" width="420" alt="何时显示"> | <img src="docs/settings-lines.png" width="420" alt="台词"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="何时显示"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="台词"> |
+| **AI 联动** | **聊天宠物** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 联动"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="聊天宠物"> |
 
-| 在 macOS 上 | 在 Windows 上 | 菜单 |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="右键菜单"> |
+| 开心 | 工作中 |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="开心"> | <img src="docs/screenshots/pet-working.png" width="300" alt="工作中"> |
 
-*（以上宠物截图取自繁体中文界面。）*
+*气泡里是可以自己编辑的台词（上图是日文加英文）。内置角色的台词是日文加中文翻译。*
 
 <a name="upgrading"></a>
 

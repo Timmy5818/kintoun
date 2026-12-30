@@ -268,19 +268,29 @@ Aufgezeichnet wird nur ein einzelnes Wort wie „denkt nach“ oder „fertig“
 
 **Eigene Figur verwenden**: Ersetze einen Zustand oder importiere einen ganzen Satz aus einem Ordner oder einer ZIP-Datei unter Einstellungen → Figur & Zustände. Animiertes WebP, APNG, GIF oder statisches PNG mit transparentem Hintergrund; quadratisch, 256–1024 px; 1–8 s. Das Importfenster enthält Anleitungen, Prompts und Beispieldateien, um Animationen mit KI zu erstellen.
 
+### Im Chatfenster
+
+Schalte Einstellungen → Chat-Haustier ein, dann sitzt die Figur in einer Ecke des Chatfensters und folgt der KI: arbeitet, wartet auf dich, fertig. Sie hat ihren eigenen Platz, verdeckt also nie den Chat oder das Eingabefeld, und wird bei neuen Chats ausgeblendet.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="Die Figur in der Ecke des Chatfensters">
+</div>
+
 ### Screenshots des Haustiers
 
 | Figur & Zustände | Darstellung & Position |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="Figur und Zustände"> | <img src="docs/settings-position.png" width="420" alt="Darstellung und Position"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="Figur & Zustände"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Darstellung & Position"> |
 | **Wann anzeigen** | **Sprüche** |
-| <img src="docs/settings-when.png" width="420" alt="Wann anzeigen"> | <img src="docs/settings-lines.png" width="420" alt="Sprüche"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="Wann anzeigen"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Sprüche"> |
+| **KI-Verbindungen** | **Chat-Haustier** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="KI-Verbindungen"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Chat-Haustier"> |
 
-| Unter macOS | Unter Windows | Menü |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Rechtsklick-Menü"> |
+| Fröhlich | Arbeitet |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="Fröhlich"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Arbeitet"> |
 
-*(Die obigen Screenshots des Haustiers stammen aus der Oberfläche in traditionellem Chinesisch.)*
+*Die Sprechblasen zeigen Sprüche, die du bearbeiten kannst (oben: Japanisch mit einer englischen Zeile darunter). Die Sprüche der mitgelieferten Figur sind Japanisch mit chinesischer Übersetzung.*
 
 <a name="upgrading"></a>
 

@@ -300,10 +300,11 @@ mixin _Render<T extends StatefulWidget> on State<T> {
               ? _s(11.5, c: _C.dim, w: FontWeight.w600)
               : _s(14, h: 1.45, w: first ? FontWeight.w600 : FontWeight.w400))),
         );
-    return SingleChildScrollView(
+    // 跟對話欄一樣寬；欄位多到擠不下（每欄少於 140）才變寬、可以左右捲
+    return LayoutBuilder(builder: (context, box) => SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 300, maxWidth: 900),
+        constraints: BoxConstraints(minWidth: box.maxWidth, maxWidth: math.max(box.maxWidth, n * 140.0)),
         child: Table(
           defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
           defaultVerticalAlignment: TableCellVerticalAlignment.top,
@@ -317,7 +318,7 @@ mixin _Render<T extends StatefulWidget> on State<T> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   TextSpan _inline(String s, TextStyle base) {

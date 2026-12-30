@@ -21,6 +21,11 @@ const BUILTIN: [(&str, &str, Option<&str>); 3] = [
     ("goku-happy", "悟空（歡呼）", Some("happy")),
 ];
 
+/// 內建人物的名字（要翻譯的字串）；自己匯入的人物回傳 None
+pub fn builtin_name(name: &str) -> Option<&'static str> {
+    BUILTIN.iter().find(|b| b.1 == name).map(|b| b.1)
+}
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Character {
     pub id: String,

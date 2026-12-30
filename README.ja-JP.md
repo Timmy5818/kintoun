@@ -268,19 +268,29 @@ macOS では、スイッチ、メニュー、ポップアップはシステム�
 
 **自分のキャラクターを使う**：設定 → キャラクターと状態 で、ひとつの状態を差し替えたり、フォルダや ZIP からセットごと読み込んだりできます。背景が透明なアニメーション WebP、APNG、GIF、または静止画の PNG に対応。正方形、256〜1024 px、1〜8 秒。読み込みウィンドウには、AI でアニメーションを作るための手順、プロンプト、サンプルファイルが用意されています。
 
+### チャットウィンドウの中で
+
+「設定 → チャットペット」をオンにすると、キャラクターがチャットウィンドウの隅に座り、AI に合わせて「作業中」「あなたの返事待ち」「完了」と変わります。専用の場所があるので会話や入力欄を隠すことはなく、新しいチャットの画面では表示されません。
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="チャットウィンドウの隅のキャラクター">
+</div>
+
 ### ペットのスクリーンショット
 
 | キャラクターと状態 | 外観と位置 |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="キャラクターと状態"> | <img src="docs/settings-position.png" width="420" alt="外観と位置"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="キャラクターと状態"> | <img src="docs/screenshots/pet-position.png" width="420" alt="外観と位置"> |
 | **表示するタイミング** | **セリフ** |
-| <img src="docs/settings-when.png" width="420" alt="表示するタイミング"> | <img src="docs/settings-lines.png" width="420" alt="セリフ"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="表示するタイミング"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="セリフ"> |
+| **AI 連携** | **チャットペット** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 連携"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="チャットペット"> |
 
-| macOS | Windows | メニュー |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="右クリックメニュー"> |
+| うれしい | 作業中 |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="うれしい"> | <img src="docs/screenshots/pet-working.png" width="300" alt="作業中"> |
 
-*（上のペットのスクリーンショットは繁体字中国語の画面です。）*
+*吹き出しのセリフは自由に編集できます（上の画像は日本語＋英語）。付属キャラクターのセリフは日本語＋中国語訳です。*
 
 <a name="upgrading"></a>
 

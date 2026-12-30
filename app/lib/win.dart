@@ -38,6 +38,11 @@ class Win {
     });
   }
 
+  /// macOS：開著小視窗時藏起主視窗的紅黃綠（小視窗有自己的）
+  static Future<void> lights(bool show) async {
+    if (Platform.isMacOS) await _ch.invokeMethod('lights', {'show': show});
+  }
+
   static Future<void> title() => _ch.invokeMethod('title', {'title': name});
   static String _look = '';
   /// macOS 的系統元件（開關、選單、紅黃綠）跟著「外觀」選的深淺：system／light／dark

@@ -59,6 +59,10 @@ class MainFlutterWindow: NSWindow {
         self.placeLights()
       case "title":
         self.title = a["title"] as? String ?? ""
+      case "lights":
+        // 開著小視窗（台詞、顯示時機…）時藏起主視窗的紅黃綠，不然會疊在小視窗上面
+        let show = a["show"] as? Bool ?? true
+        for k in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { self.standardWindowButton(k)?.isHidden = !show }
       case "focus":
         self.front()
       case "appearance":

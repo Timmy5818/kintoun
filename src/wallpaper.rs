@@ -245,6 +245,10 @@ pub use os::screens;
 
 #[cfg(target_os = "macos")]
 pub fn image(screen: usize) -> Option<(&'static str, Vec<u8>)> {
+    // 開發用：KINTOUN_WALLPAPER=off 時不拍桌面（做 README 截圖時不會拍到自己的桌面）
+    if std::env::var_os("KINTOUN_WALLPAPER").is_some_and(|v| v == "off") {
+        return None;
+    }
     os::capture(screen).map(|b| ("image/jpeg", b))
 }
 

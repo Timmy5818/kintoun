@@ -268,19 +268,29 @@ macOS에서는 스위치, 메뉴, 팝업이 시스템 자체 컨트롤입니다.
 
 **나만의 캐릭터 사용하기**: 설정 → 캐릭터 및 상태에서 상태 하나를 교체하거나, 폴더나 ZIP에서 전체 세트를 가져올 수 있습니다. 투명 배경의 애니메이션 WebP, APNG, GIF 또는 정지 PNG, 정사각형, 256–1024 px, 1–8초. 가져오기 창에는 AI로 애니메이션을 만드는 절차, 프롬프트, 샘플 파일이 포함되어 있습니다.
 
+### 채팅 창 안에서
+
+설정 → 채팅 펫을 켜면 캐릭터가 채팅 창 모서리에 앉아 AI에 맞춰 바뀝니다: 작업 중, 답을 기다리는 중, 완료. 자기 자리가 따로 있어서 대화나 입력창을 가리지 않고, 새 채팅 화면에서는 보이지 않습니다.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="채팅 창 모서리의 캐릭터">
+</div>
+
 ### 펫 스크린샷
 
 | 캐릭터 및 상태 | 모양 및 위치 |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="캐릭터 및 상태"> | <img src="docs/settings-position.png" width="420" alt="모양 및 위치"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="캐릭터 및 상태"> | <img src="docs/screenshots/pet-position.png" width="420" alt="모양 및 위치"> |
 | **표시 조건** | **대사** |
-| <img src="docs/settings-when.png" width="420" alt="표시 조건"> | <img src="docs/settings-lines.png" width="420" alt="대사"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="표시 조건"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="대사"> |
+| **AI 연동** | **채팅 펫** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="AI 연동"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="채팅 펫"> |
 
-| macOS | Windows | 메뉴 |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="오른쪽 클릭 메뉴"> |
+| 기쁨 | 작업 중 |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="기쁨"> | <img src="docs/screenshots/pet-working.png" width="300" alt="작업 중"> |
 
-*(위의 펫 스크린샷은 번체 중국어 인터페이스에서 촬영했습니다.)*
+*말풍선에는 직접 편집할 수 있는 대사가 나옵니다(위 그림은 일본어와 영어). 기본 캐릭터의 대사는 일본어와 중국어 번역입니다.*
 
 <a name="upgrading"></a>
 

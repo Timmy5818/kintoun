@@ -268,19 +268,29 @@ Seul un mot, comme « réflexion » ou « terminé », est enregistré. **Vos co
 
 **Utilisez votre propre personnage** : remplacez un état, ou importez un ensemble complet depuis un dossier ou un ZIP dans Réglages → Personnage et états. WebP animé, APNG, GIF ou PNG fixe à fond transparent ; carré, 256–1024 px ; 1–8 s. La fenêtre d'importation comprend des étapes, des prompts et des fichiers d'exemple pour créer des animations avec l'IA.
 
+### Dans la fenêtre de chat
+
+Activez Réglages → Mini-compagnon et le personnage s'installe dans un coin de la fenêtre de chat et suit l'IA : au travail, en attente de votre réponse, terminé. Il a sa propre place : il ne cache jamais la conversation ni la zone de saisie, et il est masqué dans les nouvelles conversations.
+
+<div align="center">
+<img src="docs/screenshots/chat-pet.png" width="860" alt="Le personnage dans un coin de la fenêtre de chat">
+</div>
+
 ### Captures d'écran du compagnon
 
 | Personnage et états | Apparence et position |
 |:---:|:---:|
-| <img src="docs/settings-characters.png" width="420" alt="Personnage et états"> | <img src="docs/settings-position.png" width="420" alt="Apparence et position"> |
+| <img src="docs/screenshots/pet-characters.png" width="420" alt="Personnage et états"> | <img src="docs/screenshots/pet-position.png" width="420" alt="Apparence et position"> |
 | **Quand afficher** | **Répliques** |
-| <img src="docs/settings-when.png" width="420" alt="Quand afficher"> | <img src="docs/settings-lines.png" width="420" alt="Répliques"> |
+| <img src="docs/screenshots/pet-when.png" width="420" alt="Quand afficher"> | <img src="docs/screenshots/pet-lines.png" width="420" alt="Répliques"> |
+| **Connexions IA** | **Mini-compagnon** |
+| <img src="docs/screenshots/settings-ai-connections.png" width="420" alt="Connexions IA"> | <img src="docs/screenshots/settings-chat-pet.png" width="420" alt="Mini-compagnon"> |
 
-| Sous macOS | Sous Windows | Menu |
-|:---:|:---:|:---:|
-| <img src="docs/macos-happy.png" width="280" alt="macOS"> | <img src="docs/windows-working.png" width="280" alt="Windows"> | <img src="docs/windows-menu.png" width="280" alt="Menu contextuel"> |
+| Content | Au travail |
+|:---:|:---:|
+| <img src="docs/screenshots/pet-happy.png" width="300" alt="Content"> | <img src="docs/screenshots/pet-working.png" width="300" alt="Au travail"> |
 
-*(Les captures d'écran du compagnon ci-dessus proviennent de l'interface en chinois traditionnel.)*
+*Les bulles affichent des répliques modifiables (ci-dessus : japonais avec une ligne en anglais dessous). Les répliques du personnage fourni sont en japonais avec une traduction en chinois.*
 
 <a name="upgrading"></a>
 

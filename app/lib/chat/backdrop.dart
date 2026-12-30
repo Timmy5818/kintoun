@@ -15,10 +15,10 @@ class ChatBackdrop extends StatelessWidget {
   static bool get petShown => chat.pet && chat.opened && !(chat.picking && chat.msgs.isEmpty);
 
   Widget _stack() => LayoutBuilder(builder: (context, box) {
-        // 人物不能擋到任何東西：對話欄最寬 760 置中，兩旁空白夠放就放旁邊；不夠就把對話區往另一邊擠，讓出位置
+        // 人物不能擋到任何東西：對話欄（預設最寬 760）置中，兩旁空白夠放就放旁邊；不夠就把對話區往另一邊擠，讓出位置
         final size = math.min(chat.petSize, math.min(box.maxWidth, box.maxHeight) * .25);
         final need = petShown ? size + 28 : 0.0;
-        final margin = (box.maxWidth - 760) / 2;
+        final margin = (box.maxWidth - chat.width) / 2;
         final pad = need > margin || chat.gitOpen ? need : 0.0; // Git 面板打開時旁邊不是空白，一定要讓出位置
         final right = chat.petCorner.endsWith('r');
         return Stack(fit: StackFit.expand, children: [
