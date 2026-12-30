@@ -155,6 +155,7 @@ mod files {
         ("Hiragino Sans GB.ttc", 0),
         ("STHeiti Light.ttc", 0),
         ("ヒラギノ角ゴシック W3.ttc", 0),
+        ("AppleSDGothicNeo.ttc", 0),
     ];
     const HEI_B: &[FontFile] = &[
         ("Hiragino Sans GB.ttc", 2),
@@ -182,13 +183,14 @@ mod files {
     pub fn western(bold: bool) -> &'static [FontFile] {
         if bold { &[("Helvetica.ttc", 1)] } else { &[("Helvetica.ttc", 0)] }
     }
-    /// 字母會連在一起、上下疊的文字（阿拉伯、天城、孟加拉、高棉、緬甸）
+    /// 字母會連在一起、上下疊的文字（阿拉伯、天城、孟加拉、高棉、緬甸、泰文）
     pub const COMPLEX: &[FontFile] = &[
         ("GeezaPro.ttc", 0),
         ("Kohinoor.ttc", 0),
         ("KohinoorBangla.ttc", 0),
         ("Supplemental/Khmer Sangam MN.ttf", 0),
         ("NotoSansMyanmar.ttc", 0),
+        ("ThonburiUI.ttc", 0),
         ("Supplemental/Myanmar Sangam MN.ttc", 0),
         ("Supplemental/Arial Unicode.ttf", 0),
     ];
@@ -211,12 +213,14 @@ mod files {
         ("YuGothM.ttc", 1),
         ("msgothic.ttc", 0),
         ("msyh.ttc", 0),
+        ("malgun.ttf", 0),
     ];
     const HEI_B: &[FontFile] = &[
         ("msjhbd.ttc", 1),
         ("msjhbd.ttc", 0),
         ("YuGothB.ttc", 1),
         ("msyhbd.ttc", 0),
+        ("malgunbd.ttf", 0),
     ];
     pub fn family(key: &str, bold: bool) -> &'static [FontFile] {
         match (key, bold) {
@@ -234,7 +238,7 @@ mod files {
     pub fn western(bold: bool) -> &'static [FontFile] {
         if bold { &[("segoeuib.ttf", 0)] } else { &[("segoeui.ttf", 0)] }
     }
-    /// 字母會連在一起、上下疊的文字（阿拉伯、天城、孟加拉、高棉、緬甸）
+    /// 字母會連在一起、上下疊的文字（阿拉伯、天城、孟加拉、高棉、緬甸、泰文）
     pub const COMPLEX: &[FontFile] = &[
         ("segoeui.ttf", 0),
         ("Nirmala.ttc", 0),
@@ -356,6 +360,7 @@ fn complex(c: char) -> Option<Script> {
         0x0964 | 0x0965 | 0x0980..=0x09FF => Script::Bengali,
         0x1000..=0x109F => Script::Myanmar,
         0x1780..=0x17FF => Script::Khmer,
+        0x0E00..=0x0E7F => Script::Thai,
         _ => return None,
     })
 }
@@ -385,7 +390,7 @@ struct Unit {
 }
 
 /// 整個詞交給字型排：連字、母音符號的位置都在字型裡。
-/// 阿拉伯、印地、孟加拉文以詞為單位換行；高棉、緬甸文詞之間沒有空白，每個音節都可以換行
+/// 阿拉伯、印地、孟加拉文以詞為單位換行；高棉、緬甸、泰文詞之間沒有空白，每個音節都可以換行
 fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, st: Style, size: f32) -> Option<Vec<Unit>> {
     let g = fonts.group(6, false);
     let i = fonts.open[g].1.iter().position(|f| {
@@ -413,7 +418,7 @@ fn shape(fonts: &mut Fonts, ctx: &mut ShapeContext, word: &str, script: Script, 
             .collect();
         out.push(Unit { glyphs, flip: None, w, ruby: false, rtl: Some(right), stay: false, word: false });
     });
-    if matches!(script, Script::Khmer | Script::Myanmar) {
+    if matches!(script, Script::Khmer | Script::Myanmar | Script::Thai) {
         return Some(out);
     }
     // 併成一塊；由右到左的，先讀到的在右邊
@@ -809,7 +814,7 @@ mod tests {
     #[test]
     fn joined_scripts() {
         let line = |t: &str| Line { text: t.into(), font: String::new(), size: 30, color: "#000000".into() };
-        let words = ["حان وقت (Claude (beta) Code) ۲۰۲۶ الجد (3 مرات)!", "اب سنجیدہ ہونے کا وقت ہے!", "अब गंभीर होने का समय है!", "এবার মন দিয়ে কাজ!", "ដល់ពេលយកចិត្តទុកដាក់ហើយ!", "အလုပ်လုပ်ချိန်ရောက်ပြီ!"];
+        let words = ["ทีนี้เอาจริงแล้วนะ!", "이제부터 진심으로 간다!", "حان وقت (Claude (beta) Code) ۲۰۲۶ الجد (3 مرات)!", "اب سنجیدہ ہونے کا وقت ہے!", "अब गंभीर होने का समय है!", "এবার মন দিয়ে কাজ!", "ដល់ពេលយកចិត្តទុកដាក់ហើយ!", "အလုပ်လုပ်ချိန်ရောက်ပြီ!"];
         for (i, w) in words.iter().enumerate() {
             let p = draw(&line(w), false, 2.0, 300.0);
             // KINTOUN_TEXT_OUT=資料夾：存成圖用眼睛看
